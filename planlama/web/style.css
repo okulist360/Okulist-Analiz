@@ -1,0 +1,148 @@
+:root{--navy:#1F4E79;--navy2:#163A5A;--green:#3A7D44;--lgreen:#C6EFCE;--bar:#9BC2E6;--light:#EAF1F8;--amber:#FFD966;--red:#FFC7CE;--redt:#9C0006;--okt:#006100;--txt:#222;--mut:#5b6675;--line:#d5dde6;--bg:#f3f6fa;--card:#fff;--rad:10px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI","Calibri",system-ui,-apple-system,Arial,sans-serif;font-size:14px;color:var(--txt);background:var(--bg)}
+#app{display:flex;height:100vh}
+#nav{width:236px;min-width:236px;background:var(--navy);color:#fff;display:flex;flex-direction:column;overflow-y:auto}
+#nav .brand{padding:16px 16px 10px;font-weight:700;font-size:16px;line-height:1.25;border-bottom:1px solid rgba(255,255,255,.15)}
+#nav .brand small{display:block;font-weight:400;opacity:.75;font-size:12px;margin-top:4px}
+#nav .grp{padding:12px 16px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+#nav a{display:flex;align-items:center;gap:9px;padding:8px 16px;color:#fff;text-decoration:none;cursor:pointer;border-left:4px solid transparent;font-size:14px}
+#nav a:hover{background:rgba(255,255,255,.08)}
+#nav a.act{background:rgba(255,255,255,.16);border-left-color:var(--amber);font-weight:600}
+#nav a .ic{width:20px;text-align:center}
+#nav a .bd{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:9px;background:rgba(255,255,255,.2)}
+#nav a .bd.ok{background:#2e9e4d}#nav a .bd.warn{background:#e0a100}#nav a .bd.bad{background:#d13b3b}
+#nav .foot{margin-top:auto;padding:12px 16px;font-size:12px;opacity:.8;border-top:1px solid rgba(255,255,255,.15)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{display:flex;align-items:center;gap:12px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top h1{font-size:19px;margin:0;color:var(--navy);flex:1;min-width:180px}
+.chip{padding:5px 12px;border-radius:14px;font-weight:600;font-size:13px;background:var(--lgreen);color:var(--okt);white-space:nowrap}
+.chip.bad{background:var(--red);color:var(--redt)}
+.btn{border:1px solid var(--navy);background:#fff;color:var(--navy);padding:6px 12px;border-radius:7px;cursor:pointer;font-size:13px;font-family:inherit}
+.btn:hover{background:var(--light)}.btn.pri{background:var(--navy);color:#fff}.btn.pri:hover{background:var(--navy2)}.btn.warn{border-color:#b33;color:#b33}
+.btn.sm{padding:3px 9px;font-size:12px}
+#views{flex:1;overflow:auto;padding:18px 20px 40px}
+.view{display:none}.view.act{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:14px 16px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:16px;color:var(--navy)}
+.card h3{margin:14px 0 6px;font-size:14px;color:var(--navy)}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 10px;line-height:1.45}
+.bar{background:var(--bar);padding:6px 12px;font-weight:700;border-radius:6px;margin:16px 0 8px;font-size:14px;color:#10304b}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #e2e8ef;padding:4px 7px;white-space:nowrap}
+thead th{background:var(--navy);color:#fff;font-weight:600;text-align:center;position:sticky;top:0;z-index:2;font-size:12.5px;white-space:normal;line-height:1.25}
+thead th.inh{background:var(--green)}
+thead tr.g th{background:var(--navy2);font-size:12px}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.c{text-align:center}
+td.l{background:#f7f9fc;font-weight:600}
+tr.tot td{background:var(--light);font-weight:700}
+tr.sec td{background:var(--bar);font-weight:700;color:#10304b}
+td.o,span.o{color:#3a4654}
+thead th span.o{color:#fff}
+td.o{background:#fafbfd}
+.st td:first-child,.st th:first-child{position:sticky;left:0;z-index:1;background:#f7f9fc}
+.st thead th:first-child{z-index:3;background:var(--navy)}
+input.in,select.in{width:100%;min-width:64px;border:1px solid #b9d9bf;background:var(--lgreen);padding:3px 6px;border-radius:4px;font:inherit;font-size:13px;color:#111}
+input.in.txt{min-width:150px;text-align:left}
+input.in:not(.txt){text-align:right}
+select.in{min-width:100px}
+input.in:focus,select.in:focus{outline:2px solid var(--navy);background:#fff}
+input.in.bad{background:var(--red);border-color:#d33}
+input.in.ortakFark{background:#fff4c2;border-color:#e0b400}td.inc.gri{background:#fafbfd}td.gri input.in:not(.ortakFark){background:transparent;border-color:transparent}td.gri input.in:not(.ortakFark):focus{background:#fff;border-color:#9bb}
+.in.ro{background:#eef1f5;border-color:#d5dde6}
+.fld span.ro{display:inline-block;min-width:70px;padding:4px 8px;background:#eef1f5;border:1px solid #d5dde6;border-radius:4px;text-align:right}
+td.ro{background:#eef1f5;color:#444}
+/* belgeden (fatura / beyanname) gelen değer: alan boşken mavi yer tutucu; üzerine yazılınca normal giriş */
+input.in.belge:placeholder-shown{background:#dbeafe;border-color:#93c5fd}
+input.in.belge::placeholder{color:#1d4ed8;opacity:1;font-weight:600}
+input.in.txt.belge{background:#dbeafe;color:#1d4ed8;font-weight:600}
+.belgeyazi{background:#dbeafe;color:#1d4ed8;font-weight:600;padding:0 5px;border-radius:3px}
+td.inc{background:#f4fbf5;padding:2px 3px}
+tr.sev-hata td{background:#ffd6da!important}tr.sev-uyari td{background:#fff2c2!important}
+.amber{background:var(--amber)!important;font-weight:700}
+.redc{background:var(--red)!important;color:var(--redt);font-weight:700}
+.okc{color:var(--okt);font-weight:600}
+.grid2{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}.grid2>.card{flex:1 1 380px;min-width:0}
+.fld{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 0;border-bottom:1px dashed #e4e9ef}
+.fld label{flex:1 1 56%;min-width:200px;font-size:13px}
+.fld input.in,.fld select.in{flex:0 0 150px;width:150px;text-align:right}
+.fld .unit{flex:0 0 44px;font-size:12px;color:var(--mut)}
+.fld .o{flex:0 0 150px;font-weight:600;text-align:right}
+.fld .hint{flex:1 0 100%;order:9;font-size:11.5px;color:var(--mut);margin-top:-2px}
+.kpis{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.kpi{flex:1 1 200px;background:var(--light);border:1px solid var(--line);border-left:5px solid var(--navy);border-radius:8px;padding:10px 14px}
+.kpi .l{font-size:11.5px;letter-spacing:.05em;color:var(--mut);font-weight:700}
+.kpi .v{font-size:25px;font-weight:700;color:var(--navy);margin-top:4px}
+.kpi .v.neg{color:#c0392b}.kpi .v.good{color:var(--okt)}
+.charts{display:flex;flex-wrap:wrap;gap:14px}
+.chart{flex:1 1 440px;max-width:calc(50% - 7px);min-width:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+.chart h4{margin:0 0 4px;font-size:14px;color:var(--navy)}
+.chart svg{width:100%;height:auto;display:block}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:4px}.leg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.chk td.st1{font-weight:600;white-space:normal}
+.s-ok{background:var(--lgreen);color:var(--okt)}.s-no{background:#fff2cc;color:#7f6000}.s-bad{background:var(--red);color:var(--redt)}.s-opt{background:var(--light);color:var(--navy)}
+a.lnk{color:#0563c1;cursor:pointer;text-decoration:underline;font-weight:600}
+.msg{padding:9px 12px;border-radius:7px;margin:8px 0;font-size:13px}.msg.i{background:var(--light);border:1px solid var(--bar)}.msg.w{background:#fff2cc;border:1px solid #e6c34a}.msg.e{background:var(--red);border:1px solid #e08;color:var(--redt)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+textarea.ta{width:100%;min-height:90px;font-family:Consolas,monospace;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:6px}
+.help h3{margin-top:18px}.help p,.help li{line-height:1.5;font-size:13.5px}.help table td{white-space:normal;vertical-align:top}
+details{margin:8px 0}summary{cursor:pointer;font-weight:600;color:var(--navy)}
+details.ayr{margin:-4px 0 10px;font-size:13px;color:#3a4654}details.ayr>summary{font-size:12.5px}details.ayr ul{margin:4px 0 0 18px;padding:0}details.ayr li{margin:2px 0;line-height:1.4}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs .btn.on{background:var(--navy);color:#fff}
+.print-only{display:none}
+.lp h1{text-align:center;color:var(--navy);margin:6px 0}.lp h2{text-align:center;margin:0 0 4px;font-size:17px}.lp .c{text-align:center;color:var(--mut);font-style:italic}
+.lp td.dash{color:#999}
+@media (max-width:1000px){.chart{max-width:100%}}
+@media (max-width:900px){#app{flex-direction:column;height:auto}#nav{width:100%;min-width:0;flex-direction:row;flex-wrap:wrap}#nav .brand{width:100%}#nav .grp{width:100%;padding:8px 12px 2px}#nav .foot{display:none}#views{padding:12px}}
+@media print{
+  body{background:#fff}#nav,.top,.noprint,.tabs{display:none!important}#app{display:block;height:auto}main{display:block}#views{overflow:visible;padding:0}
+  .view{display:none!important}body.print-lp #v-veli{display:block!important}body.print-oz #v-ozet{display:block!important}body.print-pano #v-pano{display:block!important}body.print-yon #v-yonetim{display:block!important}
+  .card{border:none;padding:0}.tw{border:none;overflow:visible}
+  @page{size:A4 portrait;margin:14mm}
+}
+
+.adv{display:none}.showadv .adv{display:table-cell}
+body.print-cur .view.act{display:block!important}
+
+.okin{display:none;min-width:46px;text-align:center}td.ed .okin{display:block}td.ed span.o{display:none}td.ed{background:var(--lgreen)!important}
+
+.yon{max-width:1100px}.yon-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.yon h1{font-size:20px;color:var(--navy);margin:0 0 2px}
+.yon h3{margin:12px 0 6px}.yon-k .kpi{flex:1 1 150px;padding:8px 10px}.yon-k .kpi .v{font-size:19px}.yon-2{display:grid;grid-template-columns:1fr 1.25fr;gap:16px}
+.yon-r{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5}.yon-r li{margin-bottom:3px}.yon-f{margin-top:10px}
+@media print{body.print-yon{font-size:10.5px}body.print-yon .yon{max-width:none}body.print-yon table{font-size:10px}body.print-yon td,body.print-yon th{padding:2px 5px}body.print-yon .yon-k .kpi .v{font-size:15px}body.print-yon .yon-k .kpi{padding:5px 8px}body.print-yon h3{margin:8px 0 4px}body.print-yon .yon-r{font-size:10px;line-height:1.35}}
+
+.telif{font-size:11.5px;color:var(--mut);text-align:center;padding:14px 0 6px}
+@media print{.telif{position:fixed;left:0;right:0;bottom:0;font-size:8.5px;padding:0;color:#555}}
+table.dgt input.txt{min-width:240px}tr.kitapnot td{color:#7F6000;background:#FFF8E1;border-top:none}
+table.nakit td:first-child{white-space:normal;min-width:240px}table.nakit tr.kum td{border-top:2px solid var(--navy)}table.nakit td.redc{color:#9C0006;background:#FFC7CE}
+#tbldag input.in{min-width:58px}
+.gz tr.kullanilmaz{display:none}details.tumpar{margin-top:14px}details.tumpar>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:8px 2px;font-size:14px}
+ul.eksik{margin:4px 0 12px;padding-left:20px;line-height:1.7;font-size:13.5px}
+#fiyatPolitikasi select{min-width:340px}
+/* tek tablo ders saati hücresi (27.11.2026): belgedeki saat yer tutucu olarak koyu ve ortalı görünür; yazılan saat onun yerine geçer */
+.pdin{text-align:center;min-width:44px}.pdin::placeholder{color:#1f2937;opacity:1}
+tfoot.yapisik td{position:sticky;bottom:0;z-index:2;background:var(--card,#fff);box-shadow:0 -1px 0 #94a3b8}
+td.inc.kapali{background:#e5e7eb}td.inc.mzElle input.in{background:#fde68a;border-color:#d97706}
+.kapali input.in{background:#e5e7eb;border-color:#d1d5db;cursor:not-allowed}
+/* Personel tablosu: sağa kaydırınca S. No ve Ad soyad solda sabit kalır (istek 09.12.2026). İkinci sütunun left değeri birinci
+   sütunun genişliğidir (--pc1; ekranda RENDER.personel gerçek genişliği yazar). Satır uyarı renkleri (!important) sabit hücrelerde de görünür. */
+#tblpers{--pc1:42px}
+#tblpers th:first-child,#tblpers td:first-child{width:var(--pc1);min-width:var(--pc1);max-width:var(--pc1);box-sizing:border-box}
+#tblpers th:nth-child(2),#tblpers td:nth-child(2){position:sticky;left:var(--pc1);z-index:1;box-shadow:inset -2px 0 0 #94a3b8}
+#tblpers td:nth-child(2){background:#f4fbf5}
+#tblpers tr.tot td:first-child,#tblpers tr.tot td:nth-child(2){background:var(--light)}
+#tblpers thead th:nth-child(2){z-index:3;background:var(--green)}
+@media (max-width:600px){#tblpers td:nth-child(2) input.in.txt{min-width:110px}}
+/* Norm kadro: satır Durum'a göre (karar 09.12.2026) – EKSİK açık kırmızı, FAZLA açık sarı */
+#tblnorm tr.nk-eksik td{background:#ffe1e4}#tblnorm tr.nk-fazla td{background:#fff4c7}
+#tblnorm td.nk-24 input{background:#ffd966;font-weight:600}#tblnorm td.nk-30 input{background:#ff8f8f;color:#600;font-weight:700}
+/* Personel filtre satırı: başlığın altında yapışık (top = ilk başlık satırının yüksekliği, --ph1), ilk iki sütunu sabit */
+#tblpers{--ph1:58px}
+#tblpers thead tr.filtre th{top:var(--ph1);background:#eef2f7;color:#1f2937;padding:3px;font-weight:400}
+#tblpers thead tr.filtre th select.pf,#tblpers thead tr.filtre th input.pf{width:100%;min-width:70px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid #b6c2d2;border-radius:4px;background:#fff;box-sizing:border-box}
+#tblpers .pf-x{border:none;background:none;cursor:pointer;font-size:13px;color:#b91c1c;padding:0;visibility:hidden}#tblpers .pf-say{font-size:10.5px;color:#374151;white-space:nowrap}
+#tblpers .kiraNet{display:block;font-size:10.5px;color:#374151;white-space:nowrap;text-align:right}#tblpers .kiraNet:empty{display:none}
+/* İngilizce toplam (bilgi): tek satır, öbür ders satırlarıyla aynı yükseklik; gri, italik ad, normal ağırlıkta rakam (karar 11.12.2026) */
+tr.ingTop td{color:#777;font-weight:normal;white-space:nowrap}tr.ingTop td i{font-weight:normal}tr.ingTop td .o,tr.ingTop td.o{color:#777;font-weight:normal}

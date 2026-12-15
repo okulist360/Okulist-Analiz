@@ -1,0 +1,5 @@
+﻿Bu klasöre Kayıt Ücreti Planlama şablonu konur: Kayit_Ucreti_Planlama.html
+Şablonda tek bir yer tutucu bulunmalıdır: <!--FATURA_VERISI-->
+"Satış Analizi" sayfasındaki "Kayıt Ücreti dosyası (HTML)" düğmesi bu yer tutucuyu
+kurumun fatura verisiyle (JSON) doldurup indirir. Şablon yoksa yalnız JSON indirilebilir.
+Tüm hakları Dijital Eğitim'e aittir.

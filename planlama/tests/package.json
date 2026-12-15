@@ -1,0 +1,7 @@
+{
+  "name": "kayit-ucreti-planlama-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Web uygulaması arayüz testleri (jsdom)",
+  "dependencies": { "jsdom": "^31.0.0" }
+}

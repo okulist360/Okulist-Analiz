@@ -1,0 +1,96 @@
+"""Okulist Analiz açılış testi (açık kopya, 14.12.2026): ücretli bölümlerin dosyaları YOKKEN program açılır, ilk girişte şifre zorunludur,
+menüde ücretli bölüm izi yoktur, analiz sayfaları hatasız çizilir ve hiçbir ücretli modül yüklenmez. Tüm hakları Dijital Eğitim'e aittir.
+
+Kullanım (program klasöründen):  python acik_acilis_testi.py [veri klasörü KOPYASI]
+Tam programda acik_kopya_testler.py bu dosyayı, ücretli dosyaları silinmiş geçici bir kopyada çalıştırır. Açık kopyada doğrudan çalışır.
+Veri klasörü verilmezse boş geçici klasörle çalışır (yalnız açılış); verilirse o klasörün GEÇİCİ bir kopyası kullanılır.
+"""
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+KLASOR = Path(__file__).resolve().parent
+os.chdir(KLASOR)
+sys.path.insert(0, str(KLASOR))
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+gecici = Path(tempfile.mkdtemp(prefix="acik_acilis_"))
+if len(sys.argv) > 1 and Path(sys.argv[1]).is_dir():
+    for ad in ("faturalar.db", "faturalar.db-wal", "faturalar.db-shm"):
+        if (Path(sys.argv[1]) / ad).exists():
+            shutil.copy2(Path(sys.argv[1]) / ad, gecici / ad)
+os.environ["FATURA_VERI_KLASORU"] = str(gecici)
+
+import bolumler  # noqa: E402
+
+hata = 0
+toplam = 0
+
+
+def kontrol(ad, kosul, ayrinti=""):
+    global hata, toplam
+    toplam += 1
+    if kosul:
+        print(f"  TAMAM  {ad}")
+    else:
+        hata += 1
+        print(f"  HATA   {ad}  {ayrinti}")
+
+
+UCRETLI = {d[:-3] for ds in bolumler.BOLUMLER.values() for d in ds if d.endswith(".py")}
+ACIK = not any(bolumler.bolum_var(b) for b in bolumler.BOLUMLER)
+kontrol("Ücretli bölümlerin dosyaları bu klasörde yok", ACIK, [b for b in bolumler.BOLUMLER if bolumler.bolum_var(b)])
+if not ACIK:
+    print("Bu test yalnız ücretli dosyaları olmayan kopyada anlamlıdır (tam programda acik_kopya_testler.py çalıştırın).")
+    sys.exit(1)
+
+kv = bolumler.kayit_vt()
+try:
+    kv.baglan
+    bilinmeyen = False
+except AttributeError as e:
+    bilinmeyen = "kayit_vt.baglan" in str(e)
+kontrol("Yer tutucu: bilinen adlar kapalı yanıt verir, bilinmeyen ada erişim açık hata verir",
+        isinstance(kv, bolumler.KapaliKayit) and not kv.acik_mi(None) and not kv.izin({}, "gor") and not kv.ay_kapanisi_acik()
+        and kv.ROLLER == {} and bilinmeyen and not kv)
+
+from streamlit.testing.v1 import AppTest  # noqa: E402
+from streamlit.util import calc_hash  # noqa: E402
+
+ANALIZ = {"ana", "harcama", "firma", "satis", "sabit", "faturalar", "kalemler", "ikazlar", "takip", "personel", "butce", "kayitucreti",
+          "yukle", "kurum", "merkez", "gruplar", "muhasebe", "ayarlar", "yardim", "arama", "fatura_ayrinti"}
+
+
+def ac(adres, giris=True):
+    at = AppTest.from_file("app.py", default_timeout=240)
+    if giris:
+        at.session_state["giris_tamam"] = True
+    at._page_hash = calc_hash(adres)
+    return at.run()
+
+
+ilk = ac("ana-sayfa", giris=False)
+kontrol("İlk açılış: şifre belirleme formu çıkar (Okulist Analiz'de şifre zorunlu), sayfa açılmaz",
+        not ilk.exception and any(t.key == "ilk_sifre1" for t in ilk.text_input), [str(e.value)[:300] for e in ilk.exception])
+
+SAYFALAR = ["ana-sayfa", "harcama", "firma", "satis-analizi", "sabit-kiymet", "faturalar", "kalemler", "ikazlar", "butce-gerceklesen",
+            "personel", "butce-tablosu", "kayit-ucreti", "fatura-yukle", "kurum-bilgileri", "merkez-raporu", "gruplar", "muhasebe",
+            "ayarlar", "yardim", "arama", "fatura-ayrinti"]
+menu = set()
+for s in SAYFALAR:
+    at = ac(s)
+    kontrol(f"Sayfa hatasız açılır: {s}", not at.exception, [str(e.value)[:400] for e in at.exception])
+    menu |= set((at.session_state["kayit_sayfalar"] if "kayit_sayfalar" in at.session_state else {}) or {})
+kontrol("Menüde yalnız Okulist Analiz sayfaları var (kayıt, ön muhasebe, eğitim, ürün, yemekhane yok)",
+        menu and menu <= ANALIZ, sorted(menu - ANALIZ))
+yuklenen = sorted(m for m in sys.modules if m in UCRETLI)
+kontrol("Hiçbir ücretli modül yüklenmedi", not yuklenen, yuklenen)
+
+shutil.rmtree(gecici, ignore_errors=True)
+print(f"\n{toplam - hata} / {toplam} test geçti.")
+sys.exit(1 if hata else 0)

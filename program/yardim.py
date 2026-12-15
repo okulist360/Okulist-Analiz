@@ -1,0 +1,265 @@
+"""Program içi yardım: “Soru sor” kutusunun bilgi kaynağı ve araması.
+
+Yapay zekâ ve internet KULLANILMAZ: soru bu dosyadaki hazır yanıtlarla, kelime eşleşmesiyle karşılaştırılır; hiçbir veri dışarı çıkmaz.
+Her yanıt: soru (başlık), yanıt (kısa adımlar), sayfa (menü anahtarı – “o sayfaya git” düğmesi için), izin (yanıtı görebilecek yetki;
+None = herkes, "analiz_kipi" = gider analizi / bütçe sayfaları), kelimeler (aramada ek eşleşme için).
+Yanıt bulunamayan sorular (modül açıkken) kayıt veri tabanına yazılır; Yönetici görür ve içeriği buna göre geliştirir.
+"""
+import re
+from pathlib import Path
+
+_TR = str.maketrans("ıİşŞğĞüÜöÖçÇâÂîÎûÛ", "iisSgGuUoOcCaAiIuU")
+ETKISIZ = set("nasil ne nerede neden nicin mi mu ve veya ile icin bir bu su o da de ki ya en cok daha gibi kadar var yok olur olmaz yapilir yaparim "
+              "yapabilirim edilir ederim hangi kim neyi nereden istiyorum lazim gerek gerekiyor olarak ben biz benim nedir".split())
+_ON_BIR = re.compile(r"(?<!\d)\d{11}(?!\d)")
+
+Y = []          # (soru, yanit, sayfa, izin, kelimeler)
+
+
+# veri: yanıtın anlattığı özellik bir veri dosyasına bağlıysa (dosya yoksa – ör. Okulist Analiz kopyası – yanıt gösterilmez)
+VERI_DOSYALARI = {"meslek_kodlari": Path(__file__).resolve().parent / "sablon" / "meslek_kodlari.json"}
+
+
+def _e(soru, yanit, sayfa=None, izin=None, kelimeler="", veri=None):
+    Y.append({"soru": soru, "yanit": yanit.strip(), "sayfa": sayfa, "izin": izin, "kelimeler": kelimeler, "veri": veri})
+
+
+# ---------------------------------------------------------------- genel
+_e("Menüde aradığım sayfayı bulamıyorum; sık kullandığım sayfayı nasıl öne alırım?",
+   "Menü bölümleri açılır-kapanır: bulunduğunuz sayfanın bölümü açık gelir, diğerleri kapalıdır; kapalı bölümün başlığında kaç sayfa içerdiği yazar "
+   "(örn. “▸ KAYIT · 2”). Başlığa basınca bölüm açılır. Sık kullandığınız sayfadayken menünün altındaki **☆ Bu sayfayı sık kullanılanlara ekle** "
+   "düğmesine basın; sayfa menünün en üstündeki **Sık kullanılanlar** bölümüne sabitlenir (en çok 6 sayfa, yalnız sizin hesabınızda). "
+   "Çıkarmak için aynı yerde **★ Sık kullanılanlardan çıkar**. Bir sayfayı adıyla bulmak için bu Yardım sayfasında sorabilirsiniz.",
+   kelimeler="menu sayfa bulamiyorum kayboldu sik kullanilan favori sabitle bolum kapali acilir")
+_e("Tablonun üstündeki indirme (CSV) düğmesi neden yok, tabloyu nasıl indiririm?",
+   "Tabloların sağ üstünde arama ve tam ekran düğmeleri vardır; “CSV olarak indir” düğmesi güvenlik nedeniyle kaldırıldı (bir hücredeki “=…” ile "
+   "başlayan yazı Excel'de formül olarak açılabiliyordu). Tabloyu indirmek için sayfadaki **Excel olarak indir** düğmesini kullanın; o dosyada "
+   "böyle yazılar düz metin olarak yazılır.", kelimeler="csv indir download tablo excel dugme kayboldu")
+_e("Program İngilizce uyarı veriyor ya da tabloda “None” yazıyor",
+   "Tablolarda boş hücre boş görünmelidir. İngilizce bir yazı ya da “None” görürseniz sayfayı yenileyin (F5); sürerse hangi sayfada olduğunu yöneticinize bildirin.",
+   kelimeler="ingilizce none please fill hata yazi")
+
+# ---------------------------------------------------------------- gider analizi / bütçe
+_e("Fatura nasıl yüklenir?",
+   "Veri ve ayarlar › **Fatura yükle**: e-Fatura XML, UBL (.ubl – bazı entegratörlerin verdiği aynı içerik) ya da ZIP dosyalarının bulunduğu klasörü seçin. Program faturaları okur, gruplar ve analizleri hazırlar. "
+   "Aynı fatura ikinci kez yüklenirse yinelenmez.", "yukle", "analiz_kipi", "xml ubl zip efatura yukleme klasor")
+_e("Bir faturanın grubu ya da şubesi yanlış; nasıl düzeltilir?",
+   "Bütçe ve analiz › **Kalemler** ya da **Faturalar** sayfasında satırı bulun, grubunu / şubesini değiştirin. Kalıcı kural için Veri ve ayarlar › **Gruplar**'da firma ya da kalem "
+   "kuralı tanımlayın; sonraki faturalar kendiliğinden doğru gruba düşer.", "gruplar", "analiz_kipi", "grup sube yanlis kural gruplama degistir")
+_e("Başa baş öğrenci sayısı ve öğrenci olasılıkları nerede?",
+   "Bütçe ve analiz › **Bütçe – Gerçekleşen › Özet ve kayıt takibi**'nde, kayıt takibinin altında: planlamadaki Düşük / Beklenen / Yüksek öğrenci "
+   "sayısı ve kârı, yanında bugünkü kesin kayıt (kayıt modülü açıksa onaylı sözleşme, değilse son girilen kayıt sayısı) ve o kayıtla kâr. "
+   "Altındaki satır başa başa kaç öğrenci kaldığını ya da başa başın kaç öğrenci üstünde olduğunuzu yazar. Bugünkü kâr, Beklenen kârına "
+   "kayıt farkı × öğrenci başı katkı eklenerek bulunur (katkı planın Beklenen ile Düşük olasılığı arasındaki farktan). Plan dosyası "
+   "olasılık taşımıyorsa (eski planlama sürümü) bölüm görünmez; planı planlamadan yeniden indirip yükleyin.",
+   "takip", "analiz_kipi", "basabas ogrenci olasilik senaryo dusuk beklenen yuksek kar kesin kayit")
+_e("Merkeze rapor nasıl gönderilir? Merkez gelen raporları nasıl açar?",
+   "**Kurumda:** **Veri ve ayarlar › Şube raporu › Rapor gönder**'de merkezin verdiği kodu bir kez yazıp **Kodu kaydet**'e basın; sonra "
+   "**Raporu üret** ve **Rapor dosyasını indir**. Dosya (.mrkz, birkaç KB) bu kodla şifrelidir; e-posta ya da kurumunuzun kullandığı yolla "
+   "merkeze gönderin. Ay kapanışında program hatırlatır; merkez istediğinde istediğiniz an yeniden üretebilirsiniz. Dosyaya yalnız toplamlar "
+   "ve sayılar girer: gider gruplarının aylık toplamları, kurum sayıları, bütçe özeti, öğrenci sayısı ve tahsilat durumu (bakiyesi biten "
+   "öğrenci sayısı ve ödeme dilimleri), nakit durumu ve tahmini, göreve göre personel sayısı ve ortalama ücret. Fatura içeriği, firma adı, "
+   "öğrenci / veli / personel adı ve taksit ayrıntısı girmez.\n\n"
+   "**Merkezde:** aynı sayfanın **Şubeler paneli** sekmesinde **Kurumlar ve kodlar** listesine kurumları yazın (kod boş bırakılırsa program "
+   "üretir) ve kodu kuruma güvenli yolla iletin. Gelen dosyaları **Gelen rapor dosyaları**'na sürükleyip **Raporları aç**'a basın: her dosya "
+   "kendi kurumunun koduyla açılır, kurumlar tek tabloda yan yana görünür; ayrıntı ve Excel aşağıdadır. Kod yanlışsa ya da dosya bozulmuşsa "
+   "rapor açılmaz. Kayıt modülü açıkken sayfayı yalnız Yönetici kullanır.",
+   "merkez", None, "merkez rapor gonder yonetici panel kod sifre kurum ozet disari aktar yedek dosya")
+_e("Şubeler nasıl ayrılır? Bir faturanın şubesi neden “Şubesi belirsiz”?",
+   "Bir vergi numarasıyla birden çok şube işletiyorsanız şubelerinizi **Veri ve ayarlar › Kurum bilgileri › Şubeler**’de bir kez tanımlayın (sunucu bilgisayarda giriş yapmadan da olur; başka bilgisayardan giriş gerekir): yalnız "
+   "**şube adları** yeter. İsterseniz faturalarda geçen birkaç kelimeyi (kampüs adı, "
+   "sokak adı; virgülle) ekleyin. **Kaydet**’e, sonra **Şubelere ayır**’a basın. Program her faturanın kurumunuza ait metninde (not, kalem "
+   "açıklaması, teslimat ve alıcı adresi; satış faturasında sizin adresiniz – öğrencinin / velinin bilgisi asla) bu bilgileri arar: tek bir "
+   "şube bulunursa o şubeye yazar; bulunamazsa ya da iki şube birden geçiyorsa fatura **Şubesi belirsiz** olur ve size sorulur. Kurumun her "
+   "faturada geçen resmî unvanı ipucu sayılmaz; ilçe zayıf bir ipucudur. Belirsiz faturaları **Faturalar** sayfasındaki **Şubesi belirsiz "
+   "faturalar** listesinden seçip toplu olarak şubeye yazın; “Bu firmanın faturaları hep bu şubeye” kutusunu işaretlerseniz o firmanın şube "
+   "bulunamayan faturaları bundan sonra kendiliğinden o şubeye gider (fatura açıkça başka şubeyi gösterirse fatura kazanır). Satış faturası "
+   "numaranızın ilk üç hanesi (seri) şubeye göre ayrıysa seriyi aynı bölümde şubesine bağlayın. Elle şubesini verdiğiniz faturalara "
+   "dokunulmaz. Şube tanımlamadığınız kurum tek ad altında kalır. Önceki sürümde şubelere ayrılmış kurumun faturaları siz şubeleri "
+   "tanımlayıp **Şubelere ayır**’a basana kadar bugünkü şubelerinde kalır; önce fatura klasörünüzü **Fatura yükle › Klasörden oku** ile "
+   "bir kez yeniden okutursanız satış faturaları da en iyi biçimde ayrılır.",
+   "kurum", None, "sube ayir ayrim kampus adres mahalle ilce belirsiz firma kurali seri tanimla kurum vergi numarasi subelere ayir")
+_e("Geçmiş yılın faturalarını şubelere nasıl ayırırım? (şube listesi yükleme)",
+   "Eski faturalarda şube yazmıyorsa muhasebe programınızdan her şube için **fatura numarası ve firma adı** listesini (Excel ya da CSV) alın. "
+   "**Veri ve ayarlar › Kurum bilgileri › Şubeler**’de **Geçmiş faturaların şube listesi** bölümünü açın, şubeyi seçin ve o şubenin dosyasını yükleyin "
+   "(şablonu da oradan indirebilirsiniz; “Fatura No” zorunlu, “Firma” ve “Firma Vergi No” isteğe bağlı; “Belge No”, “Cari Adı” gibi başlıklar "
+   "da tanınır). Program faturayı numarasıyla bulur, firma adıyla doğrular ve önce ne olacağını gösterir: kaç fatura o şubeye yazılacak, "
+   "kaçında fatura metni başka şubeyi gösteriyor (liste geçerlidir), hangi satırlar neden yazılmayacak (yüklü değil, firma adı tutmuyor, "
+   "aynı numara iki firmada, başka şubenin listesinde de var). Düğmeye basınca yazılır. Elle şube verdiğiniz faturalara dokunulmaz; listeden "
+   "gelen şubeyi **Şubelere ayır** da değiştirmez. Her şube için aynı işlemi yapın. Bir firmanın listelerdeki bütün faturaları aynı şubedeyse "
+   "program “bu firmanın faturaları hep bu şubeye” kuralını önerir; onaylarsanız o firmanın şubesi bulunamayan faturaları o şubeye gider. "
+   "Yanlış şubeyi seçerek yüklediyseniz aynı bölümde **Bu şubenin listesini geri al** ile o listeyi geri alın (faturalar yeniden ayrılır), "
+   "sonra doğru şubenin listesini yükleyin. Yalnız alış faturaları içindir.",
+   "kurum", None, "geri al yanlis sube sube listesi gecmis yil fatura numarasi liste yukle import excel csv cari firma adi subeye ayir eski faturalar")
+_e("Reddedilen, iptal edilen ya da yanlış gelen bir fatura analizden nasıl çıkarılır?",
+   "Bütçe ve analiz › **Faturalar**: faturanın satırına tıklayın; açılan ayrıntıda **Fatura durumu**'nu “Reddedildi” ya da “İptal” yapıp **Durumu kaydet**'e basın. "
+   "Fatura bütün analizlerden çıkar; faturalar yeniden yüklense de işaret korunur. Geri almak için durumu “Geçerli” yapın.\n\n"
+   "Çok sayıda fatura için aynı sayfadaki **Reddedilen / iptal faturalar** bölümüne e-fatura sisteminizden indirdiğiniz durum listesini (Excel / CSV) "
+   "bırakın; program yerine yenisi kesilmiş olabilecek fatura çiftlerini de önerir. Faturanın yalnız bir satırı dışarıda kalacaksa: Bütçe ve analiz › **Bütçe tablosu** › "
+   "Beklenen gider tablosunda hesap kodunu ve satırı seçip **İstisnai olarak analiz dışı bırak**.",
+   "faturalar", "analiz_kipi", "reddedildi iptal haric analiz disi cikar kaldir mukerrer cift yanlis hatali gecersiz durum listesi")
+_e("İade faturası hangi alış faturasına ait? Alış faturası iptal edilir mi?",
+   "İade faturası **eksi tutarla** girer ve o firmanın giderini azaltır; alış faturası **iptal sayılmaz** (iki belge ayrı ayrı geçerlidir, "
+   "iptal sayılsaydı tutar iki kez düşerdi). Okulun tedarikçiye kestiği iade faturası da satış değil, alış iadesi olarak işlenir.\n\n"
+   "Hangi alışa ait olduğu **yalnız bilgi** olarak gösterilir: Bütçe ve analiz › **Faturalar** sayfasındaki “İade faturaları ve ilgili olabilecek alış "
+   "faturaları” bölümünde ve fatura ayrıntısında. Dayanak, faturadaki referans numarası ya da aynı firmanın benzer kalemli önceki faturasıdır.",
+   "faturalar", "analiz_kipi", "iade alis iptal eslestirme referans geri gonderme tedarikci")
+_e("Bütçe ile gerçekleşen nerede karşılaştırılır?",
+   "Bütçe ve analiz › **Bütçe – Gerçekleşen**: aylık bütçe, gerçekleşen gider ve fark. Bütçe kalemleri Bütçe ve analiz › **Bütçe tablosu**'ndadır. Bütçeyi aşan kalem için "
+   "ana sayfada ve gider belgesi kaydında uyarı çıkar.", "takip", "analiz_kipi", "butce gerceklesen asim sapma plan")
+_e("Bu dönem yeni çıkan bir gider neden yıla çarpılmadı? “Tek seferlik olabilir” ne demek?",
+   "Bütçe ve analiz › **Bütçe tablosu** › Bu dönemin beklenen gideri'nde, geçen dönemde hiç gideri olmayan kalem şöyle hesaplanır:\n"
+   "- Gerçekleşen aylardan **yalnız birinde** görüldüyse (ör. bir kerelik alım) **yıla çarpılmaz**: beklenen = gerçekleşen. Örnek: kesim ayı "
+   "Ekim, kalem yalnız Eylül'de 120.000 TL → beklenen 120.000 TL (eskiden 120.000 × 12 ÷ 2 = 720.000 TL).\n"
+   "- **İki ya da daha çok ayda** görüldüyse gerçekleşen yıla oranlanır (× 12 ÷ gerçekleşen ay sayısı). Örnek: Eylül ve Ekim'de toplam "
+   "10.000 TL → 60.000 TL.\n"
+   "- Henüz **tek gerçekleşen ay** varsa (kesim Eylül) yıla oranlanır ama yine işaretlenir.\n\n"
+   "İşaretli kalemler tabloda “Büyümenin dayanağı” sütununda ve tablonun altında **“tek seferlik olabilir”** diye yazar; Kayıt Ücreti "
+   "planlamasına da bu notla gider. Kalem aslında her ay sürecekse planlamada ayrıntılı girişte tutarını elle yazabilirsiniz.",
+   "butce", "analiz_kipi", "tek seferlik yeni kalem yillik carpma oranlama beklenen gider bir kerelik alim abartili tahmin")
+_e("Personel maliyeti ve beyanname (muhtasar) nereden yüklenir?",
+   "Bütçe ve analiz › **Personel**: Muhtasar ve Prim Hizmet Beyannamesi dosyasını yükleyin. Personel adları kısaltılarak saklanır; kimlik numarası saklanmaz.",
+   "personel", "analiz_kipi", "muhtasar beyanname bordro maas sgk personel")
+_e("Beyannamedeki meslek kodundan personelin görevi / branşı nasıl kendiliğinden dolar?",
+   "Bütçe ve analiz › **Personel** › Ayarlar › **Meslek kodu → grup ve görev / branş**: beyannamedeki her meslek kodunun resmî adı görünür; görev / branş "
+   "önerisi bu addan gelir (ör. 2341.04 Sınıf Öğretmeni). Adı görevi açıkça söylemeyen kodlarda kutu boş kalır: listeden bir kez seçip "
+   "**Grupları ve görevleri kaydet** deyin, sonraki aylarda hatırlanır. Üstteki bilgi satırı görevi seçilmemiş kaç kod ve kaç kişi kaldığını söyler. "
+   "Kayıt Ücreti planlamasında beyannameden eklenen (mavi) kişinin **Görev / branş** ve **Personel sınıfı** alanları buna göre dolar; "
+   "planlamada elle seçtiğiniz görev değiştirilmez. Meslek kodu listesi programın içindedir, internete bağlanılmaz.",
+   "personel", "analiz_kipi", "meslek kodu gorev brans is kodu muhtasar beyanname personel ogretmen norm kadro otomatik", veri="meslek_kodlari")
+_e("Kayıt Ücreti Planlama'da emekli çalışan nasıl işaretlenir?",
+   "Planlamada **Personel** sayfasında satırın sonundaki **Emekli mi?** sütununda “Emekli” seçin. Oranlar Varsayımlar › Personel ve bordro'dadır "
+   "(emekli işçi payı %7,5, işveren payı %24,75; değiştirilebilir).", None, "analiz_kipi", "emekli sgdp sgk oran planlama bordro")
+
+# ---------------------------------------------------------------- ön muhasebe
+_e("Program nasıl güncellenir, verilerim korunur mu?",
+   "Size gönderilen **Guncelleme_<sürüm>.zip** dosyasını **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
+   "hazırla**'ya basın, sonra programı kapatıp yeniden açın. Açılırken önce bütün verilerin kopyası alınır, sonra yeni sürüm "
+   "kurulur; bir sorun olursa program eski sürümle açılır. Veriler (veri klasörü) güncelleme paketinde yoktur, değişmez. "
+   "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**.",
+   "ayarlar", None, "guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum")
+_e("Kayıt Ücreti çalışması nerede, nasıl açılır?",
+   "Sol menüde **Bütçe ve analiz › Kayıt Ücreti** sayfasından indirin. **Boş çalışma** hiç veri yüklemeden indirilir; öğrenci, personel ve "
+   "giderler çalışmada elle girilir. Satış (öğrenci) faturaları yüklüyse kurum ve bütçe yılını seçip **fatura verisiyle hazırlanmış "
+   "çalışmayı** indirebilirsiniz. İnen dosyayı çift tıklayınca tarayıcıda açılır. Fatura verisi sonradan veri dosyasıyla (JSON) "
+   "çalışmadaki **Fatura verisini yükle** düğmesinden de eklenebilir. Çalışma tarayıcıda kurum başına ayrı saklanır: bir kurumun dosyası "
+   "o kurumun çalışmasını açar, başka kurumun çalışmasına karışmaz. Kayıtlı çalışmadaki asgari ücret / enflasyon tahminleri programın "
+   "güncel tahminlerinden farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar.", "kayitucreti", None,
+   "kayit ucreti planlama calisma nerede bulamiyorum indir bos sablon fiyat belirleme")
+_e("Kayıt Ücreti Planlama'da Varsayımlar sayfasındaki değerler nereden geliyor?",
+   "Yeni çalışmada Varsayımlar programın **varsayılan tahminleriyle** açılır (enflasyon, sonraki yıl enflasyonu, asgari ücret, (ÜFE + TÜFE) / 2, "
+   "kâr marjları, KDV, SGK ve vergi oranları). **Okul adını, bütçe yılını, kayıt dönemlerini, ek ders ücretini, diğer gider ve gelirleri** siz "
+   "girersiniz. Yeşil hücreler girdidir, gri / beyaz hücreler hesaplanır. Bazı değerler öneri olarak gelir, kendiliğinden uygulanmaz: "
+   "**(ÜFE + TÜFE) / 2** Okulist Analiz programının BTSO'dan aldığı son orandır (**Bu ortalamayı uygula** düğmesi); **enflasyon önerisi** fatura "
+   "verisinden, giderlerinizin son 12 aydaki artışından hesaplanır. **MEB katsayıları** mevzuattan gelir, değiştirilemez. Kayıtlı çalışmada "
+   "sizin girdiğiniz değerler kalır; programın güncel tahminleri farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar. "
+   "Asgari ücret ve vergi dilimleri tahmindir; resmî değerler açıklanınca güncelleyin. Her yıl değişenler sayfanın üstündeki **Bu yıl "
+   "güncellenecekler** kartındadır; nadiren değişenler **Tüm parametreler** bölümündedir.", "kayitucreti", "analiz_kipi",
+   "kayit ucreti planlama varsayimlar parametre deger nereden geliyor kaynak varsayilan tahmin enflasyon asgari ucret ufe tufe")
+_e("Kayıt Ücreti Planlama'da Varsayımlar neleri etkiler?",
+   "**Enflasyon tahminleri** işletme giderlerini büyütür: Eylül–Aralık payına bu yılın, Ocak–Ağustos payına sonraki yılın oranı uygulanır "
+   "(yaz okulu fiyatında da kullanılır). **Asgari ücret** Ocak artışını belirler; personel sınıfının **ek puanı** bunun üstüne eklenerek yeni "
+   "net maaşlar, bordro ve personel gideri hesaplanır; asgari ücretin altındaki maaş Kontroller'de hata verir. **Ek ders ve takviye saat "
+   "ücretleri** ek ders ve takviye maliyetini belirler. **(ÜFE + TÜFE) / 2 ve MEB katsayıları** artış sınırını (MEB tavanı) belirler: Fiyat "
+   "Politikası'nda eğitim ve etüt ücreti bunu aşamaz. **Hedef kâr marjları** maliyetin üstüne eklenerek gerekli ücreti verir; **fiyat "
+   "yuvarlama** ücretleri yuvarlar. **Kayıt dönemleri ve erken kayıt indirimi**, kardeş / personel indirimleri ve KDV net geliri belirler. "
+   "**Diğer giderler** maliyete, **diğer gelirler** gelire eklenir (mahsup payı kadarı eğitim maliyetinden düşülür). **Nakit akışı** "
+   "değerleri yalnız Nakit Akışı ekranını etkiler. Sonuçta hepsi Özet, Pano ve Veli Ücret Listesi'ne yansır.", "kayitucreti", "analiz_kipi",
+   "kayit ucreti planlama varsayimlar neyi etkiler nereleri etkiler etkisi sonuc maliyet ucret tavan maas gider gelir")
+_e("ÜFE / TÜFE oranları (MEB artış sınırı) nereden güncellenir?",
+   "Ayarlar'daki döviz kurları bölümünde ya da **Bütçe ve analiz › Kayıt Ücreti** sayfasında **ÜFE / TÜFE'yi BTSO'dan güncelle** düğmesine "
+   "basın. Program Bursa Ticaret ve Sanayi Odası'nın ÜFE / TÜFE sayfasından son açıklanan ayın **on iki aylık ortalamalara göre** ÜFE ve TÜFE "
+   "oranlarını ve ortalamasını alır (ör. Ekim 2026: %27,83 ve %31,23 → %29,53). İnternete yalnız düğmeye basınca gidilir, dışarı bilgi "
+   "gönderilmez. Değer Kayıt Ücreti dosyasına aktarılır; Varsayımlar'da **Bu ortalamayı uygula** düğmesiyle MEB artış sınırı dayanağı olur. "
+   "Aralık verisi Ocak'ta açıklanınca yeniden güncelleyin.", "ayarlar", None,
+   "ufe tufe enflasyon meb artis siniri tavan btso kayit ucreti oniki aylik ortalama")
+_e("Bir ikazın dayandığı faturaları nasıl görürüm?",
+   "**İkazlar** sayfasında tablodan ikazı seçin. Açıklamanın altında **İlgili faturalar** listelenir: “İkaza konu fatura” ikazın doğrudan "
+   "işaret ettiği faturadır; fiyat sapmasında ortancanın hesaplandığı öbür alımlar “Karşılaştırılan alım”, tek firmaya bağımlılık, Aralık "
+   "harcaması, ani artış, kapasite ve aynı unvan ikazlarında hesaba giren faturalar “Hesaba giren fatura” olarak görünür. Fiyat sapmasında "
+   "ayrıca aynı kalemin bütün alımları birim fiyatı ve ortancanın kaçı katı olduğuyla listelenir. Satırı seçince faturanın kalemleri, şubesi "
+   "ve durumu açılır (“Faturayı göster” ile görüntüsü); satıra sağ tıklayınca fatura ayrı pencerede açılır.", "ikazlar", None,
+   "ikaz fatura ilgili faturalar fiyat sapmasi ortanca karsilastirma bahsedilen fatura detay kalem")
+_e("İkazı “İncelendi, sorunlu” yapınca ikazdaki faturalar ne olur?",
+   "İkazı seçip durumu **İncelendi, sorunlu** yapın; ilgili faturalar onay kutulu bir listede çıkar. Hatalı olanları (ör. mükerrer faturalardan "
+   "fazla olanı) **Hatalı (çıkar)** sütununda işaretleyip **Kaydet**'e basın. Bu faturalar “Hatalı (ikaz incelemesi)” durumunu alır: reddedilen "
+   "fatura gibi bütün analizlerden, bütçe – gerçekleşen karşılaştırmasından ve bütçe planına giden gider hesabından çıkar. İşareti kaldırırsanız "
+   "ya da ikazı “İncelendi, makul” yaparsanız geri gelir. Fatura analizden çıktığı için ikaz listeden kalkabilir; o zaman faturayı Fatura "
+   "ayrıntısında açıp durumunu “Geçerli” yapın. Daha önce yüklenip dondurulmuş bütçe planları değişmez.", "ikazlar", None,
+   "ikaz sorunlu incelendi hatali isaretle butce mukerrer geri al")
+
+def norm(metin):
+    return re.sub(r"[^a-z0-9 ]", " ", str(metin or "").translate(_TR).lower())
+
+
+def kelimeler(metin):
+    return [k for k in norm(metin).split() if len(k) >= 2 and k not in ETKISIZ]
+
+
+# Eş anlamlı kelime kümeleri (kök başlangıcıyla): sorudaki kelime bir kümedeyse yanıttaki aynı kümeden kelimeyle eşleşir (“yanlış faturayı nasıl
+# çıkarırım” → “iptal / analiz dışı / hariç”; küçük pürüzler 28.11.2026). Kısa ve başka kelimenin başı olabilecek kökler tam yazılır (_TAM_KELIME).
+ESANLAMLAR = [("cikar", "haric", "iptal", "redded", "kaldir", "disarida", "disari"), ("yanlis", "hatali")]
+_TAM_KELIME = {"disi": 0, "disinda": 0}       # kelime → küme sırası (önek değil, birebir)
+
+
+def _esanlam(k):
+    """Kelimenin eş anlam kümesi (sıra no) ya da None."""
+    if k in _TAM_KELIME:
+        return _TAM_KELIME[k]
+    return next((i for i, g in enumerate(ESANLAMLAR) if any(k.startswith(r) for r in g)), None)
+
+
+def _esles(a, b):
+    """İki kelime aynı köke mi bakıyor? (ek farkı: “tahsilatı” ↔ “tahsilat”, “faturayı” ↔ “fatura”)"""
+    n = min(len(a), len(b))
+    return n >= 4 and a[:max(4, n - 2)] == b[:max(4, n - 2)] or a == b
+
+
+for _y in Y:
+    _y["_s"], _y["_k"], _y["_c"] = kelimeler(_y["soru"]), kelimeler(_y["kelimeler"]), set(kelimeler(_y["yanit"]))
+
+
+def gorunur(y, izin_var, modul_acik):
+    """Bu yanıt bu kullanıcıya gösterilir mi? izin_var(ad) → bool."""
+    if y.get("veri") and not VERI_DOSYALARI[y["veri"]].exists():
+        return False
+    if y["izin"] is None:
+        return True
+    if y["izin"] == "analiz_kipi":
+        return (not modul_acik) or izin_var("analiz")
+    return modul_acik and izin_var(y["izin"])
+
+
+def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4):
+    """Soruya en uygun yanıtlar [(puan, yanıt)], en iyiden başlayarak. Eşleşme yoksa boş liste."""
+    q = kelimeler(soru)
+    if not q:
+        return []
+    sonuc = []
+    kumeler = {k: _esanlam(k) for k in q}
+    for y in Y:
+        if not gorunur(y, izin_var, modul_acik):
+            continue
+        puan = 0
+        for k in q:
+            g = kumeler[k]
+            uyar = (lambda s, k=k: _esles(k, s)) if g is None else (lambda s, k=k, g=g: _esles(k, s) or _esanlam(s) == g)
+            if any(uyar(s) for s in y["_s"]):
+                puan += 3
+            elif any(uyar(s) for s in y["_k"]):
+                puan += 2
+            elif any(uyar(s) for s in y["_c"]):
+                puan += 1
+        if puan >= 3 or (puan >= 2 and len(q) == 1):
+            sonuc.append((puan / (1 + 0.05 * len(y["_s"])), y))
+    sonuc.sort(key=lambda x: -x[0])
+    return sonuc[:en_cok]
+
+
+def sik_sorulanlar(izin_var=lambda ad: True, modul_acik=True):
+    return [y for y in Y if gorunur(y, izin_var, modul_acik)]
+
+
+def soru_temizle(soru):
+    """Kayda geçecek soru metni: kısaltılır, 11 haneli numaralar (kimlik no) gizlenir."""
+    return _ON_BIR.sub("***", " ".join(str(soru or "").split()))[:200]

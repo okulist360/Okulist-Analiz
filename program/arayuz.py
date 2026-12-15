@@ -1,0 +1,560 @@
+"""Bütün sayfalara uygulanan arayüz kuralları (app.py bir kez `kur(...)` çağırır):
+
+- Tablolar: 'YYYY-AA-GG' tarihler GG.AA.YYYY gösterilir; tutar sütunları 2, tam sayı sütunları 0 haneye yuvarlanır;
+  boş hücrelerde "None" yerine "–" yazar. Yalnız GÖSTERİM değişir; çağıranın elindeki tablo (satır seçimi, Excel) aynı kalır.
+- Uzun açıklamalar (st.caption): ilk cümle görünür, devamı tıklanınca açılır.
+- Sekmeler: uzun sayfalarda bölümleri sekmelere ayırmak için (girintiyi değiştirmeden `sekme.gec(i)`).
+"""
+import html
+import re
+import threading
+
+import pandas as pd
+import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
+
+_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# ISO tarih-saat ("2026-12-14 18:57", "2026-12-14T18:57:48", saat dilimli ya da salise ile)
+_ISO_ZAMAN = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$")
+_FMT = re.compile(r"%\.(\d)f")
+# bundan uzun tabloda Styler kullanılmaz (yavaşlar); tarih ve yuvarlama yine uygulanır. 14.12.2026: 2000 → 10000 (Faturalar listesi binlerce
+# satır olabilir; 10.000 satır × 7 sütunun yazısı ölçümde 0,5 sn – iki haneli kuruş kuralı büyük listede de geçerli olsun)
+STIL_SINIRI = 10000
+UZUN_ACIKLAMA = 260
+BOS = "–"
+
+
+def tr_tarih(v):
+    """'2026-11-12' → '12.11.2026'; başka biçimdeyse olduğu gibi."""
+    s = str(v) if v is not None else ""
+    return f"{s[8:10]}.{s[5:7]}.{s[0:4]}" if _ISO.match(s[:10]) and len(s) >= 10 else s
+
+
+def tr_zaman(v, saniye=False):
+    """'2026-12-14T18:57:48' → '14.12.2026 18:57' (saniye=True: '14.12.2026 18:57:48'); yalnız tarihse tr_tarih; başka biçimde olduğu gibi.
+    Yalnız gösterim: saklanan değer değişmez (video denetimi 14.12.2026)."""
+    s = "" if v is None else str(v).strip()
+    if _ISO_ZAMAN.match(s):
+        return f"{s[8:10]}.{s[5:7]}.{s[0:4]} {s[11:19] if saniye and len(s) >= 19 and s[16] == ':' else s[11:16]}"
+    return tr_tarih(s)
+
+
+def tr_sayi(v, hane=2):
+    return f"{v:,.{hane}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _hane(cc, sutun, tam, para):
+    """Sütunun ondalık hanesi: TAM → 0, PARA → 2, '%.Nf' → N; yapılandırılmamışsa None."""
+    c = cc.get(sutun)
+    if c is tam:
+        return 0
+    if c is para:
+        return 2
+    try:
+        m = _FMT.search(str((c or {}).get("type_config", {}).get("format") or ""))
+    except AttributeError:
+        m = None
+    return int(m.group(1)) if m else None
+
+
+def tablo_hazirla(df, cc, tam, para):
+    """Gösterilecek tabloyu ve sütun ayarlarını döndürür (özgün tablo değişmez)."""
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return df, cc
+    g, cc = df.copy(), dict(cc or {})
+    gorunen = [s for s in g.columns if not (s in cc and cc[s] is None)]
+    tarihler, zamanlar, bos_var = [], [], False
+    for s in gorunen:
+        k = g[s]
+        if pd.api.types.is_bool_dtype(k):
+            continue
+        if pd.api.types.is_float_dtype(k):
+            h = _hane(cc, s, tam, para)
+            if h is not None:
+                g[s] = k.round(h)
+            bos_var = bos_var or bool(k.isna().any())
+        elif pd.api.types.is_datetime64_any_dtype(k):
+            # gerçek tarih türü (sıralama kronolojik, Excel'e tarih gider): ekranda Türkçe biçim – saatli ise gg.aa.yyyy ss:dd
+            # (sınama 14.12.2026: işlem günlüğü “Zaman” metin olarak veriliyordu)
+            saatli = bool(((k.dropna().dt.hour != 0) | (k.dropna().dt.minute != 0)).any())
+            cc.setdefault(s, st.column_config.DatetimeColumn(format="DD.MM.YYYY HH:mm") if saatli else st.column_config.DateColumn(format="DD.MM.YYYY"))
+            continue
+        elif pd.api.types.is_integer_dtype(k):
+            continue
+        else:
+            # boş metin ("") boş hücre sayılır: boşla karışık ISO sütunu da dönüşür (sınama: Ay kapanışı › Kapanış – kapanmamış ay "")
+            bos_metin = k.map(lambda x: isinstance(x, str) and not x.strip())
+            d = k[~bos_metin].dropna()
+            iso_t = len(d) and all(isinstance(x, str) and _ISO.match(x) for x in d)
+            iso_z = not iso_t and len(d) and all(isinstance(x, str) and _ISO_ZAMAN.match(x) for x in d)
+            if (iso_t or iso_z) and bos_metin.any():
+                g[s] = k = k.where(~bos_metin, None)
+            if iso_t:
+                tarihler.append(s)
+                bos_var = bos_var or bool(k.isna().any())
+            elif iso_z:     # tarih-saat: gg.aa.yyyy ss:dd
+                zamanlar.append(s)
+                bos_var = bos_var or bool(k.isna().any())
+            elif k.isna().any():      # metin sütununda boş hücre: "–" doğrudan yazılır (Streamlit metinde biçimi her zaman uygulamıyor)
+                g[s] = k.astype(object).where(k.notna(), BOS)
+    # '%.2f' biçimli (kuruşlu) sütun varsa da yazı burada üretilir: tarayıcı biçimi "112.192,5" gibi tek ondalık gösterebiliyor
+    kuruslu = any(pd.api.types.is_float_dtype(g[s]) and cc.get(s) is not tam and cc.get(s) is not para and _hane(cc, s, tam, para) is not None
+                  for s in gorunen)
+    # PARA sütunu olan her tabloda da: tarayıcının "localized" biçimi sondaki sıfırı atar ("501.804,6", "39.927"); kural her zaman iki
+    # kuruş hanesi (kural 07.12.2026; video denetimi 14.12.2026 – Arama, Faturalar, fatura ve ikaz ayrıntısı, cari karne …)
+    para_var = any(cc.get(s) is para for s in gorunen)
+    if (bos_var or kuruslu or para_var) and len(g) <= STIL_SINIRI:       # bütün hücrelerin yazısı burada üretilir
+        bicim = {}
+        for s in gorunen:
+            k = g[s]
+            if s in tarihler:
+                bicim[s] = tr_tarih
+            elif s in zamanlar:
+                bicim[s] = tr_zaman
+            elif pd.api.types.is_bool_dtype(k):
+                continue
+            elif pd.api.types.is_float_dtype(k):
+                h = _hane(cc, s, tam, para)
+                bicim[s] = (lambda v, h=h: tr_sayi(v, h)) if h is not None else \
+                    (lambda v: tr_sayi(v, 2).rstrip("0").rstrip(",") if v != int(v) else tr_sayi(v, 0))
+            elif pd.api.types.is_integer_dtype(k) and (cc.get(s) is tam or cc.get(s) is para):
+                # tamsayı gelen tutar (SQLite SUM / tam lira) da PARA ise iki haneli: "39.927,00"
+                bicim[s] = (lambda v: tr_sayi(v, 2)) if cc.get(s) is para else (lambda v: tr_sayi(v, 0))
+        # Yazısı burada üretilen sayı sütununun ayarındaki biçim kaldırılır: Streamlit (1.67) sayı sütununda biçim varsa Styler yazısını
+        # yok sayar ve kendi biçimini gösterir ("385000.00"; PARA / TAM "localized" iken "501.804,6", "39.927" – tarayıcı sınaması
+        # 14.12.2026). Etiket, genişlik, yardım kalır; ortak PARA / TAM nesnesi değiştirilmez (kopya). Sıralama sayısal kalır (veri sayı).
+        for s in gorunen:
+            if s in bicim and s not in tarihler and s not in zamanlar and isinstance(cc.get(s), dict):
+                tc = cc[s].get("type_config") or {}
+                if tc.get("format") is not None:
+                    cc[s] = {**cc[s], "type_config": {**tc, "format": None}}
+        return g.style.format(bicim, na_rep=BOS), cc
+    for s in tarihler:
+        g[s] = pd.to_datetime(g[s], errors="coerce")
+        cc.setdefault(s, st.column_config.DateColumn(format="DD.MM.YYYY"))
+    for s in zamanlar:            # sıralama tarih-saate göre kalsın: tarih türüne çevrilip biçimlenir (saat dilimi gösterimde atılır)
+        g[s] = pd.to_datetime(g[s].str[:19].str.replace("T", " "), errors="coerce", format="ISO8601")
+        cc.setdefault(s, st.column_config.DatetimeColumn(format="DD.MM.YYYY HH:mm"))
+    return g, cc
+
+
+def iso_tarihleri_cevir(df):
+    """Excel'e yazmadan önce: bütün dolu hücreleri ISO tarih (2026-10-20) ya da tarih-saat olan metin sütunu gerçek tarih türüne çevrilir
+    (boş metin boş hücre olur); öbür sütunlara dokunulmaz. Biçimi ISO olup takvimde olmayan değer (2026-02-30) boş hücre olmaz, metin
+    olarak kalır (not 15.12.2026). Dönen: yeni tablo (gerekmiyorsa aynı tablo)."""
+    yeni = None
+    for s in df.columns:
+        k = df[s]
+        if not (pd.api.types.is_object_dtype(k) or pd.api.types.is_string_dtype(k)):
+            continue
+        bos = k.map(lambda x: x is None or (isinstance(x, float) and pd.isna(x)) or (isinstance(x, str) and not x.strip()))
+        d = k[~bos]
+        if not len(d) or not all(isinstance(x, str) for x in d):
+            continue
+        if all(_ISO.match(x) for x in d):
+            cevrik = pd.to_datetime(k.where(~bos, None), errors="coerce", format="%Y-%m-%d")
+        elif all(_ISO_ZAMAN.match(x) for x in d):
+            cevrik = pd.to_datetime(k.where(~bos, None).str[:19].str.replace("T", " "), errors="coerce", format="ISO8601")
+        else:
+            continue
+        cevrilemeyen = ~bos & cevrik.isna()
+        if cevrilemeyen.any():
+            cevrik = cevrik.astype(object).where(~cevrik.isna(), None)
+            cevrik[cevrilemeyen] = k[cevrilemeyen]
+        if yeni is None:
+            yeni = df.copy()
+        yeni[s] = cevrik
+    return df if yeni is None else yeni
+
+
+def formul_korumasi(ws):
+    """Excel sayfasında "=" ile başlayan metinleri (ör. satıcının faturaya yazdığı mal adı) formül değil düz metin yapar.
+    Program Excel'e hiç formül yazmaz; formül türündeki her hücre dışarıdan gelen metindir. Dönen: düzeltilen hücre sayısı."""
+    n = 0
+    for satir in ws.iter_rows(min_row=2):
+        for hucre in satir:
+            if hucre.data_type == "f":
+                hucre.data_type = "s"
+                n += 1
+    return n
+
+
+_MD_OZEL = re.compile(r"([\\`*_\[\](){}#~<>$|:!])")
+
+
+def md_kacis(metin):
+    """Dışarıdan gelen metni (veli adı, banka dökümü açıklaması, satıcı unvanı, dosya adı) st.markdown / st.caption içine koymadan
+    önce: Markdown özel karakterleri etkisizleştirilir (bağlantı, resim, renkli yazı, başlık, LaTeX oluşturamaz), satır sonu boşluk olur.
+    Güvenlik incelemesi 28.11.2026."""
+    return _MD_OZEL.sub(r"\\\1", " ".join(str(metin if metin is not None else "").split()))
+
+
+def excel_sayfa_adi(ad, kullanilan):
+    """Excel sayfa adı: yasak işaretler ([ ] : * ? / \\ ') boşluk olur, en çok 31 harf, boşsa “Sayfa”; aynı ada (büyük / küçük harf
+    farkı gözetmeden) düşen sonraki sayfa numaralanır; ad kullanilan kümesine eklenir (güvenlik incelemesi 02.12.2026: kurum adındaki
+    işaret Excel indirmeyi bozuyor, ilk 31 harfi aynı iki şirketin sayfası birbirinin üstüne yazılıyordu)."""
+    temiz = re.sub(r"[\[\]:*?/\\']", " ", str(ad)).strip()[:31].strip() or "Sayfa"
+    aday, ek = temiz, 2
+    while aday.casefold() in kullanilan:
+        aday = f"{temiz[:31 - len(str(ek)) - 1].rstrip()} {ek}"
+        ek += 1
+    kullanilan.add(aday.casefold())
+    return aday
+
+
+def _md(metin):
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(metin))
+
+
+def aciklama_bol(metin):
+    """Uzun açıklamayı (ilk cümle, devamı) diye böler; kısaysa (metin, None)."""
+    if len(metin) <= UZUN_ACIKLAMA:
+        return metin, None
+    m = re.search(r"[.:;] ", metin[60:])
+    if not m:
+        return metin, None
+    i = 60 + m.start() + 1
+    return (metin[:i], metin[i:].strip()) if len(metin) - i > 80 else (metin, None)
+
+
+_kuruldu = False
+# Sütun ayarı nesneleri kimlikle tanınır (TAM → 0 hane, PARA → 2 hane; ikisinin içeriği aynıdır). Modül sabitidir – yazılımcı incelemesi
+# 27.11.2026: önceden app.py her çalıştığında yenisini üretip ortak değişkene yazıyordu; aynı anda çalışan oturumlar birbirinin
+# nesnesini görmeyip sayı biçimini kaybediyordu. app.py bu nesneleri kullanır (app.TAM is arayuz.TAM).
+PARA = st.column_config.NumberColumn(format="localized")
+TAM = st.column_config.NumberColumn(format="localized")
+# Tam sayı sütunu binlik ayraçla (“1163” → “1.163”; video denetimi 15.12.2026). Yıl, numara, kod, sıra gibi sütunlar sayı değil
+# etikettir – ayraç konmaz (2026 → “2.026” olmasın); adı bu sözcüklerden birini taşıyan sütuna dokunulmaz.
+# Etiket (sayı değil kimlik / yıl) sütunları binlik ayraç almaz. (15.12.2026): ad Türkçe harfsiz küçük yazılıp harf öbeklerine
+# bölünür ("sozlesme_id" → sozlesme + id); kök ekiyle de eşleşir ("Yılı", "Dönemi", "Eğitim yılı", "Fiş no"). Kısa kökler (no, id, tc) tam sözcük.
+_ETIKET_KOKLERI = ("yil", "donem", "numara", "kod", "sira", "vkn", "tckn", "telefon", "iban", "posta", "surum", "versiyon", "sinif", "fis",
+                   "belge", "hesap", "cep", "barkod", "makbuz", "seri")
+_ETIKET_TAM = ("no", "id", "tc", "nr")
+_ETIKET_SOZCUKLERI = _ETIKET_KOKLERI + _ETIKET_TAM
+_TR_SADE = str.maketrans("ıışğüöçâîû", "iisguocaiu")
+
+
+def etiket_sutunu_mu(ad):
+    """Sütun adı bir etiket (yıl, numara, kod, kimlik …) mi?"""
+    import re as _re
+    s = str(ad).replace("İ", "i").replace("I", "ı").lower().translate(_TR_SADE)
+    parca = _re.findall(r"[a-z]+", s)
+    return any(p in _ETIKET_TAM or any(p.startswith(k) for k in _ETIKET_KOKLERI) for p in parca)
+
+
+def tam_sayi_bicimleri(df, column_config=None):
+    """st.dataframe'e verilecek column_config: tamsayı türündeki, değeri 1.000'e ulaşan ve adı etiket sözcüğü taşımayan sütunlara TAM
+    (binlik ayraç) eklenir; çağıranın verdiği ayar korunur. DataFrame değilse ayar olduğu gibi döner."""
+    cc = dict(column_config or {})
+    if not isinstance(df, pd.DataFrame):
+        return column_config
+    for s in df.columns:
+        if s in cc or not pd.api.types.is_integer_dtype(df[s]) or pd.api.types.is_bool_dtype(df[s]):
+            continue
+        if etiket_sutunu_mu(s):
+            continue
+        try:
+            buyuk = len(df[s]) and int(df[s].abs().max()) >= 1000
+        except (TypeError, ValueError):
+            buyuk = False
+        if buyuk:
+            cc[s] = TAM
+    return cc if cc else column_config
+_TAM, _PARA = TAM, PARA
+
+
+def para_sutunu(baslik=None, **k):
+    """st.data_editor için kuruşlu tutar sütunu: Türkçe biçim (1.450,00). Düzenlenebilir tablo tablo_hazirla'dan geçmez;
+    '%.2f' biçimi orada İngilizce görünür ("1450.00"). "localized" + adım 0,01 tarayıcının dil ayarıyla (tr-TR) iki ondalık yazar."""
+    k.setdefault("step", 0.01)
+    return st.column_config.NumberColumn(baslik, format="localized", **k)
+
+
+def miktar_sutunu(baslik=None, **k):
+    """st.data_editor için miktar sütunu (kg, adet …; üç ondalığa kadar): Türkçe biçim (1,5). '%.3f' orada İngilizce görünür ve
+    1,5 kg “1.500” okunur (Türkçede bin beş yüz)."""
+    k.setdefault("step", 0.001)
+    return st.column_config.NumberColumn(baslik, format="localized", **k)
+
+
+def sayi_sutunu(baslik=None, ondalik=0, **k):
+    """st.data_editor için tam ya da ondalıklı sayı / oran sütunu: Türkçe biçim (1.500 · 0,5 · 13,75). ondalik: gösterilecek hane."""
+    k.setdefault("step", 10 ** -ondalik if ondalik else 1)
+    return st.column_config.NumberColumn(baslik, format="localized", **k)
+
+
+# ---------------------------------------------------------------- elle tutar girişi (sınama 14.12.2026, kural 07.12.2026)
+# Streamlit'in sayı kutusu / sayı sütunu yazılanı tarayıcıda kendisi sayıya çevirir: "1.234,56" → 1,23 (nokta ondalık sayılır) ve ham metin
+# programa hiç gelmez. Elle tutar girilen her yer bu yüzden METİN alır ve yalnız aşağıdaki kesin kuralla okur: nokta YALNIZ binlik
+# konumunda (1.234 · 1.234.567,8), virgül her zaman kuruş; başka her yazım ("1.23", "12.5", "1234.56", "1.2345") reddedilir, kayıt durur,
+# satır ve sütun adıyla Türkçe ileti verilir. Sessizce yanlış tutar kaydedilmez. Fazla hane yarım yukarı yuvarlanır ("12,345" → 12,35).
+_TUTAR_DESENI = re.compile(r"^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$")
+TUTAR_ORNEGI = "1.234,56 ya da 1234,56"
+
+
+class TutarHatasi(ValueError):
+    pass
+
+
+def tutar_coz(ham, eksi=False, ondalik=2):
+    """Elle yazılan tutar → Decimal (ondalik haneye yarım yukarı yuvarlı) ya da None (boş). Okunamazsa TutarHatasi (örnekli Türkçe ileti).
+    Baştaki / sondaki boşluk, “TL” ve “₺” hoş görülür; eksi yalnız eksi=True alanda."""
+    from decimal import ROUND_HALF_UP, Decimal
+    if ham is None or (isinstance(ham, float) and ham != ham):
+        return None
+    if isinstance(ham, bool):
+        raise TutarHatasi(f"“{ham}” bir tutar değil.")
+    if isinstance(ham, (int, float)):             # programın kendi yazdığı sayı (metne çevrilmemiş hücre)
+        d = Decimal(repr(float(ham))) if isinstance(ham, float) else Decimal(ham)
+    else:
+        s = str(ham).replace("\u00a0", " ").strip()
+        for ek in ("TL", "tl", "Tl", "TRY", "₺"):
+            if s.endswith(ek):
+                s = s[: -len(ek)].strip()
+            if s.startswith(ek):
+                s = s[len(ek):].strip()
+        s = s.replace(" ", "")
+        if not s:
+            return None
+        isaret = 1
+        if s.startswith("-"):
+            isaret, s = -1, s[1:]
+        m = _TUTAR_DESENI.match(s)
+        if not m:
+            raise TutarHatasi(f"“{str(ham).strip()}” okunamadı: kuruşu virgülle, binliği noktayla yazın (ör. {TUTAR_ORNEGI}); nokta yalnız "
+                              "binlik ayıracıdır.")
+        d = isaret * Decimal(m.group(1).replace(".", "") + ("." + m.group(2) if m.group(2) else ""))
+    if d < 0 and not eksi:
+        raise TutarHatasi(f"“{str(ham).strip()}”: bu alana eksi tutar yazılmaz.")
+    d = d.quantize(Decimal(1).scaleb(-ondalik), rounding=ROUND_HALF_UP)
+    if abs(d) >= Decimal(10) ** 13:
+        raise TutarHatasi(f"“{str(ham).strip()}”: tutar çok büyük.")
+    return d
+
+
+def tutar_kurus(ham, eksi=False):
+    """Elle yazılan tutar → kuruş (int) ya da None (boş); okunamazsa TutarHatasi."""
+    d = tutar_coz(ham, eksi)
+    return None if d is None else int(d * 100)
+
+
+def tutar_metni(v, ondalik=2):
+    """Hücrede gösterilecek tutar: 1234.5 → '1.234,50'; birim fiyatta (ondalik > 2) en az iki, en çok `ondalik` hane. Boş → ''."""
+    if v is None or (isinstance(v, float) and v != v) or (isinstance(v, str) and not v.strip()):
+        return ""
+    if isinstance(v, str):
+        try:
+            v = tutar_coz(v, eksi=True, ondalik=ondalik)
+        except TutarHatasi:
+            return v
+    y = tr_sayi(float(v), ondalik)
+    if ondalik > 2:
+        tam, _, kesir = y.partition(",")
+        kesir = kesir.rstrip("0")
+        y = tam + "," + kesir.ljust(2, "0")
+    return y
+
+
+def tutar_duzenle(veri, sutunlar, *, eksi=(), ondalik=None, column_config=None, **k):
+    """st.data_editor; `sutunlar` (TL tutarı / birim fiyat) METİN hücre olarak gösterilir ve kesin kuralla okunur.
+    eksi: eksi tutar kabul eden sütunlar; ondalik: {sütun: hane} (birim fiyatta 5'e kadar; varsayılan 2).
+    Dönen: (tablo – tutar sütunları TL sayı ya da None (boş hücre), hatalar – ['2. satır, “Borç”: …']). Hata varsa ileti tablonun altında
+    gösterilir; çağıran kaydı DURDURUR. Kayıttan sonra hücre biçimli görünsün diye çağıranın anahtarı kayıtta değişmelidir (G() / sayaç)."""
+    ondalik = ondalik or {}
+    g = veri.copy()
+    cc = dict(column_config or {})
+    for s in sutunlar:
+        g[s] = [tutar_metni(v, ondalik.get(s, 2)) for v in g[s]]
+        g[s] = g[s].astype(object)
+        eski = cc.get(s) if isinstance(cc.get(s), dict) else {}
+        cc[s] = st.column_config.TextColumn(
+            eski.get("label"), width=eski.get("width"), required=eski.get("required"), disabled=eski.get("disabled"), default="",
+            help=eski.get("help") or f"Tutarı {TUTAR_ORNEGI} biçiminde yazın: nokta binlik, virgül kuruş ayracıdır.")
+        # İstemci tarafı desen (validate) YOK: tarayıcı uymayan yazımı sessizce eski değere döndürüyor, ileti çıkmıyordu (sınama
+        # 15.12.2026 P1). Her yazım Python'a gelir; tutar_tablosu_oku satır / sütun adıyla iletir, kayıt durur.
+        if eski.get("alignment") is None:
+            cc[s]["alignment"] = "right"
+    k.setdefault("placeholder", "")            # boş hücre boş görünsün (gri “None” değil)
+    dz = st.data_editor(g, column_config=cc, **k)
+    sonuc, hatalar = tutar_tablosu_oku(dz, sutunlar, eksi=eksi, ondalik=ondalik)
+    if hatalar:
+        st.error(tutar_hata_metni(hatalar))
+    return sonuc, hatalar
+
+
+def tutar_hata_metni(hatalar, en_cok=12):
+    """Okunamayan tutarların ekran iletisi (Markdown). Her madde “- ” ile başlar; maddenin kendisi “2. satır” diye başladığından nokta
+    kaçışlanır (“2\\.”) – yoksa Markdown iç içe numaralı liste kurar ve satır numarası yeniden sayılır (not 15.12.2026). Kullanıcının
+    yazdığı metin md_kacis'ten geçer (bağlantı / vurgu oluşmaz)."""
+    import re as _re
+    maddeler = [_re.sub(r"^(\d+)\.", r"\1\\.", md_kacis(str(h))) for h in hatalar[:en_cok]]
+    if len(hatalar) > en_cok:
+        maddeler.append(f"… ve {len(hatalar) - en_cok} hücre daha")
+    return "Kaydedilmedi – şu tutarlar okunamadı:\n\n" + "\n".join(f"- {m}" for m in maddeler)
+
+
+def tutar_tablosu_oku(df, sutunlar, eksi=(), ondalik=None):
+    """Metin tutar hücrelerini okur: (tablo – TL sayı / None, hatalar). Okunamayan hücre None olur ve hatalara yazılır."""
+    ondalik = ondalik or {}
+    g = df.copy()
+    hatalar = []
+    for s in sutunlar:
+        degerler = []
+        for sira, v in enumerate(g[s], start=1):
+            try:
+                d = tutar_coz(v, eksi=s in eksi, ondalik=ondalik.get(s, 2))
+                degerler.append(None if d is None else float(d))
+            except TutarHatasi as e:
+                degerler.append(None)
+                hatalar.append(f"{sira}. satır, “{s}”: {e}")
+        g[s] = pd.Series(degerler, index=g.index, dtype=object)
+    return g, hatalar
+
+
+def tutar_kutusu(kap, etiket, deger=None, eksi=False, ondalik=2, **k):
+    """Tek tutar kutusu (st.number_input yerine; telefonda da aynı kural). deger: TL. Dönen: (TL Decimal ya da None, hata metni ya da None).
+    Hata varsa kutunun altında kırmızı yazılır; çağıran kaydı durdurur."""
+    k.setdefault("placeholder", "0,00")
+    ham = kap.text_input(etiket, value=tutar_metni(deger, ondalik) if deger not in (None, 0, 0.0) else "", **k)
+    try:
+        return tutar_coz(ham, eksi=eksi, ondalik=ondalik), None
+    except TutarHatasi as e:
+        kap.caption(f":red[{e}]")
+        return None, str(e)
+
+
+def kur():
+    """st.dataframe ve st.caption'a ortak kuralları uygular. Yama bir kez yapılır."""
+    global _kuruldu
+    if _kuruldu:
+        return
+    _kuruldu = True
+    tablo, yazi = DeltaGenerator.dataframe, DeltaGenerator.caption
+
+    def dataframe(self, data=None, *a, **k):
+        try:
+            data, k["column_config"] = tablo_hazirla(data, k.get("column_config"), _TAM, _PARA)
+        except Exception:        # biçimleme başarısız olursa tablo eski hâliyle gösterilir
+            pass
+        return tablo(self, data, *a, **k)
+
+    def caption(self, body, *a, **k):
+        if isinstance(body, str) and not k.get("unsafe_allow_html"):
+            ilk, kalan = aciklama_bol(body)
+            if kalan:
+                return self.markdown(f'<details class="fo-aciklama"><summary>{_md(ilk)} <span>devamı…</span></summary>'
+                                     f'<div>{_md(kalan)}</div></details>', unsafe_allow_html=True)
+        return yazi(self, body, *a, **k)
+
+    DeltaGenerator.dataframe, DeltaGenerator.caption = dataframe, caption
+    # st.dataframe / st.caption modül yüklenirken bağlanmış yöntemlerdir; yeni tanıma yeniden bağlanır
+    st.dataframe, st.caption = st._main.dataframe, st._main.caption
+
+
+CSS = """
+/* Güvenlik incelemesi 28.11.2026: tablo araç çubuğundaki “CSV olarak indir” gizlenir (hücredeki “=…” metni CSV'de formül olarak
+   açılabiliyordu). Arama ve tam ekran düğmeleri kalır; indirme için programın kendi “Excel olarak indir” düğmeleri kullanılır
+   (orada formül koruması var). Düğme etiketi Streamlit'in kendi metnidir; sürüm değişirse program testleri haber verir. */
+[data-testid="stElementToolbarButton"]:has(button[aria-label^="Download as CSV"]) { display: none !important; }
+details.fo-aciklama { font-size: .875rem; color: #6b7280; margin: -.2rem 0 .6rem 0; }
+details.fo-aciklama summary { cursor: pointer; list-style: none; }
+details.fo-aciklama summary::-webkit-details-marker { display: none; }
+details.fo-aciklama summary span { color: #1F4E79; font-weight: 600; white-space: nowrap; }
+details.fo-aciklama[open] summary span { display: none; }
+details.fo-aciklama div { margin-top: .3rem; }
+"""
+
+
+class Sekmeler:
+    """Uzun sayfayı sekmelere böler: `s = Sekmeler([...])`, her bölümün başında `s.gec(i)`, sonda `s.bitir()`.
+    Sayfa erken dönerse açık kalan sekme `Sekmeler.hepsini_kapat()` ile kapatılır (sayfa çalıştırıcısı çağırır).
+    Açık sekme listesi iş parçacığına özeldir (yazılımcı incelemesi 27.11.2026): her oturumun her çalışması kendi iş parçacığında
+    yürür; ortak bir sınıf listesi bir kullanıcının hepsini_kapat'ını başka kullanıcının sekmelerine de uygulatıyordu."""
+    _yerel = threading.local()
+
+    @classmethod
+    def _liste(cls):
+        acik = getattr(cls._yerel, "acik", None)
+        if acik is None:
+            acik = cls._yerel.acik = []
+        return acik
+
+    def __init__(self, adlar, anahtar=None):
+        # anahtar (key): sekme kimliği sabit kalır; anahtarsız sekme, sayfadaki bir öğe değişince (ör. seçim kutusu, ileti) ilk sekmeye
+        # dönebiliyordu (ekran tuzakları; Ayarlar › Kullanıcılar ve roller'de rol seçince “Genel”e dönüyordu – 28.11.2026)
+        self.sekmeler, self.simdiki = (st.tabs(adlar, key=anahtar) if anahtar else st.tabs(adlar)), None
+        Sekmeler._liste().append(self)
+
+    def gec(self, i):
+        self.bitir()
+        self.simdiki = self.sekmeler[i]
+        self.simdiki.__enter__()
+
+    def bitir(self):
+        if self.simdiki is not None:
+            self.simdiki.__exit__(None, None, None)
+            self.simdiki = None
+
+    @classmethod
+    def hepsini_kapat(cls):
+        acik = cls._liste()
+        while acik:
+            acik.pop().bitir()
+
+
+# ------------------------------------------------------------------ salt okunur kip (yazılımcı incelemesi, 22.11.2026)
+SALT_OKUNUR_ANAHTAR = "_salt_okunur"
+_YAZAN_ARACLAR = ("button", "form_submit_button", "file_uploader", "data_editor")   # görünüm anahtarları (toggle) serbest
+
+
+def _metin_sutunlarini_duzelt(a, k):
+    """Salt okunur kipte (disabled=True) Streamlit sütun türü denetimini bütün sütunlara uygular: metin (TextColumn) sütununa boş hücre
+    (NaN, float) gelince tablo çöküyordu (13.12.2026). Metin sütunlarındaki boşlar "" yapılır; Styler'ın verisi de düzeltilir."""
+    veri = a[0] if a else k.get("data")
+    df = getattr(veri, "data", veri)                     # Styler → asıl DataFrame
+    ayar = k.get("column_config") or {}
+    if not isinstance(df, pd.DataFrame):
+        return a, k
+    metin = [s for s, c in ayar.items() if s in df.columns and isinstance(c, dict) and c.get("type_config", {}).get("type") == "text"]
+    if not metin:
+        return a, k
+    df = df.copy()
+    for s in metin:
+        df[s] = df[s].astype(object).where(df[s].notna(), "").astype(str)
+    if veri is not df and hasattr(veri, "data"):
+        veri.data = df
+        yeni = veri
+    else:
+        yeni = df
+    return ((yeni, *a[1:]) if a else a), ({**k} if a else {**k, "data": yeni})
+
+
+def salt_okunur_yamasi():
+    """Kayıt modülü açıkken “İzleyici” rolü analiz sayfalarında yalnız görür: o oturumun çalışmasında düğmeler, dosya yükleme,
+    düzenlenebilir tablolar ve onay kutuları kendiliğinden pasif olur. Bayrak oturuma özeldir (st.session_state), bu yüzden aynı
+    sunucudaki diğer kullanıcılar etkilenmez. İndirme düğmeleri, süzgeçler (seçim kutuları) ve görünüm anahtarları çalışır.
+    Yama bir kez uygulanır."""
+    if getattr(DeltaGenerator, "_salt_okunur_yamali", False):
+        return
+    for ad in _YAZAN_ARACLAR:
+        asil = getattr(DeltaGenerator, ad, None)
+        if asil is None:
+            continue
+
+        def sarmal(self, *a, __asil=asil, __ad=ad, **k):
+            try:
+                if st.session_state.get(SALT_OKUNUR_ANAHTAR):
+                    k["disabled"] = True
+                    if __ad == "data_editor":
+                        a, k = _metin_sutunlarini_duzelt(a, k)
+                    if not k.get("help") and __ad in ("button", "form_submit_button", "file_uploader"):
+                        # inceleme 26.11.2026: düğme neden kapalı, üstüne gelince yazsın
+                        k["help"] = "Yalnız görüntüleme: bu düğme kapalı. Girişsiz açıldıysa soldaki giriş düğmesiyle, yetkili bir hesapla giriş yapın."
+            except Exception:
+                pass
+            return __asil(self, *a, **k)
+        sarmal.__name__, sarmal.__doc__ = asil.__name__, asil.__doc__
+        setattr(DeltaGenerator, ad, sarmal)
+        if hasattr(st, ad):                      # st.button gibi kısayollar ana alana önceden bağlanmıştır; yeniden bağlanır
+            setattr(st, ad, getattr(st._main, ad))
+    DeltaGenerator._salt_okunur_yamali = True

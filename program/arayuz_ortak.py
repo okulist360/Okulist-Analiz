@@ -1,0 +1,117 @@
+"""Analiz tarafının da kullandığı küçük ekran yardımcıları (Okulist Analiz açık kopyası, onaylı plan 14.12.2026). Tüm hakları Dijital Eğitim'e aittir.
+
+Bu dosya ücretsizdir: ücretli bölüm (kayit_*) yüklemez. kayit_sayfalar bu adları buradan alır (kys.ozet, kys.git … aynen çalışır);
+app.py düzey 0'da da çizilen yerlerde doğrudan buradan çağırır. Kodlar kayit_sayfalar'dan değiştirilmeden taşındı.
+"""
+import streamlit as st
+
+import bolumler
+
+
+def K():
+    return st.session_state.get("kullanici")
+
+
+def _kv():
+    """kayit_vt ya da (kayıt bölümü yoksa) yer tutucusu – yalnız izin sorusu için, ihtiyaç anında."""
+    return bolumler.kayit_vt()
+
+
+def telefon_mu():
+    """Kullanıcı telefondan mı bağlı? Tarayıcının kendini tanıtmasına (User-Agent) bakılır; kullanıcı “Telefon görünümü” anahtarıyla
+    oturum boyunca değiştirebilir (anahtar: st.session_state["telefon"]). Yalnız görünümü etkiler, yetkiyi etkilemez."""
+    if "telefon" not in st.session_state:
+        try:
+            ua = str(st.context.headers.get("User-Agent") or "")
+        except Exception:
+            ua = ""
+        st.session_state["telefon"] = any(x in ua for x in ("Mobi", "Android", "iPhone"))
+    return bool(st.session_state["telefon"])
+
+
+# Okulist modüllerinin sayfa / sekme anahtarları ve ayar bağlantıları kayıt bölümünün menü dosyasında; bölüm yoksa boş
+_km = bolumler.yukle("kayit_menu")
+SEKME_ANAHTARI = dict(_km.SEKME_ANAHTARI) if _km else {}
+
+
+def git(sayfa, sekme=None, **durum):
+    """Başka bir sayfaya (ya da aynı sayfanın başka sekmesine) geçer; durum: açılınca seçili gelecek değerler
+    (ör. th_soz=sözleşme no'su, ce_cari=cari, acilacak_sozlesme=…)."""
+    if durum:      # seçim kutularının değeri bir sonraki çalışmanın başında yazılır (aynı çalışmada çizilmiş kutuya yazılamaz)
+        st.session_state["_git_durum"] = dict(durum)
+    st.session_state["kayit_kusak"] = st.session_state.get("kayit_kusak", 0) + 1     # tablo seçimleri ve giriş kutuları sıfırlanır
+    if sekme:
+        st.session_state[f"{SEKME_ANAHTARI.get(sayfa, sayfa)}|zorla"] = sekme
+    sayfalar = st.session_state.get("kayit_sayfalar") or {}
+    if sayfa in sayfalar:
+        st.switch_page(sayfalar[sayfa])
+    st.rerun()
+
+
+def bekleyen_gecis_uygula():
+    """git() ile bırakılan değerleri, sayfa çizilmeden önce oturuma yazar (app.py her çalışmada çağırır)."""
+    for a, d in (st.session_state.pop("_git_durum", None) or {}).items():
+        st.session_state[a] = d
+
+
+def gidilebilir(sayfa):
+    """Kullanıcının yetkisi olan (menüde bulunan) sayfa mı?"""
+    return sayfa in (st.session_state.get("kayit_sayfalar") or {})
+
+
+def ozet(ciftler, kutu=None):
+    """Tek satır özet (sadelik kuralı 11.12.2026: büyük gösterge kutuları yerine): [(etiket, değer)] → “**etiket** değer · …”."""
+    (kutu or st).markdown(" · ".join(f"{e} **{v}**" for e, v in ciftler if v is not None))
+
+
+SUTUN_KIPLERI = ("Dar", "Orta", "Geniş")
+
+
+def sutun_kipi(anahtar, sutunlar, dar, orta=(), sirayla=False, bilgisayarda="Geniş", kutu=None):
+    """Uzun listelerde sütun önceliği (Fiş dökümü örneği 12.12.2026; B.2): Dar yalnız `dar` (tarih, belge no, tutar),
+    Orta + `orta`, Geniş bütün sütunlar. Tarayıcı genişliği sunucuya gelmediği için “Sütunlar” seçimi; varsayılan telefonda Dar,
+    bilgisayarda `bilgisayarda`. Dönen liste st.dataframe'in column_order'ıdır: tablonun kendisi (satır seçimi, Excel) değişmez,
+    gizlenen sütun Excel'de durur. sirayla=True: dar + orta + kalan sırası (tutar sağ kenara düşmesin); False: tablonun kendi sırası."""
+    sutunlar = list(sutunlar)
+    dar = [s for s in dar if s in sutunlar]
+    orta = [s for s in orta if s in sutunlar and s not in dar]
+    kalan = [s for s in sutunlar if s not in dar and s not in orta]
+    yardim = (f"Dar: {', '.join(dar)}." + (f" Orta: + {', '.join(orta)}." if orta else "")
+              + (f" Geniş: + {', '.join(kalan)}." if kalan else "") + " Excel dökümünde bütün sütunlar her zaman vardır.")
+    vars_ = "Dar" if telefon_mu() else bilgisayarda
+    kip = (kutu or st).radio("Sütunlar", SUTUN_KIPLERI, index=SUTUN_KIPLERI.index(vars_), horizontal=True, key=anahtar, help=yardim)
+    secili = set(dar) | (set(orta) if kip != "Dar" else set()) | (set(kalan) if kip == "Geniş" else set())
+    return [s for s in (dar + orta + kalan if sirayla else sutunlar) if s in secili]
+
+
+def modul_ayar_baglantilari(anahtar="mab"):
+    """Ayar sayfaları arası bağlantılar (12.12.2026): modül ayarları kendi modülünde kalır; Ayarlar'dan ve Kayıt
+    ayarları'ndan tek tıkla gidilir. Yalnız kullanıcının menüsünde olan (yetkisi bulunan) sayfalar gösterilir."""
+    on, son = (_km.AYAR_BAGLANTILARI_ON, _km.AYAR_BAGLANTILARI_SON) if _km else ((), ())
+    hedefler = [(s_, ad, sekme) for s_, ad, sekme, izin in (
+        (("ayarlar", "⚙️ Ayarlar (şifre, yedek, kullanıcılar)", None, None),) + tuple(on)
+        + (("kurum", "Kurum bilgileri", None, None), ("personel", "Personel › Ayarlar", None, None)) + tuple(son))
+        if s_ != anahtar and gidilebilir(s_) and (izin is None or _kv().izin(K(), izin))]
+    if not hedefler:
+        return
+    with st.expander("Öbür ayar sayfaları"):
+        st.caption("Her modülün ayarı kendi sayfasındadır.")
+        c = st.columns(3)
+        for i, (s_, ad, sekme) in enumerate(hedefler):
+            if c[i % 3].button(ad, key=f"mab|{anahtar}|{s_}", width="stretch"):
+                git(s_, sekme)
+
+
+SIFRE_FARKLI = ("Şifreler aynı değil. Tarayıcı kayıtlı eski bir şifreyi kutulardan birine kendiliğinden doldurmuş olabilir: iki kutuyu da "
+                "silip yeniden yazın. Kutunun sağındaki göz simgesiyle yazdığınızı görebilirsiniz.")
+
+
+def sifre_farki(s1, s2):
+    """Şifre ile tekrarı tutmayınca gösterilecek ileti: tekrar kutusu boşsa (Tab-Tab ile düğmeye geçilmiş) bunu söyler (sınama 14.12.2026)."""
+    return "Şifreyi tekrar kutusuna da yazın." if s1 and not s2 else SIFRE_FARKLI
+
+
+def modul_durum_iletisi(md):
+    """Modül anahtarı durumunun kullanıcı iletisi: ek süre / bitti / başka bilgisayar / bozuk kırmızı, yaklaşan bitiş sarı."""
+    if md.get("ileti"):
+        (st.warning if md["evre"] == "uyari" else st.error)(md["ileti"])

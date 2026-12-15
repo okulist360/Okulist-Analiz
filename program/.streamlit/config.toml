@@ -1,0 +1,30 @@
+[server]
+headless = true
+port = 8765
+address = "localhost"
+maxUploadSize = 500        # MB; güvenlik incelemesi 24.11.2026 (önce 2000: tek yükleme sunucu belleğini doldurabiliyordu)
+# Güvenlik incelemesi (26.11.2026): yalnız bu adlarla bağlanılır – açılan bir web sitesi tarayıcı üzerinden (DNS rebinding) programa
+# ulaşamasın. Ağ kipinde (Sunucu_Baslat) bilgisayarın adı ve ağ adresleri pencere.py'de eklenir.
+allowedHosts = ["localhost", "127.0.0.1"]
+
+# Mimari incelemesi (24.11.2026): dosya izleme kapalı – program çalışırken güncelleme kopyalanırsa açık oturumlar yarı eski yarı
+# yeni kodla çalışmasın; yeni sürüm program yeniden başlatılınca devreye girer.
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"      # ⋮ menüsündeki İngilizce geliştirici seçenekleri görünmesin
+
+# Sade lacivert-gri tema
+[theme]
+base = "light"
+primaryColor = "#1F4E79"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F4F8"
+textColor = "#1F2933"
+linkColor = "#1F4E79"
+
+[theme.sidebar]
+backgroundColor = "#EEF2F6"

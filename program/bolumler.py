@@ -1,0 +1,114 @@
+"""Ücretli bölümlerin dosya kaydı (Okulist Analiz açık kopyası, onaylı plan 14.12.2026). Tüm hakları Dijital Eğitim'e aittir.
+
+Okulist Analiz (düzey 0) açık kopyasında ücretli bölümlerin dosyaları hiç bulunmaz. Program bir bölümün var olup olmadığını YALNIZ bu
+kayıttan öğrenir (dağınık try / except yok): `bolum_var(ad)` bölümün bütün dosyaları program klasöründe mi, `yukle(modül)` modülü
+yükler ya da bölüm yoksa None döner, `kayit_vt` kayit_vt modülünü ya da (bölüm yoksa) KapaliKayit yer tutucusunu verir.
+Tam programda (dosyalar varken) davranış ve yükleme sırası birebir aynıdır; yer tutucu hiç oluşturulmaz.
+Bu kayıt açık kopya aracının (araclar/acik_kopya.py) ve derle.py'nin hangi dosyayı / testi atlayacağını da belirler.
+"""
+import importlib
+from functools import lru_cache
+from pathlib import Path
+
+KLASOR = Path(__file__).resolve().parent
+
+# Bölüm → çekirdek Python dosyaları (program klasörüne göre). Bölümün dosyalarından biri eksikse bölüm YOK sayılır; bir kısmı varsa
+# (yarım kurulum) program açık uyarı verir (`yarim_bolumler`). .py olmayan dosyalar (betik, başlatıcı) bölüm varlığını belirlemez
+# (15.12.2026: biri eksilince bütün ücretli menü sessizce kayboluyordu) – BOLUM_VERILERI'ndedir.
+BOLUMLER = {
+    "kayit": ("kayit_vt.py", "kayit_sayfalar.py", "kayit_acilis.py", "kayit_acilis_sayfa.py", "kayit_aktarim.py", "kayit_belge.py",
+              "kayit_fis.py", "kayit_fis_sayfa.py", "kayit_gider.py", "kayit_gider_sayfa.py", "kayit_isler.py", "kayit_kvkk.py",
+              "kayit_muhasebe.py", "kayit_mutabakat.py", "kayit_rapor.py", "kayit_sozlesme.py", "kayit_temizle.py",
+              "kayit_yedek.py", "nakit_akisi.py", "dosya_aktar_ekran.py", "belge_okuma.py", "belge_kamera.py", "fis_ayir.py", "tutar_okuyucu.py",
+              "onnx_okuyucu.py", "hesap_plani.py", "yedek_sifre.py", "ag.py", "yardim_kayit.py", "kayit_menu.py"),
+    "defter": ("kayit_defter.py", "kayit_defter_sayfa.py"),
+    "egitim": ("egitim.py", "egitim_sayfa.py", "egitim_planla.py", "asc_oku.py", "tatil.py"),
+    "stok": ("stok.py", "stok_sayfa.py", "urun_onay.py"),
+    "yemekhane": ("yemekhane.py", "yemekhane_sayfa.py", "maliyet.py", "irsaliye_parser.py"),
+    "muhasebe": ("muhasebe.py", "muhasebe_sayfa.py"),       # Fatura kayıt kontrolü (düzey 3; 15.12.2026)
+}
+# Bölüme ait veri / şablon / klasörler (program klasörüne göre; açık kopyaya girmez). Yokluğu bölümü kapatmaz.
+BOLUM_VERILERI = {
+    "kayit": ("ocr_windows.ps1", "Sunucu_Baslat.bat", "sablon/sozlesme_metni.txt", "sablon/meb_amblem.png", "sablon/tutar_ornekleri.json", "static/arka_plan_dunya.jpg",
+              "static/jsQR.js", "static/jsQR_LICENSE.txt", "modeller/", "kayit_ornek.py", "belge_ornek.py"),
+}
+# Modül → bölüm (yukle ve dosya_bolumleri için). Bölüm verisindeki örnek veri kurucuları da o bölümün modülüdür.
+_MODUL_BOLUMU = {d[:-3]: b for kayit in (BOLUMLER, BOLUM_VERILERI) for b, dosyalar in kayit.items() for d in dosyalar if d.endswith(".py")}
+
+
+@lru_cache(maxsize=None)
+def bolum_var(ad, klasor=None):
+    """Bölümün bütün dosyaları program klasöründe mi? (Önbellekli: dosyalar program çalışırken değişmez.)"""
+    kok = Path(klasor) if klasor else KLASOR
+    return all((kok / d).exists() for d in BOLUMLER[ad])
+
+
+def yarim_bolumler(klasor=None):
+    """Dosyalarının bir kısmı olan, bir kısmı eksik bölümler: [(bölüm, [eksik dosyalar])]. Böyle bir bölüm kapalı sayılır; program
+    bunu ana ekranda açıkça bildirir (dosyalar silinmiş / güncelleme yarım kalmış olabilir)."""
+    kok = Path(klasor) if klasor else KLASOR
+    sonuc = []
+    for ad, dosyalar in BOLUMLER.items():
+        eksik = [d for d in dosyalar if not (kok / d).exists()]
+        if eksik and len(eksik) < len(dosyalar):
+            sonuc.append((ad, eksik))
+    return sonuc
+
+
+@lru_cache(maxsize=None)
+def dosya_bolumleri(yol):
+    """Bir Python dosyasının içe aktardığı (import / from / __import__) ücretli modüllerin bölümleri – elle tutulan liste eskimesin diye
+    kaynaktan okunur. Testlerin hangi bölümlere bağlı olduğunu derle.py ve açık kopya aracı buradan öğrenir."""
+    import ast
+    agac = ast.parse(Path(yol).read_text(encoding="utf-8"))
+    bolum = set()
+    for n in ast.walk(agac):
+        if isinstance(n, ast.Import):
+            adlar = [a.name.split(".")[0] for a in n.names]
+        elif isinstance(n, ast.ImportFrom):
+            adlar = [(n.module or "").split(".")[0]]
+        elif isinstance(n, ast.Call) and getattr(n.func, "id", "") == "__import__" and n.args and isinstance(n.args[0], ast.Constant):
+            adlar = [str(n.args[0].value).split(".")[0]]
+        else:
+            continue
+        bolum |= {_MODUL_BOLUMU[a] for a in adlar if a in _MODUL_BOLUMU}
+    return frozenset(bolum)
+
+
+def test_calisir(dosya, klasor=None):
+    """Test dosyasının bağlı olduğu bölümler bu kurulumda var mı? (Ücretli modül içe aktarmayan test her zaman çalışır.)"""
+    kok = Path(klasor) if klasor else KLASOR
+    return all(bolum_var(b, klasor) for b in dosya_bolumleri(str(kok / dosya)))
+
+
+def yukle(modul_adi):
+    """Ücretli modülü yükler; bölümü yoksa None. Tam programda düz `import` ile aynı (aynı sırada, aynı modül nesnesi)."""
+    bolum = _MODUL_BOLUMU[modul_adi]
+    return importlib.import_module(modul_adi) if bolum_var(bolum) else None
+
+
+class KapaliKayit:
+    """Kayıt bölümü YOKKEN (yalnız açık kopyada) kayit_vt yerine geçen yer tutucu. Yalnız analiz tarafının dokunduğu birkaç adı yanıtlar:
+    modül kapalı, izin yok. Bilinmeyen bir ada erişim AÇIK HATA verir (not 14.12.2026): tam programda yanlış dala düşen bir çağrı
+    sessizce boş dönmesin, testte yakalansın."""
+    ROLLER = {}
+
+    def acik_mi(self, *a, **k):
+        return False
+
+    def izin(self, *a, **k):
+        return False
+
+    def ay_kapanisi_acik(self, *a, **k):
+        return False
+
+    def __getattr__(self, ad):
+        raise AttributeError(f"Kayıt bölümü bu kurulumda yok (Okulist Analiz): kayit_vt.{ad} kullanılamaz.")
+
+    def __bool__(self):
+        return False
+
+
+def kayit_vt():
+    """Kayıt bölümü varsa kayit_vt modülü, yoksa KapaliKayit yer tutucusu (tam programda hiç oluşturulmaz)."""
+    return importlib.import_module("kayit_vt") if bolum_var("kayit") else KapaliKayit()

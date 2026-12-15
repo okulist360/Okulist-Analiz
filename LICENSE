@@ -1,0 +1,67 @@
+Okulist Analiz – Kullanım Lisansı
+
+Sürüm: 1.0 · Tarih: 14.12.2026
+
+1. Taraflar ve konu
+
+Bu lisans, "Okulist Analiz" adlı yazılımın ("Yazılım") kaynak kodunun, derlenmiş hâlinin ve birlikte verilen belgelerin kullanım koşullarını belirler. Yazılımın sahibi Dijital Eğitim A.Ş. ("Hak Sahibi") olup tüm fikrî ve sınai hakları Hak Sahibine aittir.
+
+Yazılımı indiren, kuran ya da kullanan her kişi ve kurum ("Kullanıcı") bu koşulları kabul etmiş sayılır. Koşulları kabul etmeyen Yazılımı kullanamaz.
+
+2. Verilen izinler
+
+Hak Sahibi, Kullanıcıya ücretsiz, münhasır olmayan ve devredilemeyen şu izinleri verir:
+
+1. Yazılımı indirmek, kendi bilgisayarlarına kurmak ve kendi kurumunun işleri için kullanmak.
+2. Kaynak kodu okumak ve incelemek (güvenlik ve işleyişi anlamak amacıyla).
+3. Yalnız kendi kullanımı için yedek kopya almak.
+4. Yalnız kendi kurumu içinde kullanmak üzere Yazılımda değişiklik yapmak; bu değişiklikleri kurum dışına vermemek kaydıyla.
+
+3. İzin verilmeyenler
+
+Hak Sahibinin önceden alınmış yazılı izni olmadan aşağıdakiler yapılamaz:
+
+1. Yazılımı ya da bir bölümünü çoğaltıp başkalarına vermek, dağıtmak, yayımlamak ya da herhangi bir ortamda paylaşıma açmak.
+2. Yazılımın değiştirilmiş ya da değiştirilmemiş hâlini satmak, kiralamak, ödünç vermek ya da alt lisans vermek.
+3. Yazılımı ya da kodunu başka bir ürünün ya da hizmetin içine katmak; Yazılımdan türetilmiş bir ürün yayımlamak.
+4. Yazılımı üçüncü kişiler için ya da üçüncü kişilere hizmet olarak kullanmak ya da sunmak: mali müşavirlerin ve danışmanların Yazılımı müşterilerinin işleri için kullanması, barındırma ve yeniden satış bu kapsamdadır.
+5. Yazılımdaki sahiplik ve lisans ibarelerini, imza ve bütünlük denetimlerini kaldırmak, değiştirmek ya da devre dışı bırakmak.
+6. "Okulist" adını, simgelerini ve görsel kimliğini Hak Sahibinin izni olmadan kullanmak; Yazılımla ilişkiliymiş izlenimi veren ad ya da işaret kullanmak.
+
+Yazılımın yayımlandığı sitenin (ör. GitHub) kendi kullanım koşulları gereği o site içinde tanınan görüntüleme ve kopya oluşturma olanakları, bu lisansın yasakladığı kullanımlar için izin sayılmaz.
+
+4. Diğer Okulist ürünleri
+
+Bu lisans yalnız Okulist Analiz'i kapsar. Okulist Kayıt, Okulist Kampüs ve Okulist Tam ürünleri ayrı lisans ve anahtarla sunulur; bu lisans onlara ilişkin hiçbir hak vermez.
+
+5. Katkılar
+
+Hak Sahibine gönderilen düzeltme, öneri ya da kod katkıları; gönderen tarafından, bu lisans koşullarının kabulüyle birlikte, Hak Sahibine süresiz, ücretsiz ve her türlü kullanım hakkıyla verilmiş sayılır.
+
+6. Üçüncü kişi bileşenleri
+
+Yazılımla birlikte gelen üçüncü kişi yazılım ve verileri kendi lisanslarına tabidir; bunların listesi ve lisansları LISANSLAR.txt dosyasındadır. Bu lisans o bileşenlerin lisans koşullarını değiştirmez.
+
+7. Kişisel veriler ve sorumluluk
+
+Yazılım, Kullanıcının kendi bilgisayarında çalışır; Kullanıcının verileri Hak Sahibine gönderilmez. Yazılıma yüklenen verilerin doğruluğu, yedeklenmesi ve kişisel verilerin korunması (6698 sayılı KVKK kapsamında veri sorumlusu sıfatıyla) Kullanıcının sorumluluğundadır.
+
+8. Garanti verilmemesi
+
+Yazılım "olduğu gibi" sunulur. Hak Sahibi; Yazılımın hatasız olduğu, belirli bir amaca uygun olduğu ya da kesintisiz çalışacağı konusunda açık ya da örtülü hiçbir garanti vermez. Yazılımın ürettiği hesap, rapor ve belgeler bilgi amaçlıdır; resmî defter, beyanname ya da mali müşavir görüşünün yerini tutmaz.
+
+9. Sorumluluğun sınırı
+
+Yürürlükteki hukukun izin verdiği ölçüde Hak Sahibi; Yazılımın kullanılmasından ya da kullanılamamasından doğan doğrudan ya da dolaylı zararlardan, veri kaybından, kâr kaybından ve üçüncü kişi taleplerinden sorumlu değildir.
+
+10. Süre ve sona erme
+
+Lisans, Kullanıcı koşullara uyduğu sürece geçerlidir. Koşulların ihlali hâlinde lisans kendiliğinden sona erer; Kullanıcı Yazılımın kullanımını durdurmak ve elindeki kopyaları silmekle yükümlüdür. Hak Sahibi yeni sürümleri farklı koşullarla yayımlayabilir; önceki sürümler yayımlandıkları koşullarla kullanılmaya devam edilebilir.
+
+11. Uygulanacak hukuk ve yetki
+
+Bu lisansa Türkiye Cumhuriyeti hukuku uygulanır. Uyuşmazlıklarda İstanbul mahkemeleri ve icra daireleri yetkilidir.
+
+12. İletişim ve izin talepleri
+
+Bu lisansın izin vermediği kullanımlar için yazılı izin talepleri: okulist360@gmail.com

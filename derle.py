@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Okulist – tek komutla derleme ve doğrulama. Proje kök klasöründen çalıştırın:
+
+    program\\.venv\\Scripts\\python.exe derle.py            (her şey)
+    program\\.venv\\Scripts\\python.exe derle.py --hizli    (arayüz testleri ve program testleri atlanır)
+
+Adımlar:
+  1. Planlama: ders planı kütüphanesi (planlama/web/plan_lib.json)
+  2. Planlama: tek dosyalık uygulama (planlama/web/Kayit_Ucreti_Planlama.html)
+  3. Dondurulmuş başvuru testi: motor ↔ eski Excel sonuçları (sc_*.json; beklenen 281.193 karşılaştırma, 0 fark)
+  4. Planlama arayüz testleri (jsdom)
+  5. Uygulamayı programın şablonuna kopyalama (program/sablon/Kayit_Ucreti_Planlama.html)
+  6. Program testleri (program/acik_acilis_testi.py ve program/*_testler.py, geçici veritabanıyla)
+
+Excel gerekmez. Herhangi bir adım başarısız olursa derleme durur ve şablon güncellenmez.
+"""
+import os, re, shutil, subprocess, sys, time
+
+KOK = os.path.dirname(os.path.abspath(__file__))
+PLAN = os.path.join(KOK, 'planlama')
+PROG = os.path.join(KOK, 'program')
+PY = sys.executable
+HIZLI = '--hizli' in sys.argv
+UI_TESTLERI = ('test_tumevarim_ui.js', 'test_ui.js', 'test_plan_ui.js', 'test_share.js', 'test_senaryo_ui.js', 'test_giris_ui.js',
+               'test_fatura_ui.js', 'test_nakit_ui.js', 'test_satis_ui.js', 'test_gider_ui.js', 'test_paket_ui.js', 'test_plan_aktar_ui.js', 'test_kesinlesme_ui.js', 'test_kadro_ui.js', 'test_depo_ui.js', 'test_amortisman_ui.js', 'test_inceleme_ui.js', 'test_cinsiyet_ui.js', 'test_ucretli_ui.js', 'test_saat_duzeni_ui.js', 'test_nobet_oneri_ui.js', 'test_giris_sinifi_ui.js', 'test_marj_ui.js', 'test_ek_takvim_ui.js', 'test_zam_ayi_ui.js', 'test_yil_etiket_ui.js', 'test_veli_donem_ui.js', 'test_gosterge_ui.js', 'test_ortak_saat_ui.js', 'test_native_ui.js', 'test_paket_karar_ui.js', 'test_gosterge_uygula_ui.js', 'test_pers_sabit_ui.js', 'test_kira_ui.js', 'test_filtre_ui.js', 'test_takviye_ui.js', 'test_tavan_ui.js', 'test_etut_kural_ui.js', 'test_alt_sinir_ui.js', 'test_tek_oran_ui.js', 'test_kitap_oran_ui.js', 'test_norm24_ui.js', 'test_cins_varsayilan_ui.js', 'test_ing_iki_satir_ui.js', 'test_norm_aktar_ui.js', 'test_gorev_varsayilan_ui.js', 'test_zam_sayisi_ui.js', 'test_mizan_duzeltme_ui.js', 'test_mizan_eski_kayit_ui.js', 'test_de_ad_ui.js')
+try:
+    sys.stdout.reconfigure(encoding='utf-8')
+except Exception:
+    pass
+t0 = time.time()
+
+
+def _yalniz_temizlik_hatasi(cikti):
+    """Çıktıdaki hata izleri yalnız Windows'ta geçici klasörün silinememesinden mi? (dosya hâlâ açık – WinError 32; test sonucu etkilenmez)"""
+    parcalar = cikti.split('Traceback (most recent call last):')[1:]
+    return bool(parcalar) and all(('WinError 32' in x or 'PermissionError' in x) and ('tempfile' in x or 'rmtree' in x) for x in parcalar)
+
+
+def calistir(cmd, ad, klasor, gerekli=None, kuyruk=1, sessiz=False):
+    if not sessiz:
+        print(f'▶ {ad}', flush=True)
+    ortam = dict(os.environ, PYTHONIOENCODING='utf-8')
+    p = subprocess.run(cmd, cwd=klasor, capture_output=True, text=True, encoding='utf8', errors='replace', env=ortam)
+    cikti = (p.stdout or '') + (p.stderr or '')
+    # mimari incelemesi (24.11.2026): yalnız geçici klasör temizliğindeki Windows kilit hatası derlemeyi kırmaz
+    if p.returncode != 0 or ('Traceback' in cikti and not _yalniz_temizlik_hatasi(cikti)) or (gerekli and gerekli not in cikti):
+        if sessiz:
+            print(f'▶ {ad}')
+        print(cikti[-3000:]); print(f'✗ HATA: {ad}'); sys.exit(1)
+    for satir in [s for s in cikti.strip().split('\n') if s.strip()][-kuyruk:] if kuyruk else []:
+        print('   ' + satir[:200])
+    return cikti
+
+
+calistir([PY, 'web/plan_lib.py'], 'ders planı kütüphanesi', PLAN)
+calistir([PY, 'web/build_html.py'], 'planlama uygulaması (HTML)', PLAN)
+calistir(['node', 'web/test_engine.js'], 'dondurulmuş başvuru testi (motor ↔ eski Excel sonuçları)', PLAN,
+         gerekli='GENEL: karşılaştırma 281193 sorunlu 0')
+if not HIZLI:
+    if os.path.isdir(os.path.join(PLAN, 'tests', 'node_modules')):
+        for t in UI_TESTLERI:
+            calistir(['node', f'tests/{t}'], f'arayüz testi: {t}', PLAN, gerekli='GEÇTİ')
+    else:
+        print('✗ HATA: arayüz testleri için önce  cd planlama\\tests ; npm install  çalıştırın'); sys.exit(1)
+
+kaynak = os.path.join(PLAN, 'web', 'Kayit_Ucreti_Planlama.html')
+hedef = os.path.join(PROG, 'sablon', 'Kayit_Ucreti_Planlama.html')
+shutil.copyfile(kaynak, hedef)
+print(f'▶ şablon güncellendi: program/sablon/Kayit_Ucreti_Planlama.html ({os.path.getsize(hedef) // 1024} KB)')
+
+if not HIZLI:
+    sys.path.insert(0, PROG)
+    import bolumler
+    c = calistir([PY, 'acik_acilis_testi.py'], 'Okulist Analiz açılış testi', PROG, kuyruk=1)
+    m = re.search(r'(\d+) / (\d+) test geçti', c)
+    if not m or m.group(1) != m.group(2):
+        print(c[-3000:]); print('✗ HATA: program testlerinden geçmeyen var'); sys.exit(1)
+    # Mimari incelemesi (24.11.2026): birbirinden dosyaları (her biri kendi geçici klasöründe) aynı anda çalışır;
+    # sayfa testleri (Streamlit AppTest) yine sırayla.
+    from concurrent.futures import ThreadPoolExecutor
+    PARALEL = (('gruplama_testler.py', 'alış faturası gruplama kuralları (27.11.2026)'),
+               ('saglamlik_testler.py', 'bozuk / şifreli dosya, geçersiz tarih, tutar denetimi (inceleme 28.11.2026)'),
+               ('sube_liste_testler.py', 'şube listesiyle geçmiş alış faturalarını ayırma (09.12.2026)'),
+               )
+    # Okulist Analiz açık kopyası (14.12.2026): ücretli bölümün dosyası olmayan kurulumda o bölüme bağlı test dosyası hata sayılmaz, atlanır.
+    # Hangi testin hangi bölüme bağlı olduğu kaynaktan okunur (bolumler.dosya_bolumleri: içe aktardığı ücretli modüller).
+    _atlanan = [d for d, _ in PARALEL if not os.path.exists(os.path.join(PROG, d)) or not bolumler.test_calisir(d, PROG)]
+    if _atlanan:
+        print(f'   (bu kurulumda bölümü olmadığı için atlanan test dosyaları: {", ".join(_atlanan)})')
+    PARALEL = tuple((d, a) for d, a in PARALEL if d not in _atlanan)
+    print(f'▶ {len(PARALEL)} test dosyası aynı anda çalışıyor …', flush=True)
+    with ThreadPoolExecutor(max_workers=4) as havuz:
+        isler = [(dosya, ad, havuz.submit(calistir, [PY, dosya], ad, PROG, None, 0, True)) for dosya, ad in PARALEL]
+        for dosya, ad, is_ in isler:
+            c = is_.result()
+            m = re.search(r'(\d+) / (\d+) test geçti', c)
+            if not m or m.group(1) != m.group(2):
+                print(c[-3000:]); print(f'✗ HATA: {dosya} testlerinden geçmeyen var'); sys.exit(1)
+            print(f'   ✓ {ad}: {m.group(0)}', flush=True)
+
+if not HIZLI:
+    # Mimari incelemesi (24.11.2026): bütün testlerin geçtiği kaynak durumu damgalanır (.derle_gecti).
+    sys.path.insert(0, os.path.join(KOK, 'araclar'))
+    import kaynak_ozeti
+    with open(os.path.join(KOK, '.derle_gecti'), 'w', encoding='utf-8') as f:
+        f.write(kaynak_ozeti.ozet() + '\n')
+print(f'\n✔ Tamam ({time.time() - t0:.0f} sn){" – hızlı kip: arayüz ve program testleri atlandı" if HIZLI else ""}')

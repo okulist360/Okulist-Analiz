@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+program/veri/
+program/static/
+*.lnk
+planlama/tests/node_modules/
+planlama/tests/out/
+planlama/web/Kayit_Ucreti_Planlama.html
+.derle_gecti

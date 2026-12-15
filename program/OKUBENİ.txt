@@ -1,0 +1,158 @@
+﻿OKULİST
+=======
+
+Kurumun e-Fatura / e-Arşiv XML dosyalarını ve Muhtasar ve Prim Hizmet Beyannamesi XML'ini okur; giderleri,
+satışları ve personeli analiz eder; Kayıt Ücreti Planlama ile yapılan bütçeyi yıl boyunca gerçekleşenle karşılaştırır.
+Program tamamen bu bilgisayarda çalışır; verileriniz internete gönderilmez.
+e-Fatura dosyası .xml ya da .ubl uzantılı olabilir (bazı entegratörler aynı içeriği .ubl ile verir); ZIP içindekiler de okunur.
+
+
+NASIL ÇALIŞTIRILIR
+------------------
+Bu klasör programın kaynak kopyasıdır (README.md). Windows 10 / 11'de:
+1. Python 3.12 kurun.
+2. "program" klasöründeki "Baslat.bat" dosyasına çift tıklayın: ilk açılışta sanal ortam kurulur (requirements_kilit.txt;
+   birkaç dakika sürebilir), sonra program kendi penceresinde açılır. Sonraki açılışlarda yine "Baslat.bat" kullanılır.
+3. İlk açılışta lisans koşullarını kabul edip bir giriş şifresi belirlersiniz.
+4. Pencereyi kapattığınızda program da kapanır.
+Verileriniz "program\veri" klasöründe durur; bu klasörü yedekleyin.
+
+
+GEREKSİNİMLER
+-------------
+- Windows 10 ya da 11 (64 bit)
+- Microsoft Edge (Windows ile birlikte gelir). Edge yoksa program varsayılan tarayıcıda açılır.
+- İnternet yalnızca döviz kurlarını güncellemek için gerekir (TCMB).
+
+
+MENÜ
+----
+Ana sayfa       : Bu dönemin harcaması (hesap dönemi 1 Eylül – 31 Ağustos), bu ayın harcaması, bütçeye göre durum,
+                  bekleyen ikazlar, öğrenci sayısı, son 12 ay grafiği.
+Bütçe ve analiz : Bütçe – Gerçekleşen, Personel, Bütçe tablosu, Kayıt Ücreti, Harcama, Firma, Satış ve öğrenci,
+                  Sabit kıymet, Faturalar, Kalemler, İkazlar.
+Veri ve ayarlar : Fatura yükle, Kurum bilgileri, Şube raporu, Gruplar, Ayarlar (hesap dönemi, kapasite kuralları,
+                  VUK sınırları, satış kalemleri, kurlar, yedekleme, giriş şifresi, görünüm).
+Yardım          : Yardım – soru sor.
+Menünün altındaki kurum ve tutar seçimi bütün sayfalarda geçerlidir.
+
+
+YILIN AKIŞI
+-----------
+Kasım–Aralık  1. Faturaları yükleyin (Veri ve ayarlar › Fatura yükle).
+              2. Bütçe ve analiz › Kayıt Ücreti sayfasından hazır Kayıt Ücreti Planlama dosyasını (HTML) indirip açın
+                 (hiç veri yüklemeden "Boş çalışma" da indirilebilir). Giderler (bu dönemin beklenen gideri, tek rakam), aylık dağılım,
+                 diğer gelirler, öğrenci ve son beyanname ayının kadrosu (kısaltılmış adlarla) kendiliğinden gelir.
+              3. Planlamada beş adımı izleyin: Başlangıç / Fatura → Öğrenci → Personel → Fiyat Politikası → Sonuç.
+              4. Sonuç ekranından planı indirin (JSON) ve buradaki "Bütçe – Gerçekleşen" sayfasına yükleyin.
+Kayıt dönemi  Bütçe – Gerçekleşen > Kayıt takibi: ayda bir "bugüne kadar kesin kayıt" sayısını girin; program
+              plana göre beklenen sayıyı, dönem başındaki öğrenci tahminini ve gelire etkisini gösterir.
+Eylül         Yeni fatura verisiyle planlamada "Sınıf sayılarını bu toplama göre oranla" ve kesinleşen kadroyu
+              kontrol edin; planı "Eylül kesinleşen" adıyla yeniden yükleyin. İki sürüm yan yana karşılaştırılır.
+Her ay        Faturaları ve muhtasar beyannamesini (Bütçe ve analiz › Personel) yükleyin. Bütçe – Gerçekleşen sayfası
+              gider, gelir ve personeli plana göre gösterir; farkın nedenlerini (öğrenci sayısı / öğrenci başı
+              gelir; kişi sayısı / kişi başı maliyet) ayırır.
+
+
+PERSONEL (MUHTASAR VE PRİM HİZMET BEYANNAMESİ)
+----------------------------------------------
+- Beyannamenin XML dosyasını yükleyin. Bordro kapanınca mali müşavirden alınan taslak "ön veri", verilen
+  beyanname "kesin" olarak yüklenir; kesin dosya ön verinin yerine geçer.
+- TC kimlik numarası hiçbir yere kaydedilmez. Adlar kısaltılarak saklanır (her kelimenin ilk üç harfi).
+  Kira ödenen kişinin adı, adresi ve kimlik numarası okunmaz.
+- İşyerlerinin hangi şubeye ait olduğu ilk yüklemede bir kez seçilir.
+- İşveren payı, Personel > Ayarlar'daki yıla göre oran tablosuyla hesaplanır (2025–2026 mevzuatına göre girildi;
+  yeni yıl için satır ekleyin). Teşvik koşullarınızı kontrol edip "kontrol ettim" kutusunu işaretleyin.
+- Beyannamedeki kira (041) Bütçe – Gerçekleşen'de Bina kirasına eklenir.
+
+
+İNCELEME KOLAYLIKLARI
+---------------------
+- Faturalar, Kalemler, Firma ve Sabit kıymet tablolarında bir fatura satırına SAĞ TIKLARSANIZ faturanın görüntüsü
+  (e-Fatura / PDF görünümü) menüsüz, ayrı bir küçük pencerede açılır.
+- Fatura yükle: "Klasör seç" ya da "Dosya seç" ile bilgisayarınızdan seçin; seçince hemen okunur. Yolu yapıştırdıysanız
+  Enter'a basmadan "Klasörü oku"ya tıklayın.
+- Fatura ayrıntısında "Faturayı göster": fatura, XML dosyasındaki kendi şablonuyla (e-Fatura portalındaki
+  görünümüyle) açılır; yazdırılabilir ya da PDF olarak kaydedilebilir. Program XML'in kopyasını tutmaz, dosyayı
+  yerinden okur: bu yüzden faturaları "Klasörden oku" ile yükleyin. Dosyaları taşırsanız yeni klasörü Ayarlar >
+  Fatura dosyaları'ndan gösterin.
+- Faturalar > "İkazlı faturalar" sekmesi: ikaz alan faturalar ve ikazların açıklaması.
+- İkazlar > "Kendi kurallarım": tutar sınırı (bugünün TL'siyle), yuvarlak tutar (KDV dahil 10.000 / 50.000 /
+  100.000'in katı), irsaliyeli fatura ("irsaliye yerine geçer"), firma ya da kalem adında geçen kelime.
+- Bütçe tablosu > "Bu dönemin beklenen gideri": hesap kodunu seçince faturaları çıkar; yanlış gruplanan kalem
+  oradan doğru gruba taşınır ya da istisnai olarak analiz dışı bırakılır (geri alınabilir).
+- Faturadan ya da beyannameden gelen değerler alanın içinde MAVİ görünür ve hesaplarda kullanılır; değiştirmek
+  için üzerine yazın, belgedeki değere dönmek için içini silin (Kurum bilgileri; planlamada diğer gelirler,
+  gider girişi ve beyannameden eklenen personel).
+- Harcama sayfasında Özel İletişim Vergisi (ÖİV) ayrıca gösterilir (kanunen kabul edilmeyen gider).
+- Sol menünün üstündeki arama kutusu: fatura no, firma ya da mal / hizmet adı arar.
+- Menünün altındaki "Nasıl kullanılır, terimler": tıklamalar, renkler ve terimlerin kısa açıklaması.
+- Uzun sayfalar sekmelere ayrılmıştır (Harcama, Bütçe tablosu, Bütçe – Gerçekleşen, Ayarlar). Uzun açıklamaların
+  ilk cümlesi görünür; "devamı…" yazısına tıklayınca tamamı açılır.
+- Grup düzeltme ve analiz dışı bırakmadan sonra "geri al" düğmesi çıkar.
+- Önceki sürümden geçiyorsanız: Veri ve ayarlar › Fatura yükle sayfasındaki "Eksik bilgileri şimdi tamamla" düğmesine basın.
+  Kayıtlı faturalar yeniden eklenmez; yalnız dosya yeri, irsaliye, ÖİV, vade ve tevkifat bilgisi tamamlanır.
+
+
+SATIŞ FATURALARI
+----------------
+Kurumun kestiği satış faturaları (öğrenci adına e-Arşiv) aynı Fatura yükle sayfasından okunur; gider analizlerine
+girmez. Öğrencinin kimlik numarası ve adı kaydedilmez.
+
+
+WINDOWS UYARI VERİRSE
+---------------------
+Kaynak kodu ZIP olarak indirdiyseniz Windows "bilinmeyen yayıncı" ya da "Akıllı Uygulama Denetimi" uyarısı
+gösterebilir. Bu durumda ZIP'i açmadan ÖNCE: ZIP dosyasına sağ tıklayın > Özellikler > en altta "Engellemeyi
+kaldır" kutusunu işaretleyin > Tamam. Sonra ZIP'i açın. git ile indirdiyseniz bu adım gerekmez.
+
+
+VERİLERİNİZ NEREDE
+------------------
+- Bütün veriler "program\veri" klasöründedir.
+- Elle girdiğiniz bilgiler (kurum bilgileri, grup düzeltmeleri, ikaz notları, planlar, kayıt takibi, oranlar,
+  eşlemeler) her değişiklikte "veri\yedek" klasörüne yedeklenir.
+- Başka bir bilgisayara taşımak için: Ayarlar > Yedekleme > "Yedeği indir", diğer bilgisayarda "Yedekten geri
+  yükle". Faturalar ve beyannameler XML dosyalarından yeniden okunur.
+- Programı kaldırmak için klasörü silmeniz yeterlidir.
+
+
+GİRİŞ ŞİFRESİ (ZORUNLU)
+-----------------------
+- İlk açılışta bir giriş şifresi belirlemeniz istenir (zorunludur, kaldırılamaz); program her açılışta
+  şifre sorar. Şifreyi Ayarlar > Giriş şifresi bölümünden değiştirebilirsiniz.
+- Şifre programın ekranını korur. Veri tabanı dosyası şifrelenmez: bilgisayarın kendisi de parolayla korunmalıdır.
+- Şifreyi unutursanız: "program\veri" klasörüne "sifre_sifirla.txt" adlı boş bir dosya koyup programı yeniden açın;
+  eski şifre kaldırılır ve yeni şifre belirlemeniz istenir. Verileriniz silinmez.
+
+
+SORUN OLURSA
+------------
+- Program açılmıyorsa "program\veri\program.log" dosyasına bakın.
+- Program açılmıyorsa klasör yolunun çok uzun olmadığından emin olun; program klasörünü kısa bir yere
+  (örneğin bir sürücünün köküne: D:\Okulist) taşıyıp tekrar deneyin.
+
+
+GÜVENLİK
+--------
+- Fatura görüntüsü, faturayı kesenin gönderdiği şablonla çizilir; bu içerik güvenilmez sayılır ve betik çalıştırmayan,
+  dış adreslere kapalı, yalıtılmış bir çerçevede gösterilir. Karekod gibi betikle çizilen ögeler bu yüzden görünmez.
+- Aynı fatura kimliğiyle (ETTN) kayıtlı bir faturadan farklı içerik taşıyan dosya yüklenmez; program uyarır.
+  Program XML'deki elektronik imzayı doğrulamaz: kaynağından emin olmadığınız XML dosyasını yüklemeyin.
+- Analizleri değiştiren elle işlemler (reddedildi / iptal, şube ve grup değişikliği, analiz dışı bırakma, ikaz durumu,
+  yedekten geri yükleme vb.) Ayarlar > İşlem günlüğü'nde tarih ve Windows kullanıcı adıyla kayıtlıdır.
+- Excel dökümlerinde "=" ile başlayan metinler formül olarak değil düz metin olarak yazılır.
+
+
+SORUMLULUK
+----------
+Programın ürettiği gruplama, hesap kodu, sabit kıymet / amortisman ve ikaz sonuçları ÖNERİDİR; muhasebe
+kaydı, beyanname ve vergi kararları için kontrol edilmeli, nihai karar mali müşavirce verilmelidir. İkazlar inceleme
+işaretidir, kanıt değildir. Yazdırılan fatura görüntüsü resmî belge değildir; asıl belge imzalı XML dosyasıdır ve
+yasal saklama süresince ayrıca saklanmalıdır (program XML dosyalarının kopyasını tutmaz).
+
+
+-----------------------------------------------------------------
+© 2026 Dijital Eğitim. Tüm hakları Dijital Eğitim'e aittir.
+Programla birlikte dağıtılan açık kaynak bileşenler (Python, Streamlit, pandas ve diğerleri) kendi lisanslarına
+tabidir; liste ve lisansların yeri için LISANSLAR.txt dosyasına bakın.

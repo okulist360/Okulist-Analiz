@@ -1,0 +1,269 @@
+"""Okulist modül anahtarı (kararlar 13–14.12.2026; plan: onay 14.12.2026).
+
+Program tek kalır; bölümler kuruluma bağlı, Ed25519 imzalı modül anahtarının DÜZEYİNE göre açılır:
+  0 Okulist Analiz (anahtarsız; gider analizi, bütçe), 1 Okulist Kayıt (kayıt + sözleşme + tahsilat),
+  2 Okulist Kampüs (+ eğitim, ürün stok ve satış, yemekhane), 3 Okulist Tam (+ muhasebe).
+Anahtar, programın DIŞINDAKİ araçla üretilir (araclar\\modul_anahtari.py) – güncelleme imza anahtarından ayrı bir anahtarla. Program
+yalnız açık anahtarı taşır ve anahtarı çevrimdışı doğrular.
+
+Kurulum numarası YALNIZ bilgisayar kimliğinden (Windows MachineGuid) türetilir (karar 14.12.2026): klasör aynı bilgisayarda
+taşınınca anahtar bozulmaz; başka bilgisayara kopyalanan kurulumda anahtar geçmez (veri görülür, değiştirilemez); sunucu değişince yeni
+anahtar gerekir.
+
+Süre (1–5 tam yıl, araçta seçilir): bitişe 30 gün kala ana sayfada uyarı; bitişten sonra 15 günlük EK SÜRE (tam kullanım, her açılışta
+kırmızı uyarı – okul yılının ortasında tahsilat bir günde durmasın); sonra salt okunur. KVKK işlemleri ve dışa alma her zaman açık.
+Bilinen sınır: kod açık Python olduğundan kodu değiştiren biri denetimi atlatabilir.
+"""
+import base64
+import datetime as dt
+import hashlib
+import json
+
+import imza
+
+URUN = "okulist"
+ACIK_ANAHTARLAR = ["d5c5ac952792d218db3d2b8f512e95824ead0e96f9aacc9059d60535b94835e8"]
+ONEK = "OKL1"
+ANAHTAR_AYARI = "modul_anahtari"
+UYARI_GUN = 30
+EK_SURE_GUN = 15
+EN_COK_YIL = 5
+URUN_ADLARI = {0: "Okulist Analiz", 1: "Okulist Kayıt", 2: "Okulist Kampüs", 3: "Okulist Tam"}
+DUZEY_ACIKLAMASI = {0: "Harcama analizi ve bütçe takibi", 1: "Kayıt, sözleşme ve tahsilat",
+                    2: "Kayıt, sözleşme, tahsilat; eğitim, ürün stok ve satış, yemekhane",
+                    3: "Bütün modüller (muhasebe dahil)"}
+KURULUM_NO_YOK = ("Bu bilgisayarın kimliği okunamadı (Windows kayıt defterindeki MachineGuid). Modül anahtarı bu bilgisayara "
+                  "bağlanamıyor; programı kuran kişiye ya da bize bildirin.")
+
+
+class AnahtarHatasi(ValueError):
+    pass
+
+
+# ---------------------------------------------------------------- kurulum numarası
+def _makine_kimligi():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                            winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)) as k:
+            return str(winreg.QueryValueEx(k, "MachineGuid")[0]).strip() or None
+    except (ImportError, OSError):
+        return None
+
+
+def kurulum_no():
+    """Bu bilgisayarın kurulum numarası (16 harf / rakam, 4'lü gruplar). Okunamazsa None."""
+    m = _makine_kimligi()
+    if not m:
+        return None
+    oz = base64.b32encode(hashlib.sha256(("okulist-kurulum|" + m.lower()).encode("utf-8")).digest()).decode("ascii")[:16]
+    return "-".join(oz[i:i + 4] for i in range(0, 16, 4))
+
+
+def kurulum_no_duzelt(metin):
+    """Kullanıcının yazdığı kurulum numarasını biçimler (boşluk, tire, küçük harf hoş görülür). Geçersizse None."""
+    t = "".join(ch for ch in str(metin or "").upper() if ch.isalnum())
+    if len(t) != 16 or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567" for ch in t):
+        return None
+    return "-".join(t[i:i + 4] for i in range(0, 16, 4))
+
+
+# ---------------------------------------------------------------- anahtar metni
+def _b32(b):
+    return base64.b32encode(b).decode("ascii").rstrip("=")
+
+
+def _b32_ac(s):
+    return base64.b32decode(s + "=" * (-len(s) % 8))
+
+
+def _kanonik(yuk):
+    return json.dumps(yuk, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def anahtar_yaz(yuk, gizli):
+    """Araç kullanır: yükü imzalar, tek satırlık anahtar metni döndürür."""
+    b = _kanonik(yuk)
+    return f"{ONEK}.{_b32(b)}.{_b32(imza.imzala(gizli, b))}"
+
+
+def coz(metin, anahtarlar=None):
+    """Anahtar metnini açar ve imzasını doğrular. Dönen: yük sözlüğü (urun, duzey, kurum, kurulum, baslangic, bitis, no).
+    Kurulum ve süre burada denetlenmez (durum() denetler)."""
+    t = "".join(str(metin or "").split())
+    parca = t.split(".")
+    if len(parca) != 3 or parca[0].upper() != ONEK:
+        raise AnahtarHatasi("Bu bir Okulist modül anahtarı değil: anahtarın tamamını (OKL1. ile başlayan) kopyalayın.")
+    try:
+        b, s = _b32_ac(parca[1].upper()), _b32_ac(parca[2].upper())
+    except (ValueError, base64.binascii.Error):
+        raise AnahtarHatasi("Anahtar eksik ya da bozuk kopyalanmış.") from None
+    if not any(imza.dogrula(bytes.fromhex(a), b, s) for a in (anahtarlar or ACIK_ANAHTARLAR)):
+        raise AnahtarHatasi("Anahtarın imzası tutmuyor: anahtar bozuk kopyalanmış ya da değiştirilmiş.")
+    try:
+        yuk = json.loads(b.decode("utf-8"))
+        assert yuk.get("urun") == URUN and yuk.get("duzey") in (1, 2, 3) and kurulum_no_duzelt(yuk.get("kurulum")) == yuk["kurulum"]
+        bas, bit = dt.date.fromisoformat(yuk["baslangic"]), dt.date.fromisoformat(yuk["bitis"])
+        assert bas <= bit and isinstance(yuk.get("no"), int) and str(yuk.get("kurum") or "").strip()
+        # Okulist sınaması (14.12.2026): süre en çok EN_COK_YIL yıl – araçtaki sınır programda da (imzalı ama daha uzun anahtar geçersiz)
+        try:
+            _sinir = bas.replace(year=bas.year + EN_COK_YIL)
+        except ValueError:                                   # 29 Şubat başlangıç
+            _sinir = bas.replace(year=bas.year + EN_COK_YIL, day=28)
+        assert bit < _sinir
+    except (ValueError, KeyError, AssertionError, TypeError, UnicodeDecodeError):
+        raise AnahtarHatasi("Anahtarın içeriği geçersiz.") from None
+    return yuk
+
+
+# ---------------------------------------------------------------- durum
+_ONBELLEK = {}
+
+
+_HESAPLA = object()
+
+
+def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
+    """Anahtar metninden durum. Dönen sözlük:
+      duzey        – açık bölümlerin düzeyi (0–3; geçersiz imzalı / anahtarsız 0),
+      evre         – 'yok' | 'gecerli' | 'uyari' (bitişe ≤ 30 gün) | 'ek_sure' (bitişten sonraki 15 gün) | 'bitti' |
+                     'baska_bilgisayar' | 'bozuk',
+      salt_okunur  – True: bölümler görünür ama değiştirilemez (süre bitti / başka bilgisayar),
+      urun, kurum, bitis, kalan_gun (bitişe; geçtiyse eksi), ek_sure_bitis, no, kurulum (bu bilgisayar), ileti (kullanıcıya)."""
+    bugun = bugun or dt.date.today()
+    kurulum = kurulum_no() if kurulum is _HESAPLA else kurulum
+    d = {"duzey": 0, "evre": "yok", "salt_okunur": False, "urun": URUN_ADLARI[0], "kurum": None, "bitis": None,
+         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None}
+    if not (metin or "").strip():
+        return d
+    try:
+        yuk = coz(metin, anahtarlar)
+    except AnahtarHatasi as e:
+        d.update(evre="bozuk", ileti=f"Kayıtlı modül anahtarı geçersiz: {e} Modüller kapalı; verileriniz silinmedi.")
+        return d
+    bit = dt.date.fromisoformat(yuk["bitis"])
+    ek = bit + dt.timedelta(days=EK_SURE_GUN)
+    d.update(duzey=yuk["duzey"], urun=URUN_ADLARI[yuk["duzey"]], kurum=yuk["kurum"], bitis=bit, no=yuk["no"],
+             kalan_gun=(bit - bugun).days, ek_sure_bitis=ek)
+    if not kurulum or yuk["kurulum"] != kurulum:
+        d.update(evre="baska_bilgisayar", salt_okunur=True,
+                 ileti=("Modül anahtarı bu bilgisayara ait değil (program başka bilgisayara taşınmış olabilir). Veriler görülür ve dışa "
+                        "alınabilir, değiştirilemez. Bu bilgisayarın kurulum numarasıyla yeni anahtar isteyin."
+                        if kurulum else KURULUM_NO_YOK))
+    elif bugun <= bit:
+        if d["kalan_gun"] <= UYARI_GUN:
+            d.update(evre="uyari", ileti=f"{d['urun']} anahtarının süresi {_tarih(bit)} günü bitiyor ({d['kalan_gun']} gün kaldı). "
+                                         "Yenilemek için bize başvurun.")
+        else:
+            d["evre"] = "gecerli"
+    elif bugun <= ek:
+        d.update(evre="ek_sure", ileti=f"{d['urun']} anahtarının süresi {_tarih(bit)} günü BİTTİ. Ek süre {_tarih(ek)} günü sona "
+                                       "eriyor; sonra program salt okunur açılır (kayıtlar görülür, yeni kayıt girilmez). Anahtarı yenileyin.")
+    else:
+        d.update(evre="bitti", salt_okunur=True,
+                 ileti=f"{d['urun']} anahtarının süresi ve ek süre bitti ({_tarih(ek)}). Program salt okunur: kayıtlar görülür ve dışa "
+                       "alınabilir, KVKK işlemleri yapılabilir; yeni kayıt girilmez. Anahtarı yenileyin.")
+    return d
+
+
+def _tarih(g):
+    return g.strftime("%d.%m.%Y")
+
+
+def anahtar_metni(ana_con):
+    import veritabani as vt
+    return vt.ayar_oku(ana_con, ANAHTAR_AYARI) or ""
+
+
+_ETKIN = {"zaman": None, "durum": None}
+ETKIN_SURE = 30          # sn: izin denetimi her çağrıda veritabanı okumasın; anahtar kaydedilince hemen yenilenir
+
+
+def etkin_durum():
+    """İzin denetiminin (kayit_vt.izin) kullandığı durum: analiz veritabanındaki anahtardan, 30 sn önbellekli."""
+    import sqlite3
+    import time
+    import veritabani as vt
+    simdi = time.monotonic()
+    if _ETKIN["durum"] is None or simdi - _ETKIN["zaman"] > ETKIN_SURE:
+        metin = ""
+        try:
+            if vt.DB_YOLU.exists():
+                c = sqlite3.connect(str(vt.DB_YOLU), timeout=5)
+                try:
+                    r = c.execute("SELECT deger FROM ayar WHERE anahtar = ?", [ANAHTAR_AYARI]).fetchone()
+                    metin = (r[0] if r else "") or ""
+                finally:
+                    c.close()
+        except sqlite3.Error:
+            metin = ""
+        metin = metin or ""
+        bugun = dt.date.today()
+        k = (metin, bugun, kurulum_no(), tuple(ACIK_ANAHTARLAR))
+        if k not in _ONBELLEK:
+            _ONBELLEK[k] = durum_hesapla(metin, bugun)
+        _ETKIN.update(zaman=simdi, durum=_ONBELLEK[k])
+    return _ETKIN["durum"]
+
+
+def onbellegi_temizle():
+    _ONBELLEK.clear()
+    _ETKIN.update(zaman=None, durum=None)
+
+
+def durum(ana_con, bugun=None):
+    """Kayıtlı anahtarın durumu (önbellekli: aynı anahtar, aynı gün, aynı bilgisayar → imza bir kez doğrulanır)."""
+    metin = anahtar_metni(ana_con)
+    bugun = bugun or dt.date.today()
+    k = (metin, bugun, kurulum_no(), tuple(ACIK_ANAHTARLAR))
+    if k not in _ONBELLEK:
+        if len(_ONBELLEK) > 64:
+            _ONBELLEK.clear()
+        _ONBELLEK[k] = durum_hesapla(metin, bugun)
+    return dict(_ONBELLEK[k])
+
+
+def duzey(ana_con, bugun=None):
+    return durum(ana_con, bugun)["duzey"]
+
+
+def kaydet(ana_con, metin, bugun=None):
+    """Yeni anahtarı denetleyip kaydeder (commit eder). Bu bilgisayara ait olmayan ya da ek süresi de bitmiş anahtar kaydedilmez.
+    Daha düşük düzeyli anahtar da kaydedilir: kapanan bölümlerin verisi silinmez, yalnız gizlenir. Dönen: yeni durum."""
+    import veritabani as vt
+    yuk = coz(metin)
+    d = durum_hesapla(metin, bugun)
+    if d["evre"] == "baska_bilgisayar":
+        raise AnahtarHatasi(f"Bu anahtar başka bir bilgisayarın kurulum numarasına ({yuk['kurulum']}) verilmiş. Bu bilgisayarın "
+                            f"numarası: {d['kurulum'] or 'okunamadı'}." if d["kurulum"] else KURULUM_NO_YOK)
+    if d["evre"] == "bitti":
+        raise AnahtarHatasi(f"Bu anahtarın süresi {_tarih(d['bitis'])} günü bitmiş.")
+    eski = coz_sessiz(anahtar_metni(ana_con))
+    vt.ayar_yaz(ana_con, ANAHTAR_AYARI, "".join(str(metin).split()))
+    vt.gunluk(ana_con, "Modül anahtarı kaydedildi", "Okulist modülleri",
+              f"{URUN_ADLARI[eski['duzey']]} no {eski['no']}" if eski else None,
+              f"{URUN_ADLARI[yuk['duzey']]} no {yuk['no']}, bitiş {yuk['bitis']}", commit=False)
+    ana_con.commit()
+    onbellegi_temizle()
+    return d
+
+
+def coz_sessiz(metin):
+    try:
+        return coz(metin) if (metin or "").strip() else None
+    except AnahtarHatasi:
+        return None
+
+
+def urun_adi(ana_con):
+    return URUN_ADLARI[duzey(ana_con)]
+
+
+def simge_yolu(urun, uzanti="ico"):
+    """Ürünün simge dosyası (onay 14.12.2026; araclar\\simge_okulist.py üretir): halkanın dolu parça sayısı düzeyi gösterir.
+    urun: düzey (0–3) ya da ürün adı (URUN_ADLARI; tanınmayan ad → Analiz). Dosya yoksa eski adlı simgeye döner."""
+    from pathlib import Path
+    klasor = Path(__file__).resolve().parent
+    d = urun if isinstance(urun, int) else {v: k for k, v in URUN_ADLARI.items()}.get(urun, 0)
+    yol = klasor / f"simge_okulist_{d}.{uzanti}"
+    return yol if yol.exists() else klasor / (f"simge_360.{uzanti}" if d >= 1 else f"simge.{uzanti}")
