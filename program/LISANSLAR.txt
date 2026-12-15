@@ -51,6 +51,13 @@ websockets                 17.4          BSD-3-Clause
 Ayrıca:
   - Kayıt Ücreti Planlama (sablon\Kayit_Ucreti_Planlama.html) yalnız programın kendi kodunu içerir; dış kitaplık yoktur.
   - Döviz kurları Türkiye Cumhuriyet Merkez Bankası'nın yayımladığı kurlardır (baslangic\tcmb_kurlar.csv ve güncellemeler).
+  - Adres listesi (sablon\adres_veri.json: il, ilçe, mahalle / köy ve posta kodu) TürkiyeAPI veri setinden
+    (https://api.turkiyeapi.dev, MIT lisansı; lisans ve telif metni sablon\adres_veri_LISANS.txt) üretilmiştir; o veri setinin
+    kaynakları TÜİK MEDAS (Mekânsal Adres Kayıt Sistemi) ve PTT posta kodlarıdır.
+    Program bu listeyi kendi içinde taşır; adres seçerken internete bağlanmaz.
+  - Meslek kodu listesi (sablon\meslek_kodlari.json: meslek kodu ve adı, 7.190 kod) TÜRMOB'un yayımladığı “Meslek Adı ve
+    Kodları” listesinden (ISCO-08 tabanlı; Muhtasar ve Prim Hizmet Beyannamesi'nde kullanılan kodlar) alınmıştır.
+    Program bu listeyi kendi içinde taşır; meslek adını gösterirken internete bağlanmaz.
   - Fatura görüntüsündeki logo, kaşe ve tasarımlar ilgili satıcılara ve Gelir İdaresi Başkanlığı'na aittir; program
     fatura görüntüsünü saklamaz, faturanın kendi XML dosyasından gösterir.
 

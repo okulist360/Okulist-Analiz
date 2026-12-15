@@ -23,6 +23,7 @@ import os
 import shutil
 import sqlite3
 import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -70,6 +71,12 @@ EN_COK_BOYUT = 1500 * 1024 * 1024
 
 class GuncellemeHatasi(Exception):
     """Kullanıcıya gösterilecek Türkçe açıklamayla."""
+
+
+# Bozuk / yarım inmiş ZIP okunurken çıkan hatalar (CRC, sıkıştırma, yarım dosya, disk) – kullanıcıya İngilizce döküm değil Türkçe ileti
+ZIP_HATALARI = (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError)
+BOZUK_PAKET_ILETISI = ("Paket dosyası okunamadı: ZIP bozuk ya da yarım inmiş olabilir. Paketi yeniden indirip tekrar deneyin. "
+                       "Hiçbir şey değişmedi.")
 
 
 # ------------------------------------------------------------------ sürüm
@@ -205,7 +212,16 @@ def paket_olustur(kaynaklar, surum, hedef, notlar="", gizli_anahtar=None, duzey=
 
 def dogrula(zip_dosyasi, kurulu=None, kurulu_duzeyi=None):
     """Paketi açmadan denetler; manifesti döndürür ya da GuncellemeHatasi. zip_dosyasi: yol ya da dosya benzeri nesne.
-    kurulu_duzeyi: kurulu ürünün düzeyi (verilirse ürün kuralı uygulanır)."""
+    kurulu_duzeyi: kurulu ürünün düzeyi (verilirse ürün kuralı uygulanır). Bozuk ZIP her zaman GuncellemeHatasi (Türkçe)."""
+    try:
+        return _dogrula(zip_dosyasi, kurulu, kurulu_duzeyi)
+    except GuncellemeHatasi:
+        raise
+    except ZIP_HATALARI:
+        raise GuncellemeHatasi(BOZUK_PAKET_ILETISI) from None
+
+
+def _dogrula(zip_dosyasi, kurulu, kurulu_duzeyi):
     try:
         z = zipfile.ZipFile(zip_dosyasi)
     except (zipfile.BadZipFile, OSError):
@@ -263,13 +279,17 @@ def hazirla(zip_dosyasi, kurulum=KURULUM):
     shutil.rmtree(gecici, ignore_errors=True)
     if hasattr(zip_dosyasi, "seek"):
         zip_dosyasi.seek(0)
-    with zipfile.ZipFile(zip_dosyasi) as z:
-        for yol in manifest["dosyalar"]:
-            yer = gecici.joinpath(*yol.split("/"))
-            yer.parent.mkdir(parents=True, exist_ok=True)
-            yer.write_bytes(z.read(ON_EK + yol))
-        (gecici / MANIFEST).write_bytes(z.read(MANIFEST))          # imzalı baytlar aynen: kurulurken imza yeniden denetlenir
-        (gecici / IMZA).write_bytes(z.read(IMZA))
+    try:
+        with zipfile.ZipFile(zip_dosyasi) as z:
+            for yol in manifest["dosyalar"]:
+                yer = gecici.joinpath(*yol.split("/"))
+                yer.parent.mkdir(parents=True, exist_ok=True)
+                yer.write_bytes(z.read(ON_EK + yol))
+            (gecici / MANIFEST).write_bytes(z.read(MANIFEST))          # imzalı baytlar aynen: kurulurken imza yeniden denetlenir
+            (gecici / IMZA).write_bytes(z.read(IMZA))
+    except ZIP_HATALARI:
+        shutil.rmtree(gecici, ignore_errors=True)
+        raise GuncellemeHatasi(BOZUK_PAKET_ILETISI) from None
     shutil.rmtree(hedef, ignore_errors=True)
     (kurulum / GERI_AL_ISARETI).unlink(missing_ok=True)
     _yeniden_adlandir(gecici, hedef)

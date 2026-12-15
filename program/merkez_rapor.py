@@ -1,7 +1,7 @@
-"""Merkeze rapor (karar 01.12.2026, V.1.0).
+"""Şube raporu (karar 01.12.2026, V.1.0; ad 13.12 / 15.12.2026: “Merkez” sözü ekranlardan kalktı).
 
-Kurum, mali durumunun ÖZETİNİ tek, küçük, şifreli bir dosya olarak merkeze gönderir; merkez aynı programın “Merkez paneli”nde
-dosyayı açar ve kurumları yan yana görür. Amaç denetim değil genel bilgi:
+Şube, mali durumunun ÖZETİNİ tek, küçük, şifreli bir dosya olarak gönderir; Şubeler panelini kullanan yönetici aynı programın
+“Şubeler paneli”nde dosyayı açar ve şubeleri yan yana görür. Amaç denetim değil genel bilgi:
   * fatura içeriği, firma adı, öğrenci / veli / personel adı, taksit ayrıntısı DOSYAYA GİRMEZ – yalnız toplamlar ve sayılar;
   * gider: analiz birimi (kurum / şube) × gider grubu × ay toplamı (TL, tam sayı) ve aylık fatura adedi (son 24 ay);
   * kurum sayıları (sınıf, öğrenci, öğretmen, personel, alan), bütçe planı – gerçekleşen özeti;
@@ -9,7 +9,11 @@ dosyayı açar ve kurumları yan yana görür. Amaç denetim değil genel bilgi:
     kalan öğrencilerin ödenen orana göre dilimleri; nakit durumu (kasa, banka, POS, çek, tedarikçi borcu) ve 12 aylık tahmin;
   * personel: son beyanname ayında göreve göre kişi sayısı, ortalama brüt ücret ve ortalama işveren maliyeti (tam ay çalışanlar).
 
-Şifre: merkez her kuruma bir KOD verir (16 harf/rakam, ör. “K7QM-2XPA-9RTD-H4WE”). Dosya bu kodla şifrelenir; merkez kodu
+Şifre (15.12.2026:): şubenin KURULUM NUMARASI (modul.kurulum_no, Ayarlar › Okulist modülleri). Şube numarasını panel
+kullanıcısına bir kez bildirir; panelde şube adı + numarayla eklenir. Numara gizli değildir (rapor yalnız toplamlar
+içerir); sunucu bilgisayar değişince numara değişir, paneldeki kayıt güncellenir. Dosya, numaradan aynı yöntemle (scrypt + HMAC)
+türetilen anahtarla şifrelenir; kimlik ve anahtar türetmesi koddan ayrı bir önekle yapılır.
+Önceki yol (geçiş için korunur): panel her kuruma bir KOD verirdi (16 harf/rakam, ör. “K7QM-2XPA-9RTD-H4WE”). Dosya bu kodla şifrelenir; merkez kodu
 kendisine bir kez tanımlar, gelen dosya o kodla kendiliğinden açılır. Yöntem yalnız Python'un standart kitaplığıyla (ek bileşen yok):
   anahtar = scrypt(kod, rastgele tuz) → 32 bayt şifreleme + 32 bayt doğrulama anahtarı; içerik lzma ile sıkıştırılır, HMAC-SHA256
   sayaç kipi anahtar akışıyla şifrelenir, sonuna HMAC-SHA256 doğrulama etiketi eklenir (şifrele-sonra-doğrula). Kod yanlışsa ya da dosya
@@ -38,9 +42,9 @@ EN_BUYUK_DOSYA = 5 * 1024 * 1024
 EN_BUYUK_ACIK = 50 * 1024 * 1024
 GIDER_AY_SAYISI = 24
 
-AYAR_KOD = "merkez_kodu"                   # kurum tarafı: merkezin verdiği kod
+AYAR_KOD = "merkez_kodu"                   # şube tarafı: eski yol – panelin verdiği kod (15.12.2026: yeni rapor numarayla gider)
 AYAR_SON = "merkez_son_rapor"              # kurum tarafı: son rapor üretim zamanı
-AYAR_KURUMLAR = "merkez_kurumlari"         # merkez tarafı: [{"ad", "kod"}]
+AYAR_KURUMLAR = "merkez_kurumlari"         # panel tarafı: [{"ad", "numara"?, "kod"?}] (kod: eski kayıt)
 AYAR_RAPOR = "merkez_raporu|"              # merkez tarafı: + kod kimliği → son gelen raporun içeriği (JSON)
 
 
@@ -60,7 +64,7 @@ def kod_duzelt(kod):
     k = "".join(c for c in ham if not c.isspace() and c not in "-_.")
     if len(k) != KOD_UZUNLUGU or any(c not in KOD_HARFLERI for c in k):
         raise Hata(f"Kod {KOD_UZUNLUGU} harf / rakamdan oluşur (ör. K7QM-2XPA-9RTD-H4WE); 0, 1, O ve I harfleri kullanılmaz. "
-                   "Merkezin verdiği kodu olduğu gibi yazın.")
+                   "Size verilen kodu olduğu gibi yazın.")
     return "-".join(k[i:i + 4] for i in range(0, KOD_UZUNLUGU, 4))
 
 
@@ -69,9 +73,33 @@ def kimlik(kod):
     return hashlib.sha256(b"mab-merkez-kimlik|" + kod_duzelt(kod).encode()).hexdigest()[:KIMLIK_BAYT * 2]
 
 
+def numara_duzelt(numara):
+    """Kurulum numarasını “XXXX-XXXX-XXXX-XXXX” biçimine getirir; geçersizse Hata."""
+    import modul
+    n = modul.kurulum_no_duzelt(numara)
+    if not n:
+        raise Hata("Kurulum numarası 16 harf / rakamdan oluşur (ör. ABCD-EFGH-2345-JKLM); şubenin Şube raporu sayfasında yazan "
+                   "numarayı olduğu gibi yazın.")
+    return n
+
+
+def numara_kimligi(numara):
+    """Kurulum numarasının tek yönlü kimliği (dosyanın açık başlığında; kod kimliğinden ayrı önekle)."""
+    return hashlib.sha256(b"mab-sube-kurulum|" + numara_duzelt(numara).encode()).hexdigest()[:KIMLIK_BAYT * 2]
+
+
+def _sir(kod=None, numara=None):
+    """(anahtar türetme baytları, kimlik): numara verilirse numara, yoksa kod."""
+    if numara:
+        n = numara_duzelt(numara)
+        return b"okulist-sube-kurulum|" + n.encode(), numara_kimligi(n)
+    k = kod_duzelt(kod)
+    return k.encode(), kimlik(k)
+
+
 # ============================================================ şifreleme
-def _anahtarlar(kod, tuz):
-    k = hashlib.scrypt(kod_duzelt(kod).encode(), salt=tuz, n=2 ** 14, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=64)
+def _anahtarlar(sir, tuz):
+    k = hashlib.scrypt(sir, salt=tuz, n=2 ** 14, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=64)
     return k[:32], k[32:]
 
 
@@ -87,13 +115,14 @@ def _xor(a, b):
     return (int.from_bytes(a, "big") ^ int.from_bytes(b, "big")).to_bytes(len(a), "big") if a else b""
 
 
-def paketle(veri, kod):
-    """Rapor sözlüğü → şifreli dosya içeriği (bayt)."""
+def paketle(veri, kod=None, numara=None):
+    """Rapor sözlüğü → şifreli dosya içeriği (bayt). numara: kurulum numarası (yeni yol); kod: eski yol."""
+    sir, kim = _sir(kod, numara)
     ham = json.dumps(veri, ensure_ascii=False, separators=(",", ":"), default=str).encode()
     sik = lzma.compress(ham, preset=9 | lzma.PRESET_EXTREME)
     tuz = secrets.token_bytes(TUZ_BAYT)
-    sifre_anahtari, dogrulama_anahtari = _anahtarlar(kod, tuz)
-    baslik = BICIM + bytes([SURUM]) + bytes.fromhex(kimlik(kod)) + tuz
+    sifre_anahtari, dogrulama_anahtari = _anahtarlar(sir, tuz)
+    baslik = BICIM + bytes([SURUM]) + bytes.fromhex(kim) + tuz
     sifreli = _xor(sik, _akis(sifre_anahtari, tuz, len(sik)))
     etiket = hmac.new(dogrulama_anahtari, baslik + sifreli, hashlib.sha256).digest()
     return baslik + sifreli + etiket
@@ -108,8 +137,9 @@ def dosya_kimligi(icerik):
     return bytes(icerik[len(BICIM) + 1:len(BICIM) + 1 + KIMLIK_BAYT]).hex()
 
 
-def ac(icerik, kod):
-    """Şifreli dosya → rapor sözlüğü. Kod yanlış, dosya bozuk ya da değiştirilmişse Hata."""
+def ac(icerik, kod=None, numara=None):
+    """Şifreli dosya → rapor sözlüğü. Numara / kod yanlış, dosya bozuk ya da değiştirilmişse Hata."""
+    sir, beklenen = _sir(kod, numara)
     if len(icerik or b"") > EN_BUYUK_DOSYA:
         raise Hata("Dosya şube raporu için çok büyük.")
     kim = dosya_kimligi(icerik)
@@ -117,14 +147,14 @@ def ac(icerik, kod):
         raise Hata("Bu dosya bir şube raporu değil.")
     if icerik[len(BICIM)] != SURUM:
         raise Hata("Bu rapor programın daha yeni bir sürümüyle üretilmiş; programı güncelleyin.")
-    if kim != kimlik(kod):
-        raise Hata("Dosya bu kurumun koduyla şifrelenmemiş.")
+    if kim != beklenen:
+        raise Hata("Dosya bu şubenin kurulum numarasıyla şifrelenmemiş." if numara else "Dosya bu şubenin koduyla şifrelenmemiş.")
     bas = len(BICIM) + 1 + KIMLIK_BAYT
     tuz = bytes(icerik[bas:bas + TUZ_BAYT])
     baslik, sifreli, etiket = bytes(icerik[:bas + TUZ_BAYT]), bytes(icerik[bas + TUZ_BAYT:-ETIKET_BAYT]), bytes(icerik[-ETIKET_BAYT:])
-    sifre_anahtari, dogrulama_anahtari = _anahtarlar(kod, tuz)
+    sifre_anahtari, dogrulama_anahtari = _anahtarlar(sir, tuz)
     if not hmac.compare_digest(hmac.new(dogrulama_anahtari, baslik + sifreli, hashlib.sha256).digest(), etiket):
-        raise Hata("Dosya bozuk ya da değiştirilmiş (doğrulama tutmadı); kurumdan yeniden göndermesini isteyin.")
+        raise Hata("Dosya bozuk ya da değiştirilmiş (doğrulama tutmadı); şubeden yeniden göndermesini isteyin.")
     try:
         cozucu = lzma.LZMADecompressor(memlimit=128 * 1024 * 1024)
         ham = cozucu.decompress(_xor(sifreli, _akis(sifre_anahtari, tuz, len(sifreli))), max_length=EN_BUYUK_ACIK)
@@ -322,10 +352,17 @@ def rapor_uret(con, bugun=None, kayit=True):
 
 
 def dosya_adi(bugun=None):
-    return f"Merkez_Raporu_{(bugun or date.today()):%Y-%m-%d}{UZANTI}"
+    """Sube_Raporu_<tarih>.mrkz (15.12.2026; eski Merkez_Raporu_… adlı dosyalar da açılır – ad okunmaz, başlık okunur)."""
+    return f"Sube_Raporu_{(bugun or date.today()):%Y-%m-%d}{UZANTI}"
 
 
-# ================================================================ kurum tarafı
+# ================================================================ şube tarafı
+def kurulum_numarasi():
+    """Bu bilgisayarın kurulum numarası ya da None (okunamadı)."""
+    import modul
+    return modul.kurulum_no()
+
+
 def kurum_kodu(con):
     import veritabani as vt
     return vt.ayar_oku(con, AYAR_KOD) or None
@@ -339,17 +376,18 @@ def kurum_kodu_yaz(con, kod):
     else:
         con.execute("DELETE FROM ayar WHERE anahtar = ?", [AYAR_KOD])
     con.commit()
-    vt.gunluk(con, "Merkez kodu " + ("kaydedildi" if kod else "silindi"), None, None, None)
+    vt.gunluk(con, "Şube raporu kodu " + ("kaydedildi" if kod else "silindi"), None, None, None)
     return kod
 
 
-def rapor_dosyasi(con, bugun=None):
-    """(dosya adı, şifreli içerik). Kod tanımlı değilse Hata."""
+def rapor_dosyasi(con, bugun=None, numara=None):
+    """(dosya adı, şifreli içerik): bu bilgisayarın kurulum numarasıyla şifreli. Numara okunamazsa Hata (rapor üretilmez)."""
+    import modul
     import veritabani as vt
-    kod = kurum_kodu(con)
-    if not kod:
-        raise Hata("Önce merkezin verdiği kodu yazın.")
-    icerik = paketle(rapor_uret(con, bugun), kod)
+    numara = numara or kurulum_numarasi()
+    if not numara:
+        raise Hata(modul.KURULUM_NO_YOK + " Şube raporu bu yüzden üretilemedi.")
+    icerik = paketle(rapor_uret(con, bugun), numara=numara)
     vt.ayar_yaz(con, AYAR_SON, datetime.now().isoformat(timespec="seconds"))
     con.commit()
     vt.gunluk(con, "Şube raporu üretildi", None, None, f"{len(icerik)} bayt")
@@ -362,17 +400,19 @@ def son_rapor(con):
 
 
 def hatirlatma(con):
-    """Ay kapanışında gösterilecek hatırlatma (kod tanımlıysa) ya da None."""
-    if not kurum_kodu(con):
-        return None
+    """Ay kapanışında gösterilecek hatırlatma (şube rapor gönderiyorsa: eski kod tanımlı ya da en az bir rapor üretilmiş) ya da None."""
     son = son_rapor(con)
+    if not kurum_kodu(con) and not son:
+        return None
     ek = f" Son rapor: {son[8:10]}.{son[5:7]}.{son[:4]}." if son else " Henüz rapor gönderilmedi."
-    return "Ay kapandıysa merkeze raporu göndermeyi unutmayın: **Veri ve ayarlar › Şube raporu**." + ek
+    return ("Ay kapandıysa şube raporunu Şubeler panelini kullanan yöneticiye göndermeyi unutmayın: **Veri ve ayarlar › Şube raporu**."
+            + ek)
 
 
-# ================================================================ merkez tarafı
+# ================================================================ panel tarafı
 def kurumlar(con):
-    """Merkezin tanımladığı kurumlar: [{"ad", "kod", "kimlik"}]."""
+    """Paneldeki şubeler: [{"ad", "numara", "kod", "kimlikler", "kimlik"}]. numara: kurulum numarası (yeni); kod: eski kayıt (geçiş:
+    eski kodla şifreli dosya açılmaya devam eder). kimlik: birincil (numara varsa onunki)."""
     import veritabani as vt
     try:
         liste = json.loads(vt.ayar_oku(con, AYAR_KURUMLAR) or "[]")
@@ -381,49 +421,67 @@ def kurumlar(con):
     sonuc = []
     for x in liste if isinstance(liste, list) else []:
         try:
-            sonuc.append({"ad": str(x["ad"]), "kod": kod_duzelt(x["kod"]), "kimlik": kimlik(x["kod"])})
-        except (Hata, KeyError, TypeError):
+            numara = numara_duzelt(x["numara"]) if x.get("numara") else None
+            kod = kod_duzelt(x["kod"]) if x.get("kod") else None
+            if not numara and not kod:
+                continue
+            kimlikler = ([numara_kimligi(numara)] if numara else []) + ([kimlik(kod)] if kod else [])
+            sonuc.append({"ad": str(x["ad"]), "numara": numara, "kod": kod, "kimlikler": kimlikler, "kimlik": kimlikler[0]})
+        except (Hata, KeyError, TypeError, AttributeError):
             continue
     return sonuc
 
 
 def kurumlar_yaz(con, satirlar):
-    """satirlar: [{"ad", "kod"}] – boş satırlar atılır; ad ve kod tekrar edemez. Hatalı girişte Hata."""
+    """satirlar: [{"ad", "numara", "kod"?}] – boş satırlar atılır; ad, numara ve kod tekrar edemez. Yeni şube kurulum numarasıyla eklenir;
+    eski kayıtların kodu korunur (yanına numara eklenebilir). Hatalı girişte Hata."""
     import veritabani as vt
-    temiz, adlar, kodlar = [], set(), set()
+    temiz, adlar, numaralar, kodlar = [], set(), set(), set()
     for s in satirlar:
-        ad, kod = " ".join(str(s.get("ad") or "").split()), str(s.get("kod") or "").strip()
-        if not ad and not kod:
+        ad = " ".join(str(s.get("ad") or "").split())
+        numara, kod = str(s.get("numara") or "").strip(), str(s.get("kod") or "").strip()
+        if not ad and not numara and not kod:
             continue
         if not ad:
-            raise Hata("Her kodun yanına kurumun adını yazın.")
-        kod = kod_duzelt(kod) if kod else kod_uret()
+            raise Hata("Her kurulum numarasının yanına şubenin adını yazın.")
+        if not numara and not kod:
+            raise Hata(f"“{ad}” için şubenin kurulum numarasını yazın (şubenin Şube raporu sayfasında yazar).")
+        numara = numara_duzelt(numara) if numara else None
+        kod = kod_duzelt(kod) if kod else None
         if ad.casefold() in adlar:
             raise Hata(f"“{ad}” iki kez yazılmış.")
-        if kod in kodlar:
-            raise Hata(f"{kod} kodu iki kuruma verilmiş; her kurumun kodu farklı olmalı.")
-        adlar.add(ad.casefold()); kodlar.add(kod)
-        temiz.append({"ad": ad, "kod": kod})
+        if numara and numara in numaralar:
+            raise Hata(f"{numara} numarası iki şubeye yazılmış; her şubenin kurulum numarası farklıdır.")
+        if kod and kod in kodlar:
+            raise Hata(f"{kod} kodu iki şubeye verilmiş; her şubenin kodu farklı olmalı.")
+        adlar.add(ad.casefold())
+        numaralar.add(numara)
+        kodlar.add(kod)
+        temiz.append({k: v for k, v in (("ad", ad), ("numara", numara), ("kod", kod)) if v})
     vt.ayar_yaz(con, AYAR_KURUMLAR, json.dumps(temiz, ensure_ascii=False))
     con.commit()
-    vt.gunluk(con, "Şubeler paneli kurum listesi kaydedildi", None, None, f"{len(temiz)} kurum")
+    vt.gunluk(con, "Şubeler paneli şube listesi kaydedildi", None, None, f"{len(temiz)} şube")
     return temiz
 
 
 def rapor_yukle(con, icerik):
-    """Gelen dosyayı tanımlı kurumların koduyla açar ve saklar (kurum başına son rapor). Dönen: (kurum adı, rapor). Hata: kod yok / bozuk."""
+    """Gelen dosyayı tanımlı şubelerin numarası (ya da eski koduyla) açar ve saklar (şube başına son rapor). Dönen: (şube adı, rapor)."""
     import veritabani as vt
     kim = dosya_kimligi(icerik)
     if kim is None:
         raise Hata("Bu dosya bir şube raporu değil.")
-    kurum = next((k for k in kurumlar(con) if k["kimlik"] == kim), None)
+    kurum = next((k for k in kurumlar(con) if kim in k["kimlikler"]), None)
     if kurum is None:
-        raise Hata("Bu raporun kodu tanımlı kurumlar arasında yok. Kurumun kodunu “Kurumlar ve kodlar” bölümüne ekleyin.")
-    veri = ac(icerik, kurum["kod"])
+        raise Hata("Bu raporu gönderen şube panelde tanımlı değil. Şubenin kurulum numarasını (şubenin Şube raporu sayfasında yazar) "
+                   "“Şubeler ve kurulum numaraları” listesine ekleyin; programı başka bilgisayara taşınan şubenin numarası da değişir.")
+    if kurum["numara"] and kim == numara_kimligi(kurum["numara"]):
+        veri = ac(icerik, numara=kurum["numara"])
+    else:
+        veri = ac(icerik, kod=kurum["kod"])
     hata = yapi_hatasi(veri)       # güvenlik incelemesi 02.12.2026: bozuk / kötü niyetli rapor saklanmaz (panel çökmesin)
     if hata:
-        raise Hata(f"Rapor dosyasının yapısı bozuk ({hata}); kurumdan programın güncel sürümüyle yeniden üretmesini isteyin.")
-    onceki = saklanan_rapor(con, kim)
+        raise Hata(f"Rapor dosyasının yapısı bozuk ({hata}); şubeden programın güncel sürümüyle yeniden üretmesini isteyin.")
+    onceki = kurum_raporu(con, kurum)
     if onceki and str(onceki.get("uretim") or "") > str(veri.get("uretim") or ""):
         raise Hata(f"{kurum['ad']} için daha yeni bir rapor zaten yüklü ({onceki.get('uretim', '')[:10]}); eski rapor yüklenmedi.")
     vt.ayar_yaz(con, AYAR_RAPOR + kim, json.dumps(veri, ensure_ascii=False, separators=(",", ":")))
@@ -443,19 +501,28 @@ def saklanan_rapor(con, kim):
     return v if isinstance(v, dict) else None
 
 
+def kurum_raporu(con, kurum):
+    """Şubenin en yeni raporu (numarayla ve eski kodla gelenlerden üretim zamanı en yeni olan) ya da None."""
+    var = [r for r in (saklanan_rapor(con, k) for k in kurum["kimlikler"]) if r]
+    return max(var, key=lambda r: str(r.get("uretim") or "")) if var else None
+
+
 def raporlar(con):
-    """[(kurum, rapor ya da None)] – tanım sırasıyla."""
-    return [(k, saklanan_rapor(con, k["kimlik"])) for k in kurumlar(con)]
+    """[(şube, rapor ya da None)] – tanım sırasıyla."""
+    return [(k, kurum_raporu(con, k)) for k in kurumlar(con)]
 
 
 def rapor_sil(con, kim):
+    """kim: dosya kimliği ya da kurumlar() öğesi (şubenin numara ve eski kod kimlikleriyle saklanan bütün raporları silinir)."""
     import veritabani as vt
-    con.execute("DELETE FROM ayar WHERE anahtar = ?", [AYAR_RAPOR + kim])
+    kimlikler = kim["kimlikler"] if isinstance(kim, dict) else [kim]
+    for k in kimlikler:
+        con.execute("DELETE FROM ayar WHERE anahtar = ?", [AYAR_RAPOR + k])
     con.commit()
-    vt.gunluk(con, "Şube raporu silindi", kim, None, None)
+    vt.gunluk(con, "Şube raporu silindi", kim["ad"] if isinstance(kim, dict) else kim, None, None)
 
 
-# ------------------------------------------------------------ merkez tabloları
+# ------------------------------------------------------------ panel tabloları
 def _donem_gideri(r):
     t = date.fromisoformat(r["tarih"])
     bas = f"{t.year if t.month >= 9 else t.year - 1}-09"
@@ -463,7 +530,7 @@ def _donem_gideri(r):
 
 
 def ozet_tablosu(liste):
-    """Kurumlar yan yana (merkez paneli ana tablosu)."""
+    """Şubeler yan yana (Şubeler paneli ana tablosu)."""
     satir = []
     for k, r in liste:
         if not r:

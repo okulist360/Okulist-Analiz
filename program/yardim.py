@@ -60,21 +60,22 @@ _e("Başa baş öğrenci sayısı ve öğrenci olasılıkları nerede?",
    "kayıt farkı × öğrenci başı katkı eklenerek bulunur (katkı planın Beklenen ile Düşük olasılığı arasındaki farktan). Plan dosyası "
    "olasılık taşımıyorsa (eski planlama sürümü) bölüm görünmez; planı planlamadan yeniden indirip yükleyin.",
    "takip", "analiz_kipi", "basabas ogrenci olasilik senaryo dusuk beklenen yuksek kar kesin kayit")
-_e("Merkeze rapor nasıl gönderilir? Merkez gelen raporları nasıl açar?",
-   "**Kurumda:** **Veri ve ayarlar › Şube raporu › Rapor gönder**'de merkezin verdiği kodu bir kez yazıp **Kodu kaydet**'e basın; sonra "
-   "**Raporu üret** ve **Rapor dosyasını indir**. Dosya (.mrkz, birkaç KB) bu kodla şifrelidir; e-posta ya da kurumunuzun kullandığı yolla "
-   "merkeze gönderin. Merkez istediğinde istediğiniz an yeniden üretebilirsiniz. Dosyaya yalnız toplamlar "
-   "ve sayılar girer: gider gruplarının aylık toplamları, kurum sayıları, bütçe özeti, öğrenci sayısı ve tahsilat durumu (bakiyesi biten "
-   "öğrenci sayısı ve ödeme dilimleri), nakit durumu ve tahmini, göreve göre personel sayısı ve ortalama ücret. Fatura içeriği, firma adı, "
-   "öğrenci / veli / personel adı ve taksit ayrıntısı girmez.\n\n"
-   "**Merkezde:** aynı sayfanın **Şubeler paneli** sekmesinde **Kurumlar ve kodlar** listesine kurumları yazın (kod boş bırakılırsa program "
-   "üretir) ve kodu kuruma güvenli yolla iletin. Gelen dosyaları **Gelen rapor dosyaları**'na sürükleyip **Raporları aç**'a basın: her dosya "
-   "kendi kurumunun koduyla açılır, kurumlar tek tabloda yan yana görünür; ayrıntı ve Excel aşağıdadır. Kod yanlışsa ya da dosya bozulmuşsa "
-   "rapor açılmaz.",
-   "merkez", None, "merkez rapor gonder yonetici panel kod sifre kurum ozet disari aktar yedek dosya")
+_e("Şube raporu nasıl gönderilir? Şubeler paneli gelen raporları nasıl açar?",
+   "**Şubede:** **Veri ve ayarlar › Şube raporu › Rapor gönder**'de bu bilgisayarın **kurulum numarası** yazar; numarayı Şubeler panelini "
+   "kullanan yöneticiye bir kez bildirin. Sonra **Raporu üret** ve **Rapor dosyasını indir**. Dosya (.mrkz, birkaç KB) bu numarayla şifrelidir; "
+   "e-posta ya da kurumunuzun kullandığı yolla gönderin. Yönetici istediğinde istediğiniz an yeniden "
+   "üretebilirsiniz. Dosyaya yalnız toplamlar ve sayılar girer: gider gruplarının aylık toplamları, kurum sayıları, bütçe özeti, öğrenci "
+   "sayısı ve tahsilat durumu (bakiyesi biten öğrenci sayısı ve ödeme dilimleri), nakit durumu ve tahmini, göreve göre personel sayısı ve "
+   "ortalama ücret. Fatura içeriği, firma adı, öğrenci / veli / personel adı ve taksit ayrıntısı girmez.\n\n"
+   "**Şubeler panelinde:** aynı sayfanın **Şubeler paneli** sekmesinde **Şubeler ve kurulum numaraları** listesine her şubenin adını ve "
+   "kurulum numarasını yazın. Gelen dosyaları **Gelen rapor dosyaları**'na sürükleyip **Raporları aç**'a basın: her dosya kendi şubesinin "
+   "numarasıyla açılır, şubeler tek tabloda yan yana görünür; ayrıntı ve Excel aşağıdadır. Şubenin programı başka bir bilgisayara taşınırsa "
+   "kurulum numarası da değişir: şubeden yeni numarayı alıp listedeki kaydı güncelleyin. Önceki sürümde kodla tanımlanan şubelerin kodlu "
+   "dosyaları açılmaya devam eder. Numara yanlışsa ya da dosya bozulmuşsa rapor açılmaz.",
+   "merkez", None, "sube rapor gonder yonetici panel kurulum numarasi sifre kurum ozet disari aktar yedek dosya")
 _e("Şubeler nasıl ayrılır? Bir faturanın şubesi neden “Şubesi belirsiz”?",
    "Bir vergi numarasıyla birden çok şube işletiyorsanız şubelerinizi **Veri ve ayarlar › Kurum bilgileri › Şubeler**’de bir kez tanımlayın: yalnız "
-   "**şube adları** yeter. İsterseniz faturalarda geçen birkaç kelimeyi (kampüs adı, "
+   "**şube adları** yeter. İsterseniz şubenin adresini (il / ilçe / mahalle, listeden) ve faturalarda geçen birkaç kelimeyi (kampüs adı, "
    "sokak adı; virgülle) ekleyin. **Kaydet**’e, sonra **Şubelere ayır**’a basın. Program her faturanın kurumunuza ait metninde (not, kalem "
    "açıklaması, teslimat ve alıcı adresi; satış faturasında sizin adresiniz – öğrencinin / velinin bilgisi asla) bu bilgileri arar: tek bir "
    "şube bulunursa o şubeye yazar; bulunamazsa ya da iki şube birden geçiyorsa fatura **Şubesi belirsiz** olur ve size sorulur. Kurumun her "

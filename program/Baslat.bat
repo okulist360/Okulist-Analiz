@@ -18,8 +18,15 @@ if exist "%~dp0.venv\Scripts\python.exe" if exist "%~dp0.venv\kurulum_tamam" (
 
 rem --- Gercek Python'u bul (Microsoft Store yonlendirme kisayolu degil)
 set "PY="
-rem (1) kullanici kurulumu, (2) tum kullanicilar kurulumu, (3) py -3, (4) PATH'teki python.exe (WindowsApps kisayolu sayilmaz)
-for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
+rem Once Python 3.12 (paket listesi onunla sinandi): kullanici ve tum kullanicilar kurulumunda Python312, sonra py -3.12
+if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set "PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+if not defined PY if exist "%ProgramFiles%\Python312\python.exe" set "PY=%ProgramFiles%\Python312\python.exe"
+if not defined PY if exist "%ProgramFiles(x86)%\Python312\python.exe" set "PY=%ProgramFiles(x86)%\Python312\python.exe"
+if not defined PY (
+    where py >nul 2>nul && for /f "delims=" %%P in ('py -3.12 -c "import sys;print(sys.executable)" 2^>nul') do set "PY=%%P"
+)
+rem 3.12 yoksa: (1) kullanici kurulumu, (2) tum kullanicilar kurulumu, (3) py -3, (4) PATH'teki python.exe (WindowsApps kisayolu sayilmaz)
+if not defined PY for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
 if not defined PY for /d %%D in ("%ProgramFiles%\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
 if not defined PY for /d %%D in ("%ProgramFiles(x86)%\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
 if not defined PY (

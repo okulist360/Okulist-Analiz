@@ -134,8 +134,9 @@ setTimeout(() => {
   // sahiplik ibaresi
   const ib = "Tüm hakları Dijital Eğitim'e aittir.";
   ok(w.document.querySelector('#telif').textContent.indexOf(ib) >= 0, 'web sayfa altında sahiplik ibaresi');
-  ok(/@media print\{\.telif\{position:fixed/.test(html), 'yazdırma çıktısında ibare (her sayfada alt bilgi)');
-  ok(ev('normShareHtml(false)').indexOf(ib) >= 0 && ev('normShareHtml(true)').indexOf(ib) >= 0, 'Norm Kadro paylaşım dosyasında ibare');
+  // (karar 27.11.2026, uygulama 15.12.2026): üçüncü kişiye giden çıktıda (yazdırma, paylaşım dosyası) ibare yok
+  ok(/@media print\{\.telif\{display:none!important\}\}/.test(html), 'yazdırma çıktısında ibare yok');
+  ok(ev('normShareHtml(false)').indexOf(ib) < 0 && ev('normShareHtml(true)').indexOf(ib) < 0, 'Norm Kadro paylaşım dosyasında ibare yok');
   // yedek / geri yükleme yeni alanları taşır
   const b = ev('JSON.stringify(S)'); ev(`loadObj(JSON.parse(${JSON.stringify(b)}))`);
   ok(ev('S.params.digerGider[0].tutar') === 1200000 && ev(`S.ig[${i03}].enf`) === 0.4 && ev('S.mizan[0].da') !== null, 'yedekten yükleme yeni alanları koruyor');

@@ -88,6 +88,16 @@ for s in SAYFALAR:
     menu |= set((at.session_state["kayit_sayfalar"] if "kayit_sayfalar" in at.session_state else {}) or {})
 kontrol("Menüde yalnız Okulist Analiz sayfaları var (kayıt, muhasebe, eğitim, ürün, yemekhane yok)",
         menu and menu <= ANALIZ, sorted(menu - ANALIZ))
+# adres ve meslek kodu listeleri kopyada da var (karar 15.12.2026): Şubeler'deki adres seçici ve beyannamedeki meslek adı çalışır
+import adres  # noqa: E402
+import muhtasar  # noqa: E402
+_il = adres.iller()
+_ilce = adres.ilceler(_il[0]) if _il else []
+_yer = adres.yerler(_il[0], _ilce[0]) if _ilce else []
+kontrol("Adres listesi yüklü: 81 il, il → ilçe → mahalle / köy ve posta kodu seçilebilir",
+        len(_il) == 81 and _ilce and _yer and len(_yer[0][1]) == 5, (len(_il), len(_ilce), _yer[:1]))
+kontrol("Meslek kodu listesi yüklü: kod resmî adıyla gösterilir", bool(muhtasar.meslek_adi("2341.04")) and len(muhtasar.meslek_adlari()) > 7000,
+        len(muhtasar.meslek_adlari()))
 yuklenen = sorted(m for m in sys.modules if m in UCRETLI)
 kontrol("Hiçbir ücretli modül yüklenmedi", not yuklenen, yuklenen)
 

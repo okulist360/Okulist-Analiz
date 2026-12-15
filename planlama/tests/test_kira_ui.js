@@ -83,7 +83,7 @@ setTimeout(() => {
   // 6) ekran: dört sütun tablonun sonunda; girişler S'ye yazar
   ev(`S.personel[${i}].kira = null; S.personel[${i}].kiraAy = null; S.personel[${i}].kiraBrut = null; go('personel');`);
   const ths = [...w.document.querySelectorAll('#tblpers thead tr:first-child th')].map((t) => t.textContent);
-  ok(ths.slice(-4).join(' | ') === 'Aylık kira (mevcut, kurum öder) | Kira artış ayı | Kira brüte dahil mi? | Bütçe yılı kira (12 ay)', 'son dört sütun: ' + ths.slice(-4).join(' | '));
+  ok(ths.slice(-4).join(' | ') === 'Aylık kira (mevcut, kurum öder) | Kira artış ayı | Kira brüte dahil mi? | 2027 kira (12 ay)', 'son dört sütun: ' + ths.slice(-4).join(' | '));
   const tr = w.document.querySelectorAll('#tblpers tbody tr')[i];
   ok(tr.children.length === ths.length && q('#tblpers tr.tot').children.length === ths.length, 'satır ve toplam satırında sütun sayısı başlıkla aynı');
   const kin = q(`[data-path="personel.${i}.kira"]`), ain = q(`[data-path="personel.${i}.kiraAy"]`), bin = q(`[data-path="personel.${i}.kiraBrut"]`);

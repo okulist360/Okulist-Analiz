@@ -25,6 +25,10 @@ setTimeout(() => {
   ok(normRows === ev('S.norm.gorevler.filter(g=>g.ad).length') + 1, 'norm tablosunda yalnız tanımlı görevler + toplam (' + normRows + ')');
   w.document.querySelector('[data-act="share-norm-cost"]').dispatchEvent(new w.Event('click', { bubbles: true }));
   ok(got.length === 2 && /_maliyetli\.html$/.test(got[1][0]) && got[1][1].indexOf('Açık maliyeti (TL)') > 0, 'maliyetli sürümde açık maliyeti sütunu var');
+  ok(t.indexOf('Dijital Eğitim') < 0 && t.indexOf('Tüm hakları') < 0 && got[1][1].indexOf('Dijital Eğitim') < 0 && got[1][1].indexOf('Tüm hakları') < 0,
+    'paylaşım dosyasında sahiplik ibaresi yok (üçüncü kişiye giden çıktı, iki sürüm)');
+  ok(/@media print\{\.telif\{display:none!important\}\}/.test(fs.readFileSync(require('path').join(__dirname, '..', 'web', 'style.css'), 'utf8')),
+    'yazdırılan planlama çıktılarında sahiplik ibaresi gizli');
   ok(errors.length === 0, 'hata yok ' + JSON.stringify(errors.slice(0, 2)));
   fs.mkdirSync(require('path').join(__dirname, 'out'), { recursive: true }); fs.writeFileSync(require('path').join(__dirname, 'out', 'norm_share_sample.html'), t); fs.writeFileSync(require('path').join(__dirname, 'out', 'norm_share_sample_cost.html'), got[1][1]);
   console.log(fail ? 'BAŞARISIZ: ' + fail : 'PAYLAŞIM TESTLERİ GEÇTİ'); process.exit(fail ? 1 : 0);

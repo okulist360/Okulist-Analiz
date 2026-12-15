@@ -959,9 +959,9 @@ def sayfa_kurum(con, surum, durum, f):
     kurum_sekme.bitir()
 
 
-# ============================================================ merkez raporu (karar 01.12.2026)
+# ============================================================ şube raporu (karar 01.12.2026; kurulum numarası 15.12.2026)
 def _mrk_tablo(yer, df, **k):
-    """Merkez tabloları: sayı sütunları ondalıklı sayıya çevrilir (binlik ayırıcı ve boş hücre programın tablo düzeniyle gelir)."""
+    """Şubeler paneli tabloları: sayı sütunları ondalıklı sayıya çevrilir (binlik ayırıcı ve boş hücre programın tablo düzeniyle gelir)."""
     g = df.copy() if isinstance(df, pd.DataFrame) else df
     if isinstance(g, pd.DataFrame):
         cc = dict(k.pop("column_config", None) or {})
@@ -988,8 +988,8 @@ def _merkez_yetkisi():
 def sayfa_merkez(con, surum, durum, f):
     import merkez_rapor as mrk
     st.title("Şube raporu")
-    st.markdown("Kurum, mali durumunun **özetini** tek, küçük ve şifreli bir dosya olarak merkeze gönderir; merkez aynı programın "
-                "**Şubeler paneli** sekmesinde dosyayı açar ve kurumları yan yana görür.")
+    st.markdown("Şube, mali durumunun **özetini** tek, küçük ve şifreli bir dosya olarak gönderir; Şubeler panelini kullanan yönetici "
+                "aynı programın **Şubeler paneli** sekmesinde dosyayı açar ve şubeleri yan yana görür.")
     st.caption("Dosyaya yalnız toplamlar ve sayılar girer; fatura içeriği ve hiçbir ad girmez.",
                help="Girenler: gider gruplarının aylık toplamları, kurum sayıları, bütçe özeti, kayıt ve tahsilat durumu (bakiyesi biten öğrenci sayısı ve "
                     "ödeme dilimleri dahil), nakit durumu ve tahmini, göreve göre personel sayısı ve ortalama ücret. Girmeyenler: fatura içeriği, firma "
@@ -1007,31 +1007,23 @@ def sayfa_merkez(con, surum, durum, f):
 
 
 def _merkeze_gonder(con, mrk, salt):
-    kod = mrk.kurum_kodu(con)
-    st.subheader("1. Merkezin verdiği kod")
-    st.caption("Merkezin verdiği kodu bir kez yazın (ör. K7QM-2XPA-9RTD-H4WE). Kodu başkalarıyla paylaşmayın.",
-               help="Merkez her kuruma bir kod verir. Rapor bu kodla şifrelenir ve yalnız bu kodu bilen merkez açabilir.")
-    with st.form("mrk_kod_form", border=False):          # şifre kutusu formda (kayit_sayfalar SIFRE_FORMU notu)
-        c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-        yeni = c1.text_input("Kurum kodu", value=kod or "", key="mrk_kod", type="password" if kod else "default",
-                             placeholder="XXXX-XXXX-XXXX-XXXX")
-        kaydet_k = c2.form_submit_button("Kodu kaydet", key="mrk_kod_kaydet", width="stretch")
-    if kaydet_k:
-        try:
-            k = mrk.kurum_kodu_yaz(con, yeni)
-        except mrk.Hata as e:
-            st.error(str(e))
-        else:
-            st.session_state.pop("mrk_dosya", None)
-            st.success("Kod kaydedildi." if k else "Kod silindi.")
-            st.rerun()
+    numara = mrk.kurulum_numarasi()
+    st.subheader("1. Bu şubenin kurulum numarası")
+    if numara:
+        st.code(numara, language=None)
+        st.caption("Bu numarayı Şubeler panelini kullanan yöneticiye bir kez bildirin. Rapor bu numarayla şifrelenir; panel numarayla "
+                   "tanımlanan şubenin raporunu kendiliğinden açar.",
+                   help="Numara Ayarlar › Okulist modülleri'nde yazan kurulum numarasıdır; gizli değildir (rapora yalnız toplamlar girer). "
+                        "Program başka bir bilgisayara taşınırsa numara değişir; yeni numarayı yöneticiye yeniden bildirin.")
+    else:
+        st.error(modul.KURULUM_NO_YOK + " Şube raporu bu yüzden üretilemiyor.")
     st.subheader("2. Raporu üret ve gönder")
     son = mrk.son_rapor(con)
-    st.caption("Rapor o güne kadarki bilgilerle üretilir; dosyayı merkeze gönderin."
+    st.caption("Rapor o güne kadarki bilgilerle üretilir; dosyayı Şubeler panelini kullanan yöneticiye gönderin."
                + (f" Son rapor: {son[8:10]}.{son[5:7]}.{son[:4]} {son[11:16]}." if son else ""),
-               help="İstediğiniz zaman (ay kapanışında ve merkez istediğinde) yeniden üretebilirsiniz. Dosyayı e-posta ya da kurumunuzun kullandığı yolla "
+               help="İstediğiniz zaman (ay kapanışında ve yönetici istediğinde) yeniden üretebilirsiniz. Dosyayı e-posta ya da kurumunuzun kullandığı yolla "
                     "gönderin.")
-    if st.button("📦 Raporu üret", type="primary", key="mrk_uret", disabled=not kod):
+    if st.button("📦 Raporu üret", type="primary", key="mrk_uret", disabled=not numara):
         try:
             st.session_state["mrk_dosya"] = mrk.rapor_dosyasi(con)
         except mrk.Hata as e:
@@ -1043,25 +1035,33 @@ def _merkeze_gonder(con, mrk, salt):
 
 
 def _merkez_paneli(con, mrk, salt):
-    st.caption("Bu bölüm merkezde kullanılır: kurumları ve kodlarını bir kez tanımlayın, gelen rapor dosyalarını yükleyin.",
-               help="Her kurumun en son raporu saklanır; eski tarihli dosya yenisinin yerine geçmez.")
+    st.caption("Bu bölümü şubelerin raporlarını toplayan yönetici kullanır: şubeleri kurulum numaralarıyla bir kez tanımlayın, gelen rapor "
+               "dosyalarını yükleyin.",
+               help="Her şubenin en son raporu saklanır; eski tarihli dosya yenisinin yerine geçmez.")
     liste = mrk.kurumlar(con)
-    with st.expander(f"Kurumlar ve kodlar ({len(liste)})", expanded=not liste):
-        st.caption("Kurum adını yazın; kod boş bırakılırsa program yeni bir kod üretir.",
-                   help="Kodu kuruma güvenli bir yolla iletin. Bir kurumun kodunu değiştirirseniz kurum da yeni kodu yazmalıdır.")
-        df = pd.DataFrame([{"Kurum": k["ad"], "Kod": k["kod"]} for k in liste] or [], columns=["Kurum", "Kod"])
+    eski_kod = any(k["kod"] for k in liste)
+    with st.expander(f"Şubeler ve kurulum numaraları ({len(liste)})", expanded=not liste):
+        st.caption("Şubenin adını ve kurulum numarasını yazın (numara, şubenin Şube raporu sayfasında yazar).",
+                   help="Şubenin programı başka bir bilgisayara taşınırsa kurulum numarası da değişir; şubeden yeni numarayı alıp buradaki kaydı güncelleyin. "
+                        "Eski kodla tanımlanmış şubelerin kodu korunur; kodla şifreli eski dosyalar açılmaya devam eder, yanına numarayı ekleyin.")
+        kolonlar = ["Şube", "Kurulum numarası"] + (["Eski kod"] if eski_kod else [])
+        df = pd.DataFrame([{"Şube": k["ad"], "Kurulum numarası": k["numara"] or "", "Eski kod": k["kod"] or ""} for k in liste] or [],
+                          columns=["Şube", "Kurulum numarası", "Eski kod"])[kolonlar]
         duz = st.data_editor(df, num_rows="dynamic", hide_index=True, width="stretch", key="mrk_kurumlar", placeholder="",
-                             column_config={"Kurum": st.column_config.TextColumn(default=""),
-                                            "Kod": st.column_config.TextColumn(default="", help="Boş bırakılırsa yeni kod üretilir.")})
-        if st.button("Kurumları kaydet", key="mrk_kurum_kaydet"):
+                             column_config={"Şube": st.column_config.TextColumn(default=""),
+                                            "Kurulum numarası": st.column_config.TextColumn(default="", help="XXXX-XXXX-XXXX-XXXX"),
+                                            "Eski kod": st.column_config.TextColumn(default="", disabled=True,
+                                                                                    help="Önceki sürümde verilen kod (yalnız eski dosyalar için).")})
+        if st.button("Şubeleri kaydet", key="mrk_kurum_kaydet"):
             try:
-                mrk.kurumlar_yaz(con, [{"ad": r["Kurum"], "kod": r["Kod"]} for r in duz.to_dict("records")])
+                mrk.kurumlar_yaz(con, [{"ad": r["Şube"], "numara": r["Kurulum numarası"], "kod": r.get("Eski kod", "")}
+                                       for r in duz.to_dict("records")])
             except mrk.Hata as e:
                 st.error(str(e))
             else:
                 st.rerun()
     if not liste:
-        st.info("Önce kurumları tanımlayın.")
+        st.info("Önce şubeleri tanımlayın.")
         return
     yuklenen = st.file_uploader("Gelen rapor dosyaları", type=[mrk.UZANTI.lstrip(".")], accept_multiple_files=True,
                                 key=f"mrk_yukle_{st.session_state.get('mrk_kusak', 0)}")
@@ -1080,7 +1080,7 @@ def _merkez_paneli(con, mrk, salt):
         getattr(st, tur)(metin)
     raporlar = mrk.raporlar(con)
     ozet = mrk.ozet_tablosu(raporlar)
-    st.subheader("Kurumlar")
+    st.subheader("Şubeler")
     gelen = ozet[ozet["Rapor tarihi"].notna()] if "Rapor tarihi" in ozet else ozet
     if not gelen.empty:
         _mrk_tablo(st, gelen.dropna(axis=1, how="all"), hide_index=True, width="stretch")
@@ -1091,20 +1091,20 @@ def _merkez_paneli(con, mrk, salt):
     if not var:
         st.info("Henüz rapor yüklenmedi.")
         return
-    secim = st.selectbox("Kurum ayrıntısı", range(len(var)), format_func=lambda i: var[i][0]["ad"], key="mrk_secim")
+    secim = st.selectbox("Şube ayrıntısı", range(len(var)), format_func=lambda i: var[i][0]["ad"], key="mrk_secim")
     k, r = var[secim]
     # silme düğmesi ayrıntıdan ÖNCE: rapor bozuk olsa da her zaman ulaşılır (güvenlik incelemesi 02.12.2026)
-    with st.expander("Bu kurumun raporunu sil"):
+    with st.expander("Bu şubenin raporunu sil"):
         if st.button("Raporu sil", key="mrk_sil"):
-            mrk.rapor_sil(con, k["kimlik"])
+            mrk.rapor_sil(con, k)
             st.rerun()
     if r.get("_bozuk"):
-        st.error(f"Bu kurumun saklanan raporu okunamadı ({r['_bozuk']}). Raporu silip kurumdan yeniden göndermesini isteyin.")
+        st.error(f"Bu şubenin saklanan raporu okunamadı ({r['_bozuk']}). Raporu silip şubeden yeniden göndermesini isteyin.")
         return
     try:
         _merkez_ayrinti(k, r, ozet, salt)
     except Exception:
-        st.error("Bu kurumun raporu gösterilirken bir sorun çıktı. Raporu silip kurumdan programın güncel sürümüyle yeniden göndermesini isteyin.")
+        st.error("Bu şubenin raporu gösterilirken bir sorun çıktı. Raporu silip şubeden programın güncel sürümüyle yeniden göndermesini isteyin.")
 
 
 def _merkez_ayrinti(k, r, ozet, salt):
@@ -1169,7 +1169,7 @@ def _merkez_ayrinti(k, r, ozet, salt):
         _mrk_tablo(st, ks_, hide_index=True, width="stretch")
         sayfalar["Kurum sayıları"] = ks_
     if not salt:
-        excel_dugmesi(sayfalar, f"merkez_raporu_{k['ad']}"[:60], "mrk_excel")
+        excel_dugmesi(sayfalar, f"sube_raporu_{k['ad']}"[:60], "mrk_excel")
 
 
 # ============================================================ harcama analizi
@@ -4232,12 +4232,17 @@ def guncelleme_bolumu(con):
         if st.button("Bekleyen güncellemeyi iptal et", key="gn_iptal"):
             gn.bekleyeni_iptal()
             st.rerun()
-    paket = st.file_uploader("Güncelleme paketi (Guncelleme_<sürüm>.zip)", type=["zip"], key="gn_paket")
+    paket = st.file_uploader("Güncelleme paketi (Okulist_<Ürün>_Guncelleme_V<sürüm>.zip)", type=["zip"], key="gn_paket",
+                             help=f"Bu bilgisayarda {gn.URUN_ADLARI[gn.kurulu_duzey()]} kurulu: o ürünün paketini seçin "
+                                  "(ör. Okulist_Analiz_Guncelleme_V1.1.zip). Üst ürüne geçerken o ürünün paketi kurulur (bölüm dosyaları "
+                                  "eklenir); alt ürünün paketi kurulmaz.")
     if paket is not None and st.button("Paketi denetle ve kuruluma hazırla", type="primary", key="gn_hazirla"):
         try:
             m = gn.hazirla(paket)
         except gn.GuncellemeHatasi as e:
             st.error(str(e))
+        except Exception:                    # beklenmeyen okuma hatası: İngilizce döküm gösterilmez (15.12.2026)
+            st.error(gn.BOZUK_PAKET_ILETISI)
         else:
             vt.gunluk(con, "Güncelleme hazırlandı", f"{vt.PROGRAM_SURUMU} → {gn.surum_goster(m['surum'])}", None, None)
             st.success(f"Paket denetlendi ({len(m['dosyalar'])} dosya, bütünlük tamam): {vt.PROGRAM_SURUMU} → {gn.surum_goster(m['surum'])}. "
