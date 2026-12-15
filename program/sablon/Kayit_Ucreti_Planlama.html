@@ -1686,6 +1686,8 @@ const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const NF0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 const NF2 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+// Tutar yazımı (kural 07.12.2026): nokta binlik, kuruş varsa virgül + İKİ hane (9.592,50; tam sayı 9.592). Yalnız görünüm.
+const tutarYazi = (v) => { const r = Math.round(v * 100) / 100 || 0; return r.toLocaleString('tr-TR', { minimumFractionDigits: Math.round(Math.abs(r) * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 function fmt(v, f) {
   if (v === null || v === undefined || v === '') return '';
@@ -1759,7 +1761,14 @@ function deAdCevir(s) {
   ((s.norm && Array.isArray(s.norm.cizelge)) ? s.norm.cizelge : []).forEach((c) => OK.forEach((k) => cev(c, k)));
   if (s.norm) OK.forEach((k) => cev(s.norm.native, k));
   (Array.isArray(s.personel) ? s.personel : []).forEach((p) => { cev(p, 'gorev'); if (p) cev(p.belge, 'gorev'); });
+  // beyannameden gelen kişilerin görev önerisi (S.fatura.personel.kisiler[].gorev): eski adla kalırsa öneri görev listesinde bulunmaz, alan boş kalırdı
+  const kp = s.fatura && s.fatura.personel; if (kp && Array.isArray(kp.kisiler)) kp.kisiler.forEach((b) => cev(b, 'gorev'));
   s.params.deAdSurum = 2;
+}
+// Sonradan yüklenen eski aktarım dosyasındaki görev adı (15.12.2026): eski ad bu çalışmada görev olarak yoksa yeni adına çevrilir
+function deGorevAdi(ad) {
+  const gor = (S && S.norm && Array.isArray(S.norm.gorevler)) ? S.norm.gorevler : [];
+  return (typeof ad === 'string' && Object.prototype.hasOwnProperty.call(DE_AD_CEVIRI, ad) && !gor.some((g) => g && g.ad === ad)) ? DE_AD_CEVIRI[ad] : ad;
 }
 // Brüte dahil kira elle yazılan netten de düşülür (karar 11.12.2026): kayıtlı çalışmada etkilenen kişi SAYISI
 // Başlangıç'ta bir kez bildirilir (params.kiraSurum 2); ad yazılmaz
@@ -2057,7 +2066,8 @@ function dispBlur(v, t) {
   if (t === 'text' || t === 'date' || typeof v !== 'number') return dispIn(v, t);
   if (t === 'pct') return dispIn(v, t);
   if (t === 'yil') return String(Math.round(v));          // yıl: binlik ayırıcı yok (2027, 2.027 değil)
-  return Math.abs(v) >= 1000 ? NF2.format(v) : dispIn(v, t);
+  if (t === 'tl') return tutarYazi(v);                    // tutar hücresi (mizan, aylık dağılım): her büyüklükte iki kuruş hanesi
+  return Math.abs(v) >= 1000 ? tutarYazi(v) : dispIn(v, t);
 }
 function parseNum(str, pct) {
   let s = String(str).trim().replace(/\s/g, '').replace(/%/g, '');
@@ -3361,7 +3371,7 @@ RENDER.bordro = function () {
 // ---------------------------------------------------------------- Mizan
 const MIZAN_BOS = () => ({ kod: null, ad: null, c: null, d: null, e: null, da: null, ea: null });
 function viewMizan() {
-  const rows = S.mizan.map((m, i) => `<tr><td class="c">${i + 1}</td>${['kod', 'ad'].map((k, c) => `<td class="inc">${inp(`mizan.${i}.${k}`, 'text', { g: 'mz', r: i, c })}</td>`).join('')}${['c', 'd', 'e', 'da', 'ea'].map((k, c) => `<td class="inc">${inp(`mizan.${i}.${k}`, 'num', { g: 'mz', r: i, c: c + 2, min: -1e15 })}</td>`).join('')}<td class="c o">${outc(`V.mizanEs.${i}`, 'es')}</td><td class="c noprint"><button class="btn sm" data-act="mizan-geri" data-mi="${i}" style="display:none">${m.orj ? 'Programdan gelen değere dön' : 'Elle eklenen satırı sil'}</button></td></tr>`).join('');
+  const rows = S.mizan.map((m, i) => `<tr><td class="c">${i + 1}</td>${['kod', 'ad'].map((k, c) => `<td class="inc">${inp(`mizan.${i}.${k}`, 'text', { g: 'mz', r: i, c })}</td>`).join('')}${['c', 'd', 'e', 'da', 'ea'].map((k, c) => `<td class="inc">${inp(`mizan.${i}.${k}`, 'tl', { g: 'mz', r: i, c: c + 2, min: -1e15 })}</td>`).join('')}<td class="c o">${outc(`V.mizanEs.${i}`, 'es')}</td><td class="c noprint"><button class="btn sm" data-act="mizan-geri" data-mi="${i}" style="display:none">${m.orj ? 'Programdan gelen değere dön' : 'Elle eklenen satırı sil'}</button></td></tr>`).join('');
   return `<div class="card"><h2>Mizan / Okulist Analiz programı tablosu yapıştırma alanı</h2>
 <p class="sub"><b>Okulist Analiz verisi yüklüyse bu tablo programdan dolar</b>; <a class="lnk" data-go="ig">İşletme Giderleri</a> mizanın özetinden beslenir; rakamları burada düzeltebilirsiniz.</p><p class="sub" id="mizanKip" style="display:none"></p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Okulist Analiz verisi yoksa <b>Bütçe Tablosu sayfasından kopyalanan tabloyu ilk hücreye yapıştırın</b> (Ctrl+V).</li><li>Bir rakamı düzeltmek ya da satır eklemek için buraya yazın: değişen hücre sarı görünür, o hesap kodunun bütçe tutarı mizandaki farkla yeniden hesaplanır (büyüme oranı faturadan kalır) ve İşletme Giderleri’nin dayanak sütununda “Mizandan (elle düzeltildi)” yazar.</li><li>Satırın sonundaki düğmeyle programdan gelen değere dönebilirsiniz. Bir hücreyi boşaltmak da o hücreyi programın değerine döndürür (programın değeri kutuda silik görünür; sıfır isteyen 0 yazar).</li><li>Fatura verisi yeniden yüklenince yalnız düzelttiğiniz hücreler ve eklediğiniz satırlar korunur, öbürleri yeni veriden gelir.</li><li><b>Kendi mizanınızı kullanmak için</b> “Tabloyu temizle” deyip mizanınızı yapıştırın: tablo bundan sonra sizin mizanınızdır. Satır yazdığınız hesap kodlarında tutar mizanınızdan (programın değerinin yerine), öbür kodlarda faturadan gelir; fatura verisi yeniden yüklenince tabloya dokunulmaz. Programın tablosuna sayfanın üstündeki “Programın mizanına dön” düğmesiyle dönersiniz.</li><li>Fatura verili kalemde Ağustos sütunları kullanılmaz (büyüme faturadan); bu sütunlardaki değişiklik bütçeyi etkilemez ve düzeltme sayılmaz.</li><li>Sütun sırası: Hesap kodu · Hesap adı · Geçen yıl tam dönem (Eylül–Ağustos) · Geçen yıl Eylül–Kasım · Bu yıl Eylül–Kasım · Geçen yıl Ağustos · Bu yıl Ağustos.</li><li>Muhasebe mizanından da yapıştırabilirsiniz. O zaman Ağustos sütunları boş kalabilir; büyüme yalnız Eylül–Kasım’dan hesaplanır.</li><li>Alt hesaplar (740.03.001, 255.01) üst koda kendiliğinden toplanır.</li><li>Yalnızca en alt <u>ya da</u> yalnızca üst hesapları yapıştırın; ikisi birden çift sayılır.</li><li>İade (eksi) tutarlar düşülür.</li><li>İşletme Giderleri’ndeki hücrelere elle yazarsanız o geçerlidir.</li></ul></details>
 <p class="sub">Mizan kullanan kurumlar için: 253–255 (sabit kıymet) hesaplarında mizan bakiyesi birikimlidir; bu hesaplara <b>dönem içi alım tutarı</b> (borç hareketi) yazılmalıdır.</p>
@@ -3390,7 +3400,7 @@ RENDER.mizan = function () {
       const k = MIZAN_SUT[c];
       td.classList.toggle('mzElle', d && (k === 'kod' || k === 'ad' || sut.indexOf(k) >= 0) && (!o || E.mizanHucreDegisti(m, k)));
       const el = td.querySelector('[data-g="mz"]');
-      if (el) el.placeholder = o && E.blank(m[k]) && !E.blank(o[k]) ? dispBlur(o[k], c < 2 ? 'text' : 'num') : '';
+      if (el) el.placeholder = o && E.blank(m[k]) && !E.blank(o[k]) ? dispBlur(o[k], c < 2 ? 'text' : 'tl') : '';
     });
   });
   $('#mizanSum').textContent = (R.V.mizanSatir ? `${R.V.mizanSatir} satır · eşleşmeyen: ${R.mizanEslesmeyen}` : 'Henüz satır yok') + (n ? ` · elle düzeltilen satır: ${n}` : '');
@@ -3433,7 +3443,7 @@ function mizanGeri(a) {        // satırı programdan gelen değere döndürür;
   const i = a ? Number(a.dataset.mi) : -1, m = S.mizan[i]; if (!m) return;
   const yeni = m.orj ? Object.assign(MIZAN_BOS(), clone(m.orj), { orj: clone(m.orj) }) : MIZAN_BOS();
   S.mizan[i] = yeni;
-  MIZAN_SUT.forEach((k, c) => { const el = document.querySelector(`[data-g="mz"][data-r="${i}"][data-c="${c}"]`); if (el) el.value = dispBlur(yeni[k], c < 2 ? 'text' : 'num'); });
+  MIZAN_SUT.forEach((k, c) => { const el = document.querySelector(`[data-g="mz"][data-r="${i}"][data-c="${c}"]`); if (el) el.value = dispBlur(yeni[k], c < 2 ? 'text' : 'tl'); });
   touch();
 }
 // “Programın mizanına dön” (karar 14.12.2026): bütün tablo programın son verisiyle yeniden kurulur, kip 'program'. Tek onay.
@@ -3490,7 +3500,7 @@ function bosPersonelSatiri(p) {
 // Meslek kodundan gelen görev / branş (Okulist Analiz programı: Personel › Ayarlar › Meslek kodu → görev). Ad, bu çalışmanın görev
 // listesinde (Norm Kadro) birebir varsa ve satırın personel sınıfıyla çelişmiyorsa döner; yoksa null (alan boş kalır).
 function belgeGorevi(b, satir) {
-  const ad = String((b && b.gorev) || '').trim(); if (!ad) return null;
+  const ad = deGorevAdi(String((b && b.gorev) || '').trim()); if (!ad) return null;
   const g = S.norm.gorevler.find((x) => !E.blank(x.ad) && String(x.ad).trim() === ad); if (!g) return null;
   if (!E.blank(satir.sinif) && SINIF_GRUP[satir.sinif] && SINIF_GRUP[satir.sinif] !== g.grup) return null;
   return g.ad;
@@ -3663,7 +3673,8 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   // bozuk (null / nesne olmayan) kalem satırı açılışı durdurmasın: ayıklanır
   const gider = (F.gider && Array.isArray(F.gider.kalemler)) ? Object.assign({}, F.gider, { kalemler: F.gider.kalemler.filter((x) => x && typeof x === 'object') }) : null;
   if (gider) ms.push(`gider tahmini (${gider.kalemler.length} hesap kodu; gerçekleşen: ${gider.gercekDonem || 'henüz yok'})`);
-  const kisiTemiz = (F.personel && Array.isArray(F.personel.kisiler)) ? F.personel.kisiler.filter((b) => b && typeof b === 'object' && !E.blank(b.ad) && String(b.ad).trim() !== '') : [];
+  const kisiTemiz = (F.personel && Array.isArray(F.personel.kisiler)) ? F.personel.kisiler.filter((b) => b && typeof b === 'object' && !E.blank(b.ad) && String(b.ad).trim() !== '')
+    .map((b) => (typeof b.gorev === 'string' && deGorevAdi(b.gorev) !== b.gorev ? Object.assign({}, b, { gorev: deGorevAdi(b.gorev) }) : b)) : [];   // eski görev adı (D. Eğitimi)
   const personel = kisiTemiz.length ? Object.assign({}, F.personel, { kisiler: kisiTemiz }) : null;   // adı boş kayıtlar alınmaz
   if (personel) ms.push(`kesinleşen kadro (${personel.kisiler.length} kişi)`);
   const mizanProg = PROGRAM_MIZAN || (S.fatura && Array.isArray(S.fatura.mizan) ? S.fatura.mizan : null); PROGRAM_MIZAN = null;
@@ -3736,11 +3747,11 @@ const DAGILIM_BOS = () => ({ kod: null, ad: null, a: Array(12).fill(null), kdv: 
 function dagilimDurum(i) {
   const x = S.dagilim[i]; if (!x || E.blank(x.kod)) return ['', ''];
   const t = x.a.reduce((s, v) => s + E.N(v), 0), es = R.nakit.kod.some((c) => c.kod === String(x.kod));
-  if (String(x.kod).trim() === '391') return [NF2.format(t), 'Satış KDV’si'];
-  return [NF2.format(t), es ? 'Eşleşti' : 'Eşleşmedi'];
+  if (String(x.kod).trim() === '391') return [tutarYazi(t), 'Satış KDV’si'];
+  return [tutarYazi(t), es ? 'Eşleşti' : 'Eşleşmedi'];
 }
 function viewDagilim() {
-  const rows = S.dagilim.map((m, i) => `<tr><td class="c">${i + 1}</td>${['kod', 'ad'].map((k, c) => `<td class="inc">${inp(`dagilim.${i}.${k}`, 'text', { g: 'ad', r: i, c })}</td>`).join('')}${m.a.map((_, k) => `<td class="inc">${inp(`dagilim.${i}.a.${k}`, 'num', { g: 'ad', r: i, c: k + 2 })}</td>`).join('')}<td class="inc">${inp(`dagilim.${i}.kdv`, 'num', { g: 'ad', r: i, c: 14 })}</td><td class="n o" data-adt="${i}"></td><td class="c o" data-ade="${i}"></td></tr>`).join('');
+  const rows = S.dagilim.map((m, i) => `<tr><td class="c">${i + 1}</td>${['kod', 'ad'].map((k, c) => `<td class="inc">${inp(`dagilim.${i}.${k}`, 'text', { g: 'ad', r: i, c })}</td>`).join('')}${m.a.map((_, k) => `<td class="inc">${inp(`dagilim.${i}.a.${k}`, 'tl', { g: 'ad', r: i, c: k + 2 })}</td>`).join('')}<td class="inc">${inp(`dagilim.${i}.kdv`, 'num', { g: 'ad', r: i, c: 14 })}</td><td class="n o" data-adt="${i}"></td><td class="c o" data-ade="${i}"></td></tr>`).join('');
   return `<div class="card"><h2>Aylık Dağılım – Okulist Analiz programı tablosu yapıştırma alanı</h2>
 <p class="sub"><b>Okulist Analiz programındaki Bütçe Tablosu sayfasının “Aylık dağılım (nakit akışı için)” bölümünden kopyalanan tabloyu ilk hücreye yapıştırın</b> (Ctrl+V).</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>15 sütun: hesap kodu (üst kod: 740.03, 255) · hesap adı · Eylül … Ağustos ay payları (%, toplam 100) · ortalama alış KDV oranı (%).</li><li>Tabloda olmayan kodun giderleri <a class="lnk" data-go="nakit">Nakit Akışı</a>’nda aylara eşit dağıtılır ve Varsayımlar’daki varsayılan alış KDV oranı kullanılır.</li><li>Payların toplamı 100 değilse 100’e ölçeklenir.</li><li>Aynı kod iki kez yazılırsa ilk satır geçerlidir.</li></ul></details>
 <div class="row noprint"><button class="btn warn sm" data-act="dagilim-clear">Tabloyu temizle</button><span class="o" id="dagilimSum"></span></div>

@@ -91,7 +91,7 @@ def _goc_4_okunan_dosya_ozeti(con):
 
 # ---------------------------------------------------------------- kişisel veri süzgeci (güvenlik incelemesi 28.11.2026)
 KIMLIK_MASKESI = "•" * 11
-KIMLIK_YILDIZ = "***"          # kayıt / ön muhasebe hareket açıklaması (karar 07.12.2026, D4)
+KIMLIK_YILDIZ = "***"          # kayıt / muhasebe hareket açıklaması (karar 07.12.2026, D4)
 _SAYI_KOSUSU = re.compile(r"\d+(?:[ .\-]\d+)*")          # rakam öbekleri; aralarında tek boşluk / nokta / tire olabilir
 _DENETIM_KARAKTERI = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
 # Öğrenci adı işaretleri: işaretten sonraki metin (ad) saklanmaz. "Öğrenci servisi", "öğrenci yemek bedeli" gibi kalem adları
@@ -367,7 +367,7 @@ CREATE TABLE IF NOT EXISTS saticilar (
     unvan     TEXT,
     elle_grup TEXT,
     elle_alt  TEXT,
-    vergi_dairesi TEXT,                    -- e-faturadan; ön muhasebe cari kartının boş alanlarına gider (28.11.2026)
+    vergi_dairesi TEXT,                    -- e-faturadan; muhasebe cari kartının boş alanlarına gider (28.11.2026)
     adres     TEXT,
     telefon   TEXT,
     eposta    TEXT,
@@ -619,7 +619,7 @@ _HAZIR = False
 _KURULUM_KILIDI = __import__("threading").RLock()
 
 
-# Satıcının e-faturadaki iletişim bilgileri → saticilar sütunu (ön muhasebede tedarikçi cari kartının BOŞ alanlarına gider).
+# Satıcının e-faturadaki iletişim bilgileri → saticilar sütunu (muhasebede tedarikçi cari kartının BOŞ alanlarına gider).
 SATICI_KART_ALANLARI = ("vergi_dairesi", "adres", "telefon", "eposta", "iban")
 _SATICI_KART_KAYNAK = {"vergi_dairesi": "satici_vergi_dairesi", "adres": "satici_adres", "telefon": "satici_telefon",
                        "eposta": "satici_eposta", "iban": "satici_iban"}
@@ -1585,7 +1585,7 @@ def tahmini_kurumlar(ciftler, kesin):
 
 
 def _bagli_faturalar(con, uuidler):
-    """Taşınması / çevrilmesi veri bağını koparacak faturalar: {uuid: neden}. Ön muhasebe hareketi (kayit.db hareketler), ürün / yemekhane
+    """Taşınması / çevrilmesi veri bağını koparacak faturalar: {uuid: neden}. Muhasebe hareketi (kayit.db hareketler), ürün / yemekhane
     stoğu, elle şube ataması (elle / şube listesi), elle satır grubu, analiz dışı bırakılmış satır, reddedildi / iptal işareti."""
     uuidler = set(uuidler)
     if not uuidler:
@@ -1741,7 +1741,7 @@ class Kaydedici:
         # (karar 11.12.2026, tahmin yok). {"adaylar": [(vkn, unvan, fatura sayısı)], "fatura": n, "uuidler": [...]}
         self.kurum_sorusu = None
         # ETTN'si küçük harfle yazılmamış kayıtlar (önceki sürümlerden): {küçük harfli: kayıtlı yazım}. Okuyucu ETTN'yi küçük harfle
-        # verir; kayıtlı fatura kendi yazımıyla tanınır. Kayıtlı ETTN DEĞİŞTİRİLMEZ: ön muhasebe hareketleri, stok ve yemekhane
+        # verir; kayıtlı fatura kendi yazımıyla tanınır. Kayıtlı ETTN DEĞİŞTİRİLMEZ: muhasebe hareketleri, stok ve yemekhane
         # kayıtları (kayit.db) faturaya bu yazımla bağlıdır (gözden geçirme 06.12.2026).
         self.uuid_yazimi = kayitli_uuid_yazimlari(con)
 

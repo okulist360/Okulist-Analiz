@@ -84,6 +84,8 @@ const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const NF0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 const NF2 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+// Tutar yazımı (kural 07.12.2026): nokta binlik, kuruş varsa virgül + İKİ hane (9.592,50; tam sayı 9.592). Yalnız görünüm.
+const tutarYazi = (v) => { const r = Math.round(v * 100) / 100 || 0; return r.toLocaleString('tr-TR', { minimumFractionDigits: Math.round(Math.abs(r) * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 function fmt(v, f) {
   if (v === null || v === undefined || v === '') return '';
@@ -157,7 +159,14 @@ function deAdCevir(s) {
   ((s.norm && Array.isArray(s.norm.cizelge)) ? s.norm.cizelge : []).forEach((c) => OK.forEach((k) => cev(c, k)));
   if (s.norm) OK.forEach((k) => cev(s.norm.native, k));
   (Array.isArray(s.personel) ? s.personel : []).forEach((p) => { cev(p, 'gorev'); if (p) cev(p.belge, 'gorev'); });
+  // beyannameden gelen kişilerin görev önerisi (S.fatura.personel.kisiler[].gorev): eski adla kalırsa öneri görev listesinde bulunmaz, alan boş kalırdı
+  const kp = s.fatura && s.fatura.personel; if (kp && Array.isArray(kp.kisiler)) kp.kisiler.forEach((b) => cev(b, 'gorev'));
   s.params.deAdSurum = 2;
+}
+// Sonradan yüklenen eski aktarım dosyasındaki görev adı (15.12.2026): eski ad bu çalışmada görev olarak yoksa yeni adına çevrilir
+function deGorevAdi(ad) {
+  const gor = (S && S.norm && Array.isArray(S.norm.gorevler)) ? S.norm.gorevler : [];
+  return (typeof ad === 'string' && Object.prototype.hasOwnProperty.call(DE_AD_CEVIRI, ad) && !gor.some((g) => g && g.ad === ad)) ? DE_AD_CEVIRI[ad] : ad;
 }
 // Brüte dahil kira elle yazılan netten de düşülür (karar 11.12.2026): kayıtlı çalışmada etkilenen kişi SAYISI
 // Başlangıç'ta bir kez bildirilir (params.kiraSurum 2); ad yazılmaz
@@ -455,7 +464,8 @@ function dispBlur(v, t) {
   if (t === 'text' || t === 'date' || typeof v !== 'number') return dispIn(v, t);
   if (t === 'pct') return dispIn(v, t);
   if (t === 'yil') return String(Math.round(v));          // yıl: binlik ayırıcı yok (2027, 2.027 değil)
-  return Math.abs(v) >= 1000 ? NF2.format(v) : dispIn(v, t);
+  if (t === 'tl') return tutarYazi(v);                    // tutar hücresi (mizan, aylık dağılım): her büyüklükte iki kuruş hanesi
+  return Math.abs(v) >= 1000 ? tutarYazi(v) : dispIn(v, t);
 }
 function parseNum(str, pct) {
   let s = String(str).trim().replace(/\s/g, '').replace(/%/g, '');

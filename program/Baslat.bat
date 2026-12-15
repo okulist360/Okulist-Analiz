@@ -18,11 +18,17 @@ if exist "%~dp0.venv\Scripts\python.exe" if exist "%~dp0.venv\kurulum_tamam" (
 
 rem --- Gercek Python'u bul (Microsoft Store yonlendirme kisayolu degil)
 set "PY="
+rem (1) kullanici kurulumu, (2) tum kullanicilar kurulumu, (3) py -3, (4) PATH'teki python.exe (WindowsApps kisayolu sayilmaz)
 for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
+if not defined PY for /d %%D in ("%ProgramFiles%\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
+if not defined PY for /d %%D in ("%ProgramFiles(x86)%\Python3*") do if exist "%%D\python.exe" set "PY=%%D\python.exe"
 if not defined PY (
     where py >nul 2>nul && for /f "delims=" %%P in ('py -3 -c "import sys;print(sys.executable)" 2^>nul') do set "PY=%%P"
 )
+if not defined PY for /f "delims=" %%P in ('where python 2^>nul ^| findstr /v /i "WindowsApps"') do if not defined PY set "PY=%%P"
 if not defined PY goto pythonyok
+rem Paket listesi (requirements_kilit.txt) Python 3.12 ile sinandi; baska surumde uyarilir, kuruluma devam edilir
+"%PY%" -c "import sys;sys.exit(0 if sys.version_info[:2]==(3,12) else 1)" >nul 2>nul || echo UYARI: Bulunan Python 3.12 degil; program Python 3.12 ile sinandi. Kuruluma devam ediliyor.
 
 echo Kurulum yapiliyor, birkac dakika surebilir...
 if not exist "%~dp0.venv\Scripts\python.exe" (
@@ -43,7 +49,7 @@ goto son
 
 :pythonyok
 echo Python bulunamadi.
-echo https://www.python.org/downloads adresinden kurun ve kurulum ekraninda
+echo Python 3.12 kurun (https://www.python.org/downloads); kurulum ekraninda
 echo "Add python.exe to PATH" kutusunu isaretleyin. Sonra bu dosyayi tekrar calistirin.
 pause
 goto son

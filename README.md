@@ -8,6 +8,12 @@ Tüm hakları Dijital Eğitim'e aittir. Kullanım koşulları: [LICENSE](LICENSE
 Çoğaltma, dağıtma ve çatallama yazılı izne bağlıdır; ayrıntı LICENSE.
 Üçüncü kişi bileşenleri: [program/LISANSLAR.txt](program/LISANSLAR.txt).
 
+## Kolay kurulum (önerilen)
+
+Python kurmanız gerekmez: sağdaki **Releases** bölümünden `Okulist_Analiz_Paket.zip` dosyasını indirin, bir klasöre açın ve `Okulist\Başlat.bat` dosyasına çift tıklayın. Windows ilk açılışta uyarı verirse “Ek bilgi › Yine de çalıştır” deyin.
+
+Aşağıdaki adımlar kaynak koddan çalıştırmak içindir.
+
 ## Çalıştırma (Windows 10 / 11)
 
 1. Python 3.12 kurun.

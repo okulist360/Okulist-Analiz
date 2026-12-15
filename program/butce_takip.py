@@ -171,7 +171,7 @@ def aylik_gider(con, birim, donem, kesim):
 
 
 def gider_belgeleri(birim, aylar, ana_con=None):
-    """Kayıt ve Ön Muhasebe modülünde girilen gider belgelerinin bu birime düşen aylık gideri {bütçe kodu: [12 ay TL]}.
+    """Kayıt ve Muhasebe modülünde girilen gider belgelerinin bu birime düşen aylık gideri {bütçe kodu: [12 ay TL]}.
     Modül hiç kullanılmadıysa (kayit.db yoksa) boş."""
     if not bolumler.bolum_var("kayit"):        # Okulist Analiz (açık kopya): kayıt bölümünün dosyaları yok
         return {}

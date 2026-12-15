@@ -144,6 +144,38 @@ def _program_adi():
         return AD_ANALIZ
 
 
+def _yarim_kurulum_ilk_acilis():
+    """(15.12.2026): yarım kurulumda ilk açılış, veri tabanına HİÇ dokunmadan durur. Önceden kapı vt.baglan /
+    gorunum.varsayilanlari_bir_kez_uygula'dan sonra çalışıyordu: eksik kurulum faturalar.db'yi oluşturup ayar satırları yazıyordu.
+    Veri tabanı yoksa ilk açılıştır; varsa yalnız okunarak (salt okunur bağlantı) lisans / ilk şifre gerekip gerekmediğine bakılır.
+    Okunamazsa (eski yapı vb.) karar aşağıdaki olağan kapıya kalır. Dönen: (yarım bölümler, ilk açılış mı)."""
+    yarim = bolumler.yarim_bolumler()
+    if not yarim:
+        return yarim, False
+    if not vt.DB_YOLU.exists():
+        return yarim, True
+    _t = os.environ.get("MAB_ERISIM_TESTI")
+    yerel = (_t == "yerel") if _t in ("yerel", "uzak") else getattr(st.context, "ip_address", None) in (None, "127.0.0.1", "::1", "localhost")
+    try:
+        c = gn.salt_okunur_baglan(vt.DB_YOLU)
+        try:
+            return yarim, bool(lisans.sorulmali(c, modul.etkin_durum()["duzey"], yerel=yerel) or (not kv.acik_mi(c) and not vt.sifre_var(c)))
+        finally:
+            c.close()
+    except Exception:
+        return yarim, False
+
+
+_YARIM_ONCE, _YARIM_ILK = _yarim_kurulum_ilk_acilis()
+if _YARIM_ILK:
+    st.set_page_config(page_title=AD_ANALIZ, layout="wide")
+    for _yb, _eksik in _YARIM_ONCE:
+        st.warning(f"Program klasöründe “{_yb}” bölümünün bazı dosyaları eksik ({', '.join(_eksik[:5])}{' …' if len(_eksik) > 5 else ''}); bu bölüm "
+                   "kapalı. Programı güncelleme paketiyle ya da tam paketle yeniden kurun.", icon="⚠️")
+    st.error("Kurulum eksik olduğu için ilk açılış (lisans kabulü / ilk şifre) başlatılmadı. Programı güncelleme paketiyle ya da tam "
+             "paketle yeniden kurup yeniden açın; verileriniz değişmez.")
+    st.stop()
+
 PROGRAM_ADI = _program_adi()
 TURKCE_JS = r"""<script>
 (function () {
@@ -3098,7 +3130,8 @@ def sayfa_butce_takip(con, surum, durum, f):
     son_ay = satis.ay_adi(k["aylar"][k["n"] - 1]) if k["n"] else "—"
     st.caption(f"Gerçekleşen: Eylül {donem} – {son_ay} ({k['n']} ay). Plan: {secim['ad']} "
                f"(oluşturma {gun_ay_yil(k['plan'].get('olusturma') or '')}).",
-               help="Gider gerçekleşenine e-faturalar, beyannamedeki kira ve e-faturası olmayan gider belgeleri (Muhasebe › Gider belgeleri) girer.")
+               help="Gider gerçekleşenine e-faturalar, beyannamedeki kira ve e-faturası olmayan gider belgeleri (Muhasebe › Gider belgeleri) girer."
+                    if modul.etkin_durum()["duzey"] >= 1 else "Gider gerçekleşenine e-faturalar ve beyannamedeki kira girer.")   # düzey 0
     bu_ay = date.today().isoformat()[:7]
     with st.container():      # sayısı değişen uyarılar sabit kutuda (yukarıdaki açıklamaya bakın)
         if bu_ay in k["aylar"] and secim["id"] == surumler[0]["id"]:      # içinde bulunulan ay (henüz tamamlanmadı): aşan kalemler
@@ -4232,7 +4265,7 @@ def guncelleme_bolumu(con):
         st.markdown("**Güncelleme öncesi veri kopyaları** (son 3)")
         st.caption(f"Klasör: {vt.VERI_KLASORU / gn.YEDEK_KLASORU}.",
                    help="Her güncellemeden ve önceki sürüme dönüşten önce bütün veritabanları ve belge klasörleri buraya kopyalanır. Günlük yedeğin yerini "
-                        "tutmaz; günlük yedek “Şifre ve yedek” / Kayıt ayarları'ndadır.")
+                        "tutmaz; günlük yedek “Şifre ve yedek”" + (" / Kayıt ayarları'ndadır." if modul.etkin_durum()["duzey"] >= 1 else " sekmesindedir."))
         st.dataframe(pd.DataFrame([{"Kopya": p.name, "Boyut (MB)": round(gn._boyut(p) / 1048576, 1)} for p in yedekler]),
                      hide_index=True)
 
@@ -4693,7 +4726,7 @@ def oturum_bekcisi():
 
 
 def kullanici_girisi():
-    """Kayıt ve Ön Muhasebe modülü açıkken: kullanıcı adı ve şifreyle zorunlu giriş. Oturum çerezle tanınır ve
+    """Kayıt ve Muhasebe modülü açıkken: kullanıcı adı ve şifreyle zorunlu giriş. Oturum çerezle tanınır ve
     belirli süre kullanılmazsa kapanır."""
     oturumlar = _kullanici_oturumlari()
     kc = kv.baglan()
@@ -4876,7 +4909,7 @@ def lisans_denetimi():
         if SIMGE.exists():
             st.image(str(SIMGE), width=72)
         k = st.session_state.get("kullanici")
-        if lisans.kabul_ekrani(st, con, duzey, (k or {}).get("ad") or "sunucu bilgisayar", gn.kurulu_surum() or ""):
+        if lisans.kabul_ekrani(st, con, duzey, (k or {}).get("ad") or ("sunucu bilgisayar" if duzey >= 1 else "bu bilgisayar"), gn.kurulu_surum() or ""):
             st.rerun()
     st.markdown(f'<div class="fo-sahiplik">© {date.today().year} Dijital Eğitim. {SAHIPLIK}</div>', unsafe_allow_html=True)
     con.close()
@@ -4929,7 +4962,7 @@ def giris_denetimi():
 
 KAYIT_ACIK = kv.acik_mi(con)
 # Şifresiz analiz (karar 22.11.2026): modül açıkken, YALNIZ programın kurulu olduğu bilgisayarda, oturum yokken program
-# “Okulist Analiz” olarak salt okunur açılır (kayıt, öğrenci, öğretmen, satış ve ön muhasebe sayfaları yoktur; değişiklik yapılamaz).
+# “Okulist Analiz” olarak salt okunur açılır (kayıt, öğrenci, öğretmen, satış ve muhasebe sayfaları yoktur; değişiklik yapılamaz).
 # Ağdan / telefondan bağlanan her zaman kullanıcı adı ve şifreyle girer. Menüdeki “giriş” düğmesi giriş ekranını açar.
 MODUL_ACIK, SIFRESIZ_ANALIZ = KAYIT_ACIK, False
 _erisim_testi = __import__("os").environ.get("MAB_ERISIM_TESTI")          # yalnız testler: "yerel" | "uzak" (bağlantı adresini canlandırır)
@@ -4952,6 +4985,11 @@ _YARIM_BOLUMLER = bolumler.yarim_bolumler()
 for _yb, _eksik in _YARIM_BOLUMLER:
     st.warning(f"Program klasöründe “{_yb}” bölümünün bazı dosyaları eksik ({', '.join(_eksik[:5])}{' …' if len(_eksik) > 5 else ''}); bu bölüm "
                "kapalı. Programı güncelleme paketiyle ya da tam paketle yeniden kurun.", icon="⚠️")
+# Ürün paketleri (15.12.2026): anahtar daha üst ürünü açıyor ama o ürünün dosyaları kurulu değilse ne yapılacağı söylenir
+_anahtar_duzey, _kurulu_urun = modul.etkin_durum()["duzey"], gn.kurulu_duzey()
+if _anahtar_duzey > _kurulu_urun and not _YARIM_BOLUMLER:
+    st.info(f"Modül anahtarınız **{gn.URUN_ADLARI[_anahtar_duzey]}** bölümlerini açıyor; bu bilgisayarda **{gn.URUN_ADLARI[_kurulu_urun]}** "
+            f"dosyaları kurulu. {gn.URUN_ADLARI[_anahtar_duzey]} paketini Ayarlar › Program güncelleme'den kurun.", icon="ℹ️")
 if _YARIM_BOLUMLER and (lisans.sorulmali(con, modul.etkin_durum()["duzey"], yerel=YEREL_ERISIM) or (not KAYIT_ACIK and not vt.sifre_var(con))):
     st.error("Kurulum eksik olduğu için ilk açılış (lisans kabulü / ilk şifre) başlatılmadı. Programı güncelleme paketiyle ya da tam "
              "paketle yeniden kurup yeniden açın; verileriniz değişmez.")

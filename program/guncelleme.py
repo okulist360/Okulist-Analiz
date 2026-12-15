@@ -37,6 +37,10 @@ ACIK_ANAHTARLAR = ["c724c195742a8bbece275dbcff1ec023e705f2837ab2975cdcb78faa2da6
 WINDOWS_AYRILMIS = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 ON_EK = "dosyalar/"
 SURUM_DOSYASI = "surum.txt"
+# Okulist ürünleri (15.12.2026): paket bir ürünün dosya kümesini taşır (manifest "duzey" + kurulumdaki urun.txt). Aynı sürümde daha üst
+# ürünün paketi kurulabilir (bölüm EKLEME); kurulu üründen daha alt ürünün paketi reddedilir (kurulu bölümlerin dosyaları silinirdi).
+URUN_DOSYASI = "urun.txt"
+URUN_ADLARI = {0: "Okulist Analiz", 1: "Okulist Kayıt", 2: "Okulist Kampüs", 3: "Okulist Tam"}      # modul.URUN_ADLARI ile aynı (test)
 # Ürün (Okulist, 14.12.2026): eski adlı ürünün paketlerinde (ESKI_URUN_ILETISI eski adları tanıtır) bu alan yoktur; sürüm numaraları
 # Okulist'ten eski sayılır ve Okulist'e kurulmaz (eski 1.1 paketi Okulist 1.0'dan “yeni” görünmesin).
 URUN = "Okulist"
@@ -97,6 +101,39 @@ def kurulu_surum(kurulum=KURULUM):
         return None
 
 
+def kurulu_duzey(kurulum=KURULUM):
+    """Kurulu ürünün düzeyi (0–3): urun.txt; yoksa (ürün paketinden önceki kurulum) bulunan bölüm dosyalarının en üst düzeyi."""
+    try:
+        d = int((Path(kurulum) / URUN_DOSYASI).read_text(encoding="utf-8").strip())
+        if d in URUN_ADLARI:
+            return d
+    except (OSError, ValueError):
+        pass
+    import bolumler
+    return max([bolumler.BOLUM_DUZEYI[b] for b, ds in bolumler.BOLUMLER.items() if any((Path(kurulum) / d).exists() for d in ds)] or [0])
+
+
+def paket_duzeyi(manifest):
+    """Paketin ürün düzeyi; ürün paketinden önceki (tek tam) paketlerde düzey yoktur – hepsini taşıdıkları için Tam (3) sayılır."""
+    d = manifest.get("duzey", 3)
+    return d if d in URUN_ADLARI else None
+
+
+def surum_denetle(surum, kurulu, p_duzey, k_duzey):
+    """Sürüm ve ürün kuralı; uymazsa GuncellemeHatasi. k_duzey None ise ürün kuralı uygulanmaz."""
+    if k_duzey is not None and p_duzey < k_duzey:
+        raise GuncellemeHatasi(f"Bu paket {URUN_ADLARI[p_duzey]} paketidir; bu bilgisayarda {URUN_ADLARI[k_duzey]} kurulu. Daha alt ürünün "
+                               f"paketi kurulmaz (kurulu bölümlerin dosyaları silinirdi). {URUN_ADLARI[k_duzey]} güncelleme paketini "
+                               "programı hazırlayan kişiden isteyin. Hiçbir şey değişmedi.")
+    if kurulu and surum_sayisi(surum) <= surum_sayisi(kurulu):
+        if surum_sayisi(surum) == surum_sayisi(kurulu):
+            if k_duzey is not None and p_duzey > k_duzey:
+                return                                     # aynı sürüm, daha üst ürün: bölüm ekleme
+            raise GuncellemeHatasi(f"Bu sürüm ({surum}) zaten kurulu.")
+        raise GuncellemeHatasi(f"Paket ({surum}) kurulu sürümden ({kurulu}) eski. Eski sürüme dönmek için “Önceki sürüme dön” "
+                               "düğmesini kullanın; eski bir paket kurulmaz (eski program yeni veriyi bozmasın).")
+
+
 def veri_klasoru(kurulum=KURULUM):
     return Path(os.environ.get("FATURA_VERI_KLASORU") or Path(kurulum) / "veri")
 
@@ -128,12 +165,14 @@ def imza_gecerli(manifest_baytlari, imza_baytlari, anahtarlar=None):
     return any(imza.dogrula(bytes.fromhex(a), manifest_baytlari, imza_baytlari or b"") for a in (anahtarlar or ACIK_ANAHTARLAR))
 
 
-def paket_olustur(kaynaklar, surum, hedef, notlar="", gizli_anahtar=None):
-    """kaynaklar: {göreli yol ('/' ile): kaynak dosya yolu}. Guncelleme zip'ini yazar, manifesti döndürür."""
+def paket_olustur(kaynaklar, surum, hedef, notlar="", gizli_anahtar=None, duzey=None):
+    """kaynaklar: {göreli yol ('/' ile): kaynak dosya yolu}. Guncelleme zip'ini yazar, manifesti döndürür.
+    duzey: ürün paketi (0 Analiz … 3 Tam) – manifeste ve kurulumun urun.txt dosyasına yazılır."""
     if surum_sayisi(surum) == (0,):
         raise GuncellemeHatasi(f"Sürüm numarası okunamadı: {surum!r}")
     kaynaklar = dict(kaynaklar)
     kaynaklar.pop(SURUM_DOSYASI, None)
+    kaynaklar.pop(URUN_DOSYASI, None)
     dosyalar = {}
     hedef = Path(hedef)
     gecici = hedef.with_suffix(".yaziliyor")
@@ -147,8 +186,14 @@ def paket_olustur(kaynaklar, surum, hedef, notlar="", gizli_anahtar=None):
         icerik = (surum + "\n").encode("utf-8")
         dosyalar[SURUM_DOSYASI] = _ozet(icerik)
         z.writestr(ON_EK + SURUM_DOSYASI, icerik)
+        if duzey is not None:
+            icerik = f"{int(duzey)}\n".encode("utf-8")
+            dosyalar[URUN_DOSYASI] = _ozet(icerik)
+            z.writestr(ON_EK + URUN_DOSYASI, icerik)
         manifest = {"tur": TUR, "urun": URUN, "bicim": BICIM, "surum": surum, "tarih": datetime.now().isoformat(timespec="seconds"),
                     "notlar": notlar, "dosyalar": dosyalar}
+        if duzey is not None:
+            manifest["duzey"], manifest["urun_adi"] = int(duzey), URUN_ADLARI[int(duzey)]
         manifest_baytlari = json.dumps(manifest, ensure_ascii=False, indent=1).encode("utf-8")
         z.writestr(MANIFEST, manifest_baytlari)
         if gizli_anahtar:
@@ -158,8 +203,9 @@ def paket_olustur(kaynaklar, surum, hedef, notlar="", gizli_anahtar=None):
     return manifest
 
 
-def dogrula(zip_dosyasi, kurulu=None):
-    """Paketi açmadan denetler; manifesti döndürür ya da GuncellemeHatasi. zip_dosyasi: yol ya da dosya benzeri nesne."""
+def dogrula(zip_dosyasi, kurulu=None, kurulu_duzeyi=None):
+    """Paketi açmadan denetler; manifesti döndürür ya da GuncellemeHatasi. zip_dosyasi: yol ya da dosya benzeri nesne.
+    kurulu_duzeyi: kurulu ürünün düzeyi (verilirse ürün kuralı uygulanır)."""
     try:
         z = zipfile.ZipFile(zip_dosyasi)
     except (zipfile.BadZipFile, OSError):
@@ -185,7 +231,7 @@ def dogrula(zip_dosyasi, kurulu=None):
         if manifest.get("bicim") != BICIM:
             raise GuncellemeHatasi("Güncelleme paketinin biçimi bu sürümle uyumlu değil; önce ara sürümü kurun.")
         surum, dosyalar = manifest.get("surum"), manifest.get("dosyalar")
-        if surum_sayisi(surum) == (0,) or not isinstance(dosyalar, dict) or not dosyalar:
+        if surum_sayisi(surum) == (0,) or not isinstance(dosyalar, dict) or not dosyalar or paket_duzeyi(manifest) is None:
             raise GuncellemeHatasi("Güncelleme paketinin bilgileri eksik.")
         uyeler = [u for u in z.infolist() if not u.is_dir() and u.filename not in (MANIFEST, IMZA)]
         if len(uyeler) > EN_COK_DOSYA or sum(u.file_size for u in uyeler) > EN_COK_BOYUT:
@@ -205,18 +251,14 @@ def dogrula(zip_dosyasi, kurulu=None):
         for zorunlu in ("app.py", "pencere.py", "veritabani.py", SURUM_DOSYASI):
             if zorunlu not in adlar:
                 raise GuncellemeHatasi(f"Paket eksik: {zorunlu} yok.")
-    if kurulu and surum_sayisi(surum) <= surum_sayisi(kurulu):
-        if surum_sayisi(surum) == surum_sayisi(kurulu):
-            raise GuncellemeHatasi(f"Bu sürüm ({surum}) zaten kurulu.")
-        raise GuncellemeHatasi(f"Paket ({surum}) kurulu sürümden ({kurulu}) eski. Eski sürüme dönmek için “Önceki sürüme dön” "
-                               "düğmesini kullanın; eski bir paket kurulmaz (eski program yeni veriyi bozmasın).")
+    surum_denetle(surum, kurulu, paket_duzeyi(manifest), kurulu_duzeyi)
     return manifest
 
 
 def hazirla(zip_dosyasi, kurulum=KURULUM):
     """Denetlenen paketi `guncelleme_bekleyen` klasörüne açar (program dosyalarına dokunmaz). Manifesti döndürür."""
     kurulum = Path(kurulum)
-    manifest = dogrula(zip_dosyasi, kurulu_surum(kurulum))
+    manifest = dogrula(zip_dosyasi, kurulu_surum(kurulum), kurulu_duzey(kurulum))
     hedef, gecici = kurulum / BEKLEYEN, kurulum / (BEKLEYEN + ".yaziliyor")
     shutil.rmtree(gecici, ignore_errors=True)
     if hasattr(zip_dosyasi, "seek"):
@@ -521,8 +563,14 @@ def _bekleyeni_uygula(kurulum, veri, gunluk):
                 raise GuncellemeHatasi(f"Bekleyen güncellemede {yol} bozuk; güncelleme kurulmadı. Paketi yeniden seçin.")
         if manifest.get("urun") != URUN:
             raise GuncellemeHatasi(ESKI_URUN_ILETISI)
-        if eski and surum_sayisi(manifest["surum"]) <= surum_sayisi(eski):
-            raise GuncellemeHatasi(f"Bekleyen güncelleme ({manifest['surum']}) kurulu sürümden yeni değil; kurulmadı.")
+        k_duzey, p_duzey = kurulu_duzey(kurulum), paket_duzeyi(manifest)
+        if p_duzey is None:
+            raise GuncellemeHatasi("Bekleyen güncellemenin bilgileri eksik; kurulmadı.")
+        try:
+            surum_denetle(manifest["surum"], eski, p_duzey, k_duzey)
+        except GuncellemeHatasi as e:
+            raise GuncellemeHatasi(f"Bekleyen güncelleme kurulmadı: {e}")
+        ekleme = bool(eski) and surum_sayisi(manifest["surum"]) == surum_sayisi(eski)
         gunluk(f"Güncelleme: {eski or '?'} → {manifest['surum']} – önce veri yedeği alınıyor")
         yedek = veri_yedegi(veri, f"{eski or 'ilk'}_oncesi")
         onceki = kurulum / ONCEKI
@@ -539,6 +587,12 @@ def _bekleyeni_uygula(kurulum, veri, gunluk):
         bekleyeni_iptal(kurulum)
         return
     bekleyeni_iptal(kurulum)
+    if ekleme:
+        _sonuc_yaz(veri, durum="tamam", eski=eski, yeni=manifest["surum"], yedek=str(yedek) if yedek else None,
+                   mesaj=f"{URUN_ADLARI[p_duzey]} bölümlerinin dosyaları eklendi ({surum_goster(eski)}). Veriler korundu. Bölümler, "
+                         "modül anahtarı Ayarlar'dan girilince açılır.")
+        gunluk(f"Güncelleme tamam: {URUN_ADLARI[p_duzey]} dosyaları eklendi")
+        return
     _sonuc_yaz(veri, durum="tamam", eski=eski, yeni=manifest["surum"], yedek=str(yedek) if yedek else None,
                mesaj=f"Program {surum_goster(eski) if eski else 'önceki sürüm'} → {surum_goster(manifest['surum'])} sürümüne güncellendi. Veriler korundu; güncelleme öncesi "
                      f"kopyası: {yedek}" if yedek else f"Program {surum_goster(manifest['surum'])} sürümüne güncellendi.")

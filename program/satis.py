@@ -225,7 +225,7 @@ def ters_yondekileri_tasi(con):
     gercek = {a for _, s, a, _ in ciftler if s not in kurumlar} | kesin
     # İade faturası taşınmaz: kurumun tedarikçiye kestiği iade alış iadesidir (önceki sürümün yanlış kaydını yükseltme adımı düzeltir)
     adaylar = [(u,) for u, s, a, t in ciftler if s in kurumlar and a not in gercek and not iade_mi(t)]
-    bagli = vt._bagli_faturalar(con, [u for u, in adaylar])        # ön muhasebe / stok / elle atamaya bağlı fatura taşınmaz (11.12.2026)
+    bagli = vt._bagli_faturalar(con, [u for u, in adaylar])        # muhasebe / stok / elle atamaya bağlı fatura taşınmaz (11.12.2026)
     adaylar = [(u,) for u, in adaylar if u not in bagli]
     if not adaylar:
         return 0

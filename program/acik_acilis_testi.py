@@ -86,7 +86,7 @@ for s in SAYFALAR:
     at = ac(s)
     kontrol(f"Sayfa hatasız açılır: {s}", not at.exception, [str(e.value)[:400] for e in at.exception])
     menu |= set((at.session_state["kayit_sayfalar"] if "kayit_sayfalar" in at.session_state else {}) or {})
-kontrol("Menüde yalnız Okulist Analiz sayfaları var (kayıt, ön muhasebe, eğitim, ürün, yemekhane yok)",
+kontrol("Menüde yalnız Okulist Analiz sayfaları var (kayıt, muhasebe, eğitim, ürün, yemekhane yok)",
         menu and menu <= ANALIZ, sorted(menu - ANALIZ))
 yuklenen = sorted(m for m in sys.modules if m in UCRETLI)
 kontrol("Hiçbir ücretli modül yüklenmedi", not yuklenen, yuklenen)

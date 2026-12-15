@@ -4,11 +4,20 @@ import streamlit as st
 
 import arayuz_ortak as ao
 import bolumler
+import modul
 import yardim
 
 # Soru günlüğü kayit.db'de: kayıt bölümü yoksa (Okulist Analiz açık kopyası) günlük tutulmaz, arama ve yanıtlar aynen çalışır.
 kys = bolumler.yukle("kayit_sayfalar")
 kv = bolumler.kayit_vt()
+
+
+def _duzey():
+    """Modül anahtarının düzeyi: 0 (Okulist Analiz) iken yardım ücretli bölüm / sunucu / ağ sözü içermez."""
+    try:
+        return modul.etkin_durum()["duzey"]
+    except Exception:
+        return 0
 
 
 def _kip(ana):
@@ -49,7 +58,7 @@ def ornek_soru(izin_var, acik, gidilebilir=None):
     Eşik: arama, ilgisiz bir yanıtı da düşük puanla döndürebilir (düzey 0'da tahsilat sorusu “giriş” yanıtını 2,5 ile buluyordu)."""
     gidilebilir = gidilebilir or ao.gidilebilir
     for s, sayfa in ORNEK_SORULAR:
-        en_iyi = yardim.ara(s, izin_var, acik, en_cok=1)
+        en_iyi = yardim.ara(s, izin_var, acik, en_cok=1, duzey=_duzey())
         if en_iyi and en_iyi[0][0] >= ORNEK_ESIK and en_iyi[0][1]["sayfa"] == sayfa and ulasilir(en_iyi[0][1], gidilebilir):
             return s
     return GENEL_ORNEK
@@ -77,7 +86,7 @@ def sayfa_yardim(ana, surum, durum, f):
                     "yazmanız gerekmez.")
     soru = st.text_input("Sorunuz", key="yd_soru", placeholder="Örn. " + ornek_soru(izin_var, acik), label_visibility="collapsed").strip()
     if soru:
-        sonuc = yardim.ara(soru, izin_var, acik)
+        sonuc = yardim.ara(soru, izin_var, acik, duzey=_duzey())
         _kaydet(soru, bool(sonuc))
         if not sonuc:
             st.warning("Bu soruya hazır bir yanıt bulamadım. Daha kısa ya da farklı kelimelerle deneyin ("
@@ -90,7 +99,7 @@ def sayfa_yardim(ana, surum, durum, f):
                     _yanit_goster(y, f"a{n}")
         st.divider()
     st.markdown("**Konular**" + (" (rolünüze göre)" if acik else ""))
-    hepsi = yardim.sik_sorulanlar(izin_var, acik)
+    hepsi = yardim.sik_sorulanlar(izin_var, acik, duzey=_duzey())
     sayilar = {}
     for y in hepsi:
         sayilar[konu(y)] = sayilar.get(konu(y), 0) + 1

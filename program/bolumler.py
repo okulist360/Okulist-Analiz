@@ -35,6 +35,45 @@ BOLUM_VERILERI = {
 # Modül → bölüm (yukle ve dosya_bolumleri için). Bölüm verisindeki örnek veri kurucuları da o bölümün modülüdür.
 _MODUL_BOLUMU = {d[:-3]: b for kayit in (BOLUMLER, BOLUM_VERILERI) for b, dosyalar in kayit.items() for d in dosyalar if d.endswith(".py")}
 
+# Okulist ürünleri (15.12.2026): bölümün ürün düzeyi – kayit_vt.MODUL_IZINLERI ile aynı basamaklar (0 Analiz, 1 Kayıt, 2 Kampüs, 3 Tam).
+# Ürün paketi bir bölümü, dosyalarının modül yüklenirken (üst düzeyde) içe aktardığı bölümlerle birlikte taşır (`urun_bolumleri`):
+# dosya kurulumda bulunur ama sayfaları modül anahtarının düzeyi yetmedikçe açılmaz.
+BOLUM_DUZEYI = {"kayit": 1, "egitim": 2, "stok": 2, "yemekhane": 2, "defter": 3, "muhasebe": 3}
+
+
+def ust_duzey_aktarimlar(bolum, klasor=None):
+    """Bölüm dosyalarının üst düzeyde (koşulsuz, modül yüklenirken) içe aktardığı BAŞKA bölümler."""
+    import ast
+    kok = Path(klasor) if klasor else KLASOR
+    sonuc = set()
+    for d in BOLUMLER[bolum]:
+        yol = kok / d
+        if not yol.is_file():
+            continue
+        for n in ast.parse(yol.read_text(encoding="utf-8")).body:
+            adlar = ([a.name.split(".")[0] for a in n.names] if isinstance(n, ast.Import)
+                     else [(n.module or "").split(".")[0]] if isinstance(n, ast.ImportFrom) else [])
+            sonuc |= {_MODUL_BOLUMU[a] for a in adlar if a in _MODUL_BOLUMU and _MODUL_BOLUMU[a] != bolum}
+    return sonuc
+
+
+def urun_bolumleri(duzey, klasor=None):
+    """Ürünün (düzey 0–3) kurulumunda bulunan bölümler: düzeyi ≤ duzey olanlar + bunların üst düzey içe aktarma bağımlılıkları."""
+    kume = {b for b, d in BOLUM_DUZEYI.items() if d <= duzey}
+    while True:
+        ek = set().union(*(ust_duzey_aktarimlar(b, klasor) for b in kume)) - kume if kume else set()
+        if not ek:
+            return kume
+        kume |= ek
+
+
+def urun_dosyalari(dosyalar, duzey, klasor=None):
+    """{kurulum yolu: kaynak} → bu ürünün kurulumuna giden alt küme: ürünün bölümleri dışındaki bölümlerin dosyaları ve verileri çıkar."""
+    disari = [b for b in BOLUMLER if b not in urun_bolumleri(duzey, klasor)]
+    cik = {d for b in disari for d in BOLUMLER[b] + BOLUM_VERILERI.get(b, ())}
+    onek = tuple(d for d in cik if d.endswith("/"))
+    return {y: k for y, k in dosyalar.items() if y not in cik and not (onek and y.startswith(onek))}
+
 
 @lru_cache(maxsize=None)
 def bolum_var(ad, klasor=None):

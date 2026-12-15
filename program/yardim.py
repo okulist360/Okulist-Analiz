@@ -20,6 +20,13 @@ Y = []          # (soru, yanit, sayfa, izin, kelimeler)
 VERI_DOSYALARI = {"meslek_kodlari": Path(__file__).resolve().parent / "sablon" / "meslek_kodlari.json"}
 
 
+# Okulist Analiz (düzey 0) karşılıkları (15.12.2026): düzey 0 kullanıcısı ücretli bölüm, sunucu ya da ağ sözü görmez. Düzey ≥ 1'de
+# metinler aynen. (eski, yeni) çiftleri yanıtın tek bir dize satırındaki parçadır.
+DUZEY0 = ()
+# Düzey 0'da hiç gösterilmeyen sorular (kullanıcı adıyla giriş, roller, telefon / sunucu, ücretli tabloların içe aktarımı)
+DUZEY1_SORULARI = ()
+
+
 def _e(soru, yanit, sayfa=None, izin=None, kelimeler="", veri=None):
     Y.append({"soru": soru, "yanit": yanit.strip(), "sayfa": sayfa, "izin": izin, "kelimeler": kelimeler, "veri": veri})
 
@@ -27,7 +34,7 @@ def _e(soru, yanit, sayfa=None, izin=None, kelimeler="", veri=None):
 # ---------------------------------------------------------------- genel
 _e("Menüde aradığım sayfayı bulamıyorum; sık kullandığım sayfayı nasıl öne alırım?",
    "Menü bölümleri açılır-kapanır: bulunduğunuz sayfanın bölümü açık gelir, diğerleri kapalıdır; kapalı bölümün başlığında kaç sayfa içerdiği yazar "
-   "(örn. “▸ KAYIT · 2”). Başlığa basınca bölüm açılır. Sık kullandığınız sayfadayken menünün altındaki **☆ Bu sayfayı sık kullanılanlara ekle** "
+   "(örn. “▸ BÜTÇE VE ANALİZ · 6”). Başlığa basınca bölüm açılır. Sık kullandığınız sayfadayken menünün altındaki **☆ Bu sayfayı sık kullanılanlara ekle** "
    "düğmesine basın; sayfa menünün en üstündeki **Sık kullanılanlar** bölümüne sabitlenir (en çok 6 sayfa, yalnız sizin hesabınızda). "
    "Çıkarmak için aynı yerde **★ Sık kullanılanlardan çıkar**. Bir sayfayı adıyla bulmak için bu Yardım sayfasında sorabilirsiniz.",
    kelimeler="menu sayfa bulamiyorum kayboldu sik kullanilan favori sabitle bolum kapali acilir")
@@ -36,7 +43,7 @@ _e("Tablonun üstündeki indirme (CSV) düğmesi neden yok, tabloyu nasıl indir
    "başlayan yazı Excel'de formül olarak açılabiliyordu). Tabloyu indirmek için sayfadaki **Excel olarak indir** düğmesini kullanın; o dosyada "
    "böyle yazılar düz metin olarak yazılır.", kelimeler="csv indir download tablo excel dugme kayboldu")
 _e("Program İngilizce uyarı veriyor ya da tabloda “None” yazıyor",
-   "Tablolarda boş hücre boş görünmelidir. İngilizce bir yazı ya da “None” görürseniz sayfayı yenileyin (F5); sürerse hangi sayfada olduğunu yöneticinize bildirin.",
+   "Tablolarda boş hücre boş görünmelidir. İngilizce bir yazı ya da “None” görürseniz sayfayı yenileyin (F5); sürerse hangi sayfada olduğunu not edip programı size veren kişiye bildirin.",
    kelimeler="ingilizce none please fill hata yazi")
 
 # ---------------------------------------------------------------- gider analizi / bütçe
@@ -48,7 +55,7 @@ _e("Bir faturanın grubu ya da şubesi yanlış; nasıl düzeltilir?",
    "kuralı tanımlayın; sonraki faturalar kendiliğinden doğru gruba düşer.", "gruplar", "analiz_kipi", "grup sube yanlis kural gruplama degistir")
 _e("Başa baş öğrenci sayısı ve öğrenci olasılıkları nerede?",
    "Bütçe ve analiz › **Bütçe – Gerçekleşen › Özet ve kayıt takibi**'nde, kayıt takibinin altında: planlamadaki Düşük / Beklenen / Yüksek öğrenci "
-   "sayısı ve kârı, yanında bugünkü kesin kayıt (kayıt modülü açıksa onaylı sözleşme, değilse son girilen kayıt sayısı) ve o kayıtla kâr. "
+   "sayısı ve kârı, yanında bugünkü kesin kayıt (son girilen kayıt sayısı) ve o kayıtla kâr. "
    "Altındaki satır başa başa kaç öğrenci kaldığını ya da başa başın kaç öğrenci üstünde olduğunuzu yazar. Bugünkü kâr, Beklenen kârına "
    "kayıt farkı × öğrenci başı katkı eklenerek bulunur (katkı planın Beklenen ile Düşük olasılığı arasındaki farktan). Plan dosyası "
    "olasılık taşımıyorsa (eski planlama sürümü) bölüm görünmez; planı planlamadan yeniden indirip yükleyin.",
@@ -56,17 +63,17 @@ _e("Başa baş öğrenci sayısı ve öğrenci olasılıkları nerede?",
 _e("Merkeze rapor nasıl gönderilir? Merkez gelen raporları nasıl açar?",
    "**Kurumda:** **Veri ve ayarlar › Şube raporu › Rapor gönder**'de merkezin verdiği kodu bir kez yazıp **Kodu kaydet**'e basın; sonra "
    "**Raporu üret** ve **Rapor dosyasını indir**. Dosya (.mrkz, birkaç KB) bu kodla şifrelidir; e-posta ya da kurumunuzun kullandığı yolla "
-   "merkeze gönderin. Ay kapanışında program hatırlatır; merkez istediğinde istediğiniz an yeniden üretebilirsiniz. Dosyaya yalnız toplamlar "
+   "merkeze gönderin. Merkez istediğinde istediğiniz an yeniden üretebilirsiniz. Dosyaya yalnız toplamlar "
    "ve sayılar girer: gider gruplarının aylık toplamları, kurum sayıları, bütçe özeti, öğrenci sayısı ve tahsilat durumu (bakiyesi biten "
    "öğrenci sayısı ve ödeme dilimleri), nakit durumu ve tahmini, göreve göre personel sayısı ve ortalama ücret. Fatura içeriği, firma adı, "
    "öğrenci / veli / personel adı ve taksit ayrıntısı girmez.\n\n"
    "**Merkezde:** aynı sayfanın **Şubeler paneli** sekmesinde **Kurumlar ve kodlar** listesine kurumları yazın (kod boş bırakılırsa program "
    "üretir) ve kodu kuruma güvenli yolla iletin. Gelen dosyaları **Gelen rapor dosyaları**'na sürükleyip **Raporları aç**'a basın: her dosya "
    "kendi kurumunun koduyla açılır, kurumlar tek tabloda yan yana görünür; ayrıntı ve Excel aşağıdadır. Kod yanlışsa ya da dosya bozulmuşsa "
-   "rapor açılmaz. Kayıt modülü açıkken sayfayı yalnız Yönetici kullanır.",
+   "rapor açılmaz.",
    "merkez", None, "merkez rapor gonder yonetici panel kod sifre kurum ozet disari aktar yedek dosya")
 _e("Şubeler nasıl ayrılır? Bir faturanın şubesi neden “Şubesi belirsiz”?",
-   "Bir vergi numarasıyla birden çok şube işletiyorsanız şubelerinizi **Veri ve ayarlar › Kurum bilgileri › Şubeler**’de bir kez tanımlayın (sunucu bilgisayarda giriş yapmadan da olur; başka bilgisayardan giriş gerekir): yalnız "
+   "Bir vergi numarasıyla birden çok şube işletiyorsanız şubelerinizi **Veri ve ayarlar › Kurum bilgileri › Şubeler**’de bir kez tanımlayın: yalnız "
    "**şube adları** yeter. İsterseniz faturalarda geçen birkaç kelimeyi (kampüs adı, "
    "sokak adı; virgülle) ekleyin. **Kaydet**’e, sonra **Şubelere ayır**’a basın. Program her faturanın kurumunuza ait metninde (not, kalem "
    "açıklaması, teslimat ve alıcı adresi; satış faturasında sizin adresiniz – öğrencinin / velinin bilgisi asla) bu bilgileri arar: tek bir "
@@ -131,13 +138,14 @@ _e("Kayıt Ücreti Planlama'da emekli çalışan nasıl işaretlenir?",
    "Planlamada **Personel** sayfasında satırın sonundaki **Emekli mi?** sütununda “Emekli” seçin. Oranlar Varsayımlar › Personel ve bordro'dadır "
    "(emekli işçi payı %7,5, işveren payı %24,75; değiştirilebilir).", None, "analiz_kipi", "emekli sgdp sgk oran planlama bordro")
 
-# ---------------------------------------------------------------- ön muhasebe
+# ---------------------------------------------------------------- muhasebe
 _e("Program nasıl güncellenir, verilerim korunur mu?",
-   "Size gönderilen **Guncelleme_<sürüm>.zip** dosyasını **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
+   "Size gönderilen, kurulu ürününüzün güncelleme dosyasını (**Okulist_<Ürün>_Guncelleme_V<sürüm>.zip**) **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
    "hazırla**'ya basın, sonra programı kapatıp yeniden açın. Açılırken önce bütün verilerin kopyası alınır, sonra yeni sürüm "
    "kurulur; bir sorun olursa program eski sürümle açılır. Veriler (veri klasörü) güncelleme paketinde yoktur, değişmez. "
-   "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**.",
-   "ayarlar", None, "guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum")
+   "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**. Üst ürüne geçerken o ürünün paketi aynı "
+   "yolla kurulur (bölüm dosyaları eklenir, bölümler modül anahtarıyla açılır); kurulu üründen alt ürünün paketi kurulmaz.",
+   "ayarlar", None, "urun ekleme ust urun guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum")
 _e("Kayıt Ücreti çalışması nerede, nasıl açılır?",
    "Sol menüde **Bütçe ve analiz › Kayıt Ücreti** sayfasından indirin. **Boş çalışma** hiç veri yüklemeden indirilir; öğrenci, personel ve "
    "giderler çalışmada elle girilir. Satış (öğrenci) faturaları yüklüyse kurum ve bütçe yılını seçip **fatura verisiyle hazırlanmış "
@@ -219,9 +227,11 @@ for _y in Y:
     _y["_s"], _y["_k"], _y["_c"] = kelimeler(_y["soru"]), kelimeler(_y["kelimeler"]), set(kelimeler(_y["yanit"]))
 
 
-def gorunur(y, izin_var, modul_acik):
-    """Bu yanıt bu kullanıcıya gösterilir mi? izin_var(ad) → bool."""
+def gorunur(y, izin_var, modul_acik, duzey=None):
+    """Bu yanıt bu kullanıcıya gösterilir mi? izin_var(ad) → bool; duzey: modül anahtarının düzeyi (0 = Okulist Analiz; None = bakılmaz)."""
     if y.get("veri") and not VERI_DOSYALARI[y["veri"]].exists():
+        return False
+    if duzey == 0 and str(y["soru"]).startswith(DUZEY1_SORULARI):
         return False
     if y["izin"] is None:
         return True
@@ -230,7 +240,17 @@ def gorunur(y, izin_var, modul_acik):
     return modul_acik and izin_var(y["izin"])
 
 
-def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4):
+def duzeye_gore(y, duzey):
+    """Yanıtın bu düzeyde gösterilecek hâli: düzey 0'da DUZEY0 çiftleri uygulanmış kopya, öbür düzeylerde yanıtın kendisi."""
+    if duzey != 0:
+        return y
+    s, t = y["soru"], y["yanit"]
+    for o, n in DUZEY0:
+        s, t = s.replace(o, n), t.replace(o, n)
+    return dict(y, soru=s, yanit=t) if (s, t) != (y["soru"], y["yanit"]) else y
+
+
+def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4, duzey=None):
     """Soruya en uygun yanıtlar [(puan, yanıt)], en iyiden başlayarak. Eşleşme yoksa boş liste."""
     q = kelimeler(soru)
     if not q:
@@ -238,7 +258,7 @@ def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4):
     sonuc = []
     kumeler = {k: _esanlam(k) for k in q}
     for y in Y:
-        if not gorunur(y, izin_var, modul_acik):
+        if not gorunur(y, izin_var, modul_acik, duzey):
             continue
         puan = 0
         for k in q:
@@ -251,13 +271,13 @@ def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4):
             elif any(uyar(s) for s in y["_c"]):
                 puan += 1
         if puan >= 3 or (puan >= 2 and len(q) == 1):
-            sonuc.append((puan / (1 + 0.05 * len(y["_s"])), y))
+            sonuc.append((puan / (1 + 0.05 * len(y["_s"])), duzeye_gore(y, duzey)))
     sonuc.sort(key=lambda x: -x[0])
     return sonuc[:en_cok]
 
 
-def sik_sorulanlar(izin_var=lambda ad: True, modul_acik=True):
-    return [y for y in Y if gorunur(y, izin_var, modul_acik)]
+def sik_sorulanlar(izin_var=lambda ad: True, modul_acik=True, duzey=None):
+    return [duzeye_gore(y, duzey) for y in Y if gorunur(y, izin_var, modul_acik, duzey)]
 
 
 def soru_temizle(soru):

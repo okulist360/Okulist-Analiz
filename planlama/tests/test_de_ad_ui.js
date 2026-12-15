@@ -55,6 +55,18 @@ setTimeout(() => {
   ok(c.norm.gorevler.filter((g) => g.ad === YENI_E).length === 1 && c.norm.gorevler.some((g) => g.ad === ESKI_E) && c.personel[0].gorev === ESKI_E && c.norm.gorevler.some((g) => g.ad === YENI_H),
      'yeni ad çalışmada zaten varsa (kurumun kendi görevi) o çift çevrilmez, iki görev birleşmez; öbürü çevrilir');
 
+  // 4) beyannameden gelen kişilerin görev önerisi (S.fatura.personel.kisiler[].gorev) – 15.12.2026
+  const kisiE = { ad: 'Aaa.. Bbb..', grup: 'Eğitim', meslek: '2341.04', gun: 30, brut: 40000, giris: null, gorev: ESKI_E };
+  const k4 = JSON.parse(ev(`(() => { const x = clone(__ESKI); x.fatura = { kimlik: 'K|2027|e', personel: { ay: '2026-09', kisiler: [${JSON.stringify(kisiE)}, { ad: 'Ccc.. Ddd..', gorev: 'Sınıf Öğretmeni' }] } };
+    return JSON.stringify(kayittanYukle(x).fatura.personel.kisiler.map((b) => b.gorev)); })()`));
+  ok(k4[0] === YENI_E && k4[1] === 'Sınıf Öğretmeni', 'eski kayıtta saklanan beyanname kişisinin görevi bir kez yeni adla (öbür görevler aynen) ' + JSON.stringify(k4));
+  const FV = { tur: 'fatura-okuyucu/kayit-ucreti', surum: 2, kimlik: 'K|2027|de', olusturma: '2026-11-28T10:00:00', kurum: 'Deneme Okulu', butceYili: 2027, mizan: [], dagilim: [], digerGelir: [], satis: null, ufeTufe: null, gider: null,
+    personel: { ay: '2026-10', kisiler: [Object.assign({}, kisiE, { ad: 'Eee.. Fff..', gorev: ESKI_H })] } };
+  ev(`S = kayittanYukle(clone(DEFAULTS)); recalc(); faturaDosyasi(${JSON.stringify(FV)})`);
+  const r4 = JSON.parse(ev(`JSON.stringify(S.personel.filter((p) => p.ad === 'Eee.. Fff..').map((p) => [p.gorev, p.sinif]))`));
+  ok(r4.length === 1 && r4[0][0] === YENI_H && r4[0][1] === 'Eğitim personeli' && ev(`S.fatura.personel.kisiler[0].gorev`) === YENI_H && ev(`belgeGorevi({ gorev: ${JSON.stringify(ESKI_E)} }, {})`) === YENI_E,
+    'eski aktarım dosyası yüklenince görev önerisi boş kalmaz: “D. Eğitimi Öğretmeni Hanım” yazılır ' + JSON.stringify(r4));
+
   if (errors.length) { fail++; console.log('  ✗ hata:', errors.join(' | ')); }
   console.log(fail ? `\n${fail} test BAŞARISIZ` : '\nD. EĞİTİMİ AD TESTLERİ GEÇTİ');
   process.exit(fail ? 1 : 0);

@@ -46,6 +46,15 @@ const F = {
   const row = (kod) => J(`R.ig.rows[${idx(kod)}]`);
   const sayilar = () => J(`[R.ig.rows.map((r) => [r.G, r.H, r.J]), R.ig.top, R.toplamGider === undefined ? null : R.toplamGider]`);
   ok(ev(`S.mizan.slice(0, 3).every((m) => m.orj && m.orj.e === m.e)`), 'fatura verisiyle dolan mizan satırı programın değerini saklar (orj)');
+  // Tutar görünümü (15.12.2026; kural 07.12.2026): nokta binlik, kuruş varsa virgül + iki hane – hesap / kayıt değişmez
+  ev(`go('mizan')`);
+  const mzDeger = (r, c) => ev(`(document.querySelector('[data-g="mz"][data-r="${r}"][data-c="${c}"]') || {}).value`);
+  ok(mzDeger(0, 2) === '5.338.194,33' && mzDeger(1, 3) === '59.297,70' && mzDeger(1, 5) === '20.000' && mzDeger(1, 6) === '25.000' && mzDeger(2, 2) === '0',
+    'mizan tutarları nokta binlik + iki kuruş hanesiyle görünür (59.297,70; tam sayı 20.000) ' + JSON.stringify([mzDeger(0, 2), mzDeger(1, 3), mzDeger(1, 5), mzDeger(2, 2)]));
+  ok(ev(`tutarYazi(9592.5)`) === '9.592,50' && ev(`tutarYazi(5060224.4)`) === '5.060.224,40' && ev(`tutarYazi(512.5)`) === '512,50' && ev(`tutarYazi(-1234.5)`) === '-1.234,50'
+    && ev(`dispBlur(512.5, 'tl')`) === '512,50' && ev(`dispBlur(28075.5, 'num')`) === '28.075,50' && ev(`dispBlur(12.5, 'num')`) === '12,5' && ev(`dispBlur(0.005, 'tl')`) === '0,01',
+    'aynı biçimleyici: 9.592,50 · 5.060.224,40 · 512,50; büyük tutar giriş hücreleri (asgari ücret 28.075,50) de iki hane; küçük sayı (saat 12,5) değişmez');
+  ok(ev(`S.mizan[1].d`) === 59297.7 && ev(`S.mizan[0].c`) === 5338194.33, 'görünüm değişti, kayıtlı değer aynı (59297,7)');
   const once = sayilar(), y0 = row('740.03'), e0 = row('740.06'), t0 = row('740.11');
   // düzeltme yokken rakamlar yalnız fatura verisiyle aynı: mizanı boş durumla karşılaştır
   const eski = J(`(() => { const s = E.clone(S); s.mizan = []; const r = E.compute(s); return r.ig.rows.map((x) => [x.G, x.H, x.J]); })()`);

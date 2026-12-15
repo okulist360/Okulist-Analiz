@@ -67,7 +67,7 @@ def sorulmali(con, duzey, yerel=True, klasor=None):
 def kabul_et(con, duzey, kim, program_surumu="", klasor=None):
     """Kabulü yazar (ayar satırı + işlem günlüğü). Dönen: yazılan kayıt."""
     t = metin(duzey, klasor)
-    kayit = {"surum": surum(t), "tarih": datetime.now().isoformat(timespec="seconds"), "kim": kim or "sunucu bilgisayar",
+    kayit = {"surum": surum(t), "tarih": datetime.now().isoformat(timespec="seconds"), "kim": kim or ("sunucu bilgisayar" if duzey >= 1 else "bu bilgisayar"),
              "program_surumu": program_surumu or ""}
     vt.ayar_yaz(con, ayar_anahtari(duzey), json.dumps(kayit, ensure_ascii=False))
     con.commit()

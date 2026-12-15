@@ -454,7 +454,7 @@ def kisayol_olustur():
         f"Yaz (Join-Path {t(KOK)} {t(KISAYOL_ADI)}) $py $pen $simge 'Okulist' $true\n"
         f"Yaz (Join-Path ({MASAUSTU}) {t(KISAYOL_ADI)}) $py $pen $simge 'Okulist' "
         f"{'$true' if masaustu_ilk else '$false'}\n")
-    if KOK != KLASOR:
+    if KOK != KLASOR and (KLASOR / "Sunucu_Baslat.bat").exists():      # ağdan kullanım yalnız Okulist Kayıt ve üstü (Analiz paketinde yok)
         betik += (f"Yaz (Join-Path {t(KOK)} {t(SUNUCU_KISAYOL_ADI)}) $py ({t(pencere)} + ' --sunucu') $simge "
                   "'Okulist – ağdan kullanım için sunucu' $true\n")
     try:
@@ -691,7 +691,7 @@ def izinli_adlar():
 
 def sunucu_kipi():
     """Programı ofis ağındaki diğer bilgisayarların da bağlanabileceği biçimde başlatır.
-    Yalnız Kayıt ve Ön Muhasebe modülü açıkken çalışır: o zaman her bağlanan kullanıcı adı ve şifreyle girer.
+    Yalnız Kayıt ve Muhasebe modülü açıkken çalışır: o zaman her bağlanan kullanıcı adı ve şifreyle girer.
     Sunucu, bu küçük pencere kapatılana kadar çalışır."""
     import socket
     import tkinter as tk
