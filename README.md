@@ -27,5 +27,8 @@ Kayıt Ücreti Planlama arayüz testleri için Node.js ve bir kez `cd planlama\t
 
 ## Bu kopyada olmayanlar
 
-Okulist Kayıt, Kampüs ve Tam ürünlerinin bölümleri (öğrenci kaydı, muhasebe, ders programı, ürün satışı, yemekhane)
-bu kopyada yoktur; ayrı lisansla sunulur.
+Bu kopya yalnız **Okulist Analiz**'dir. Aşağıdaki ürünlerin bölümleri bu kopyada yoktur; ayrı lisansla sunulur.
+
+- **Okulist Kayıt:** Okulist Analiz + öğrenci kaydı, sözleşme, ödeme planı ve tahsilat.
+- **Okulist Kampüs:** Kayıt paketi + ders programı ve öğretmen takibi, ürün stok ve satış, yemekhane.
+- **Okulist Tam:** Kampüs paketi + muhasebe (kasa ve banka, cari hesaplar, çek / senet, gider belgeleri, mizan ve defterler, ay kapanışı).
