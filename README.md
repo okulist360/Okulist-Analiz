@@ -27,5 +27,5 @@ Kayıt Ücreti Planlama arayüz testleri için Node.js ve bir kez `cd planlama\t
 
 ## Bu kopyada olmayanlar
 
-Okulist Kayıt, Kampüs ve Tam ürünlerinin bölümleri (öğrenci kaydı, ön muhasebe, ders programı, ürün satışı, yemekhane, muhasebe)
+Okulist Kayıt, Kampüs ve Tam ürünlerinin bölümleri (öğrenci kaydı, muhasebe, ders programı, ürün satışı, yemekhane)
 bu kopyada yoktur; ayrı lisansla sunulur.
