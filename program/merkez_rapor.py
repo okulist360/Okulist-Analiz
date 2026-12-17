@@ -386,7 +386,7 @@ def rapor_dosyasi(con, bugun=None, numara=None):
     import veritabani as vt
     numara = numara or kurulum_numarasi()
     if not numara:
-        raise Hata(modul.KURULUM_NO_YOK + " Şube raporu bu yüzden üretilemedi.")
+        raise Hata(modul.KURULUM_NO_YOK_RAPOR)
     icerik = paketle(rapor_uret(con, bugun), numara=numara)
     vt.ayar_yaz(con, AYAR_SON, datetime.now().isoformat(timespec="seconds"))
     con.commit()

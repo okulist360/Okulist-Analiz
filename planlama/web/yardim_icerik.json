@@ -68,6 +68,14 @@
     "NORM KADRO"
    ],
    [
+    "Müdür yardımcılarıyla çalışma",
+    "Norm Kadro › “Müdür yardımcıları için düzenleme dosyası oluştur”: tek başına açılan bir HTML dosyası iner; çift tıklanınca doğrudan norm kadro çalışması açılır. Dosyada yalnız norm kadro, ders planı, okutan atamaları, ders saatleri ve görev tanımları vardır; öğrenci ve şube sayıları bilgi olarak gelir; personel adı, ücret ve maliyet yoktur. Müdür yardımcıları düzeltip “Değişiklikleri kaydet” ile bir dosya (JSON) alır; ana çalışmada “Norm kadroyu içeri al” ile alınır (önce değişiklik özeti ve onay, sonra Geri al). “Maliyet sütunlarıyla oluştur” yönetim için salt okunur rapordur."
+   ],
+   [
+    "İK ile personel çalışması",
+    "Personel › “İK için düzenleme dosyası oluştur”: parola istenir (en az 8 karakter, iki kez) ve tek başına açılan bir HTML dosyası iner. Personel verisi parolayla şifrelenir; parola girilmeden dosyadaki hiçbir kişi bilgisi okunamaz. Parola hiçbir yere kaydedilmez; unutulursa kurtarma yolu yoktur. Kişisel veri içerir: yalnız yetkili kişiyle paylaşın, parolayı dosyayla aynı kanaldan göndermeyin. Dosyada yalnız Personel sayfası açılır (bütün sütunlar düzenlenir; personel maliyeti ve maaş artışı salt okunur); ücret, fiyat, indirim, kayıt dönemi, gider ve nakit bilgisi yoktur, öğrenciden yalnız sınıf başına öğrenci, şube, kız öğrenci ve kız şube sayısı (norm kadro hesabı için) vardır. İK “Değişiklikleri kaydet” ile aynı parolayla şifreli bir dosya (JSON) gönderir; ana çalışmada “Personeli içeri al” parolayı sorar, eklenen / çıkan kişileri, maaşı değişenleri, ders saati çakışmalarını ve personel maliyeti farkını gösterir; onaydan sonra yalnız personel değişir, “Geri al” ile dönülür. Kişiler kalıcı satır kimliğiyle eşleşir: ad düzeltmesi yeni kişi sayılmaz; İK'dan eklenen bir kişiyle ana çalışmadaki bir kişinin adı birebir aynıysa özette “Aynı kişi / Ayrı kişi” sorulur (varsayılan Aynı kişi). Personel listesi yazdıkça büyür (sonda her zaman 10 boş satır); “＋ 10 satır ekle” ile satır eklenir."
+   ],
+   [
     "Yöntemler",
     "Ders saati: norm kişi = çizelgedeki görevin ders saati ÷ bir öğretmenin haftalık toplam ders saati (ölçüt). Şube: ROUNDUP(şube ÷ ölçüt). Öğrenci: ROUNDUP(öğrenci ÷ ölçüt). Sabit: ölçüt kadar kişi. Dağıtım bir kademeyse yalnız o kademenin şubesi / öğrencisi sayılır."
    ],
@@ -115,7 +123,7 @@
    ],
    [
     "Gider tahmini",
-    "Bu yıl tahmini = Eylül–Kasım (3 ay) gerçekleşeni + (geçen yıl tam dönem − geçen yıl Eylül–Kasım) × (1 + büyüme); büyüme (Ağustos–Kasım karşılaştırması) = (bu yıl Ağustos + Eylül–Kasım) ÷ (geçen yıl Ağustos + Eylül–Kasım) − 1 (karşılaştırma tutarı yoksa genel enflasyon tahmini). Ağustos, okul açılışı alımları bazı yıllar Ağustos’a düştüğü için karşılaştırmaya katılır; Ağustos tutarları yalnız büyümede kullanılır, boşsa 0 sayılır (eski kural: Eylül–Kasım ÷ Eylül–Kasım). {D} tahmini = {D-1} (bu yıl) tahmini × (1 + enflasyon); kalemde özel enflasyon girildiyse o, boşsa genel oran. Bütçe kararı girilirse o kullanılır. Geçen yıl tam dönem tutarı olmayan (yeni) kalemde bu yılın Eylül–Kasım tutarı yıllığa çevrilir (× 4); mevsimlik ya da tek seferlik yeni giderde Bütçe Kararı sütununa doğru tutarı yazın."
+    "Bu yıl tahmini = netleşen aylar (gerçekleşen) + kalan aylar; kalan her ay = geçen yılın aynı ayı × o ayın enflasyon katsayısı × öğrenci etkisi. Aylık enflasyon katsayısı Varsayımlar’daki üç orandan (önceki yıl, bu yıl, sonraki yıl) kayan 12 ayla gelir: Ocak’tan önceki aylar ağırlıkla önceki yılın, sonrakiler o yılın oranını taşır. Öğrenci etkisi = 1 + değişen pay × öğrenci artışı (bu yıl: satış faturasındaki öğrenci sayısının geçen yılın aynı ayına göre değişimi; veri yoksa 0). {D} tahmini = bu yılın her ayı × {D} için aylık enflasyon katsayısı × (1 + değişen pay × bütçe yılı öğrenci artışı); bütçe yılı öğrenci artışı = bütçe yılı öğrencisi ÷ bugünkü öğrenci − 1. Kalemde özel enflasyon girildiyse bütün yıla yalnız o oran uygulanır; Bütçe Kararı girilirse o kullanılır. Geçen yıl tutarı olmayan (yeni) kalemde netleşen ayların aylık ortalaması bütün yıla yayılır (fatura verisinde gerçekleşen ÷ ay sayısı × 12; elle / mizan girişinde, geçen yıl tutarı olmayan yeni kalemde Eylül–Kasım × 4); tek seferlik işaretli kalemde kalan aylar 0 sayılır. Ağustos sütunları gösterilir ama hesaba girmez. Gerçek değişimi beklenenden 25 puandan çok sapan kalem Kontrol’de listelenir; mevsimlik ya da tek seferlik yeni giderde Bütçe Kararı sütununa doğru tutarı yazın."
    ],
    [
     "Dağıtım ve kalem",
@@ -351,7 +359,7 @@
    [
     "23",
     "Okulist Analiz programı bağlantısı",
-    "Gider tutarları Okulist Analiz programının Bütçe Tablosu’ndan (ya da mizandan) yapıştırılır. Büyüme Ağustos–Kasım (4 ay) karşılaştırmasıyla ölçülür; tam dönem Eylül–Ağustos’tur. Enflasyon tek genel orandır; istenirse kalemde özel oran girilir. Demirbaş alımları doğrudan maliyete eklenir (253–255; 264 kullanılmaz, tadilat 740.08). Faturasız giderler Diğer Giderler’e yazılır. Kitap satırında yalnız bilgi notu verilir."
+    "Gider tutarları Okulist Analiz programının Bütçe Tablosu’ndan (ya da mizandan) yapıştırılır. Kalemin bu yılı ve bütçe yılı, geçen yılın aynı ayları × aylara paylaştırılmış enflasyon (Varsayımlar’daki üç oran) × öğrenci etkisiyle tahmin edilir (bkz. Gider tahmini); tam dönem Eylül–Ağustos’tur. İstenirse kalemde özel enflasyon oranı girilir. Demirbaş alımları doğrudan maliyete eklenir (253–255; 264 kullanılmaz, tadilat 740.08). Faturasız giderler Diğer Giderler’e yazılır. Kitap satırında yalnız bilgi notu verilir."
    ],
    [
     "25",
@@ -558,8 +566,8 @@
     "Faturalarda görünmeyen giderler (stopajlı kira, vergi-harç, banka masrafı, sigorta poliçesi, fişli harcama); {D} tutarı olarak girilir."
    ],
    [
-    "Büyüme (Ağustos–Kasım)",
-    "Bu yılın Ağustos–Kasım (4 ay) gerçekleşeni ÷ geçen yılın Ağustos–Kasım gerçekleşeni − 1."
+    "Öğrenci etkisi (değişen pay)",
+    "Gider tahmininde kalemin öğrenci sayısıyla değişen payı: öğrenci etkisi = 1 + değişen pay × öğrenci artışı. Kalan aylar geçen yılın aynı ayları × aylık enflasyon katsayısı × öğrenci etkisiyle tahmin edilir; eski Ağustos–Kasım büyüme oranı kullanılmaz."
    ],
    [
     "Hesaplanan / girdi",

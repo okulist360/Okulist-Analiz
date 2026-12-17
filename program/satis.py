@@ -270,6 +270,20 @@ def birimler(con):
         "SELECT birim FROM satis_faturalar GROUP BY birim ORDER BY COUNT(*) DESC")]
 
 
+def planlama_birimleri(con):
+    """Kayıt Ücreti'nde seçilebilecek kurum / şubeler (17.12.2026): satış faturası, alış faturası ya da personel (beyanname) verisi olan
+    her birim. Satış verisi olan önce (fatura sayısına göre), sonra öbürleri ada göre. "Şubesi belirsiz" birimler listelenmez."""
+    import sube as sb
+    satis_ = birimler(con)
+    diger = {r[0] for r in con.execute("SELECT DISTINCT birim FROM faturalar WHERE birim IS NOT NULL AND birim <> ''")}
+    try:
+        diger |= {r[0] for r in con.execute("SELECT DISTINCT birim FROM muhtasar_calisan WHERE birim IS NOT NULL AND birim <> ''")}
+    except Exception:          # noqa: BLE001 – personel tablosu yoksa
+        pass
+    diger = {b for b in diger if b not in satis_ and not str(b).startswith(sb.BELIRSIZ_ONEK)}
+    return [b for b in satis_ if not str(b).startswith(sb.BELIRSIZ_ONEK)] + sorted(diger)
+
+
 def varsayilan_butce_yili(bugun=None):
     bugun = bugun or date.today()
     return bugun.year + 1 if bugun.month >= 9 else bugun.year
@@ -666,7 +680,8 @@ def gider_verisi(con, birim, calisma_yili, bugun=None):
                       "buyume": None if pd.isna(x["buyume"]) else x["buyume"],
                       "kalemBuyume": None if pd.isna(x["kalem_buyume"]) else x["kalem_buyume"],
                       "buyumeKaynak": x["buyume_kaynak"], "beklenen": x["beklenen"], "satir": int(x["satir"]),
-                      "eylulAralikPay": None if x.get("eylul_aralik_pay") is None or pd.isna(x.get("eylul_aralik_pay")) else x["eylul_aralik_pay"]}
+                      "eylulAralikPay": None if x.get("eylul_aralik_pay") is None or pd.isna(x.get("eylul_aralik_pay")) else x["eylul_aralik_pay"],
+                      "gecenAylik": x.get("gecen_aylik"), "buAylik": x.get("bu_aylik")}
                      for x in r["tablo"].to_dict("records")],
     }
 

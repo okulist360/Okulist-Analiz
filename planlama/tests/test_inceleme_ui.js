@@ -134,7 +134,7 @@ const kisi = (ad, grup, meslek, brut, gorev) => ({ ad, grup, meslek, gun: 30, br
   const yd = t.ev(`document.getElementById('v-yildevri').textContent`);
   ok(yd.indexOf('Yıl devri şimdi yapılamaz') >= 0 && yd.indexOf('işletme giderlerinin bütün tutar sütunları') >= 0 && yd.indexOf('bu yılın tahminine') < 0,
      'Yıl Devri ekranı engeli gösterir; açıklama kodun yaptığını anlatır (gider tutarları taşınmaz, temizlenir)');
-  const t3 = await ac(); t3.ev('ACT.sample()');
+  const t3 = await ac(); t3.ev('ACT.sample(); S.ig.filter((r) => r.tip === "veri").slice(0, 3).forEach((r, i) => { r.c = 1000 * (i + 1); r.e = 300; }); touch();');   // örnek verinin ig satırları 17.12.2026: boş: tutar elle yazılır
   const once = t3.J('S.ig.filter((r) => r.tip === "veri" && !E.blank(r.c)).length');
   t3.ev('ACT["roll-apply"]()');
   ok(once > 0 && t3.J('S.ig.filter((r) => r.tip === "veri" && (!E.blank(r.c) || !E.blank(r.d) || !E.blank(r.e))).length') === 0 && t3.ev('S.personel.filter((p) => !E.blank(p.ad)).length') > 0,

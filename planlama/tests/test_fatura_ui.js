@@ -14,7 +14,7 @@ const eski = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'eski_d
 const eskiS = eski.state, eskiX = eski.expected;
 const vc = new VirtualConsole(); vc.on('jsdomError', (e) => errors.push('jsdomError: ' + (e.detail || e.message || e))); vc.on('error', (e) => errors.push('console.error: ' + e));
 const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc,
-  beforeParse(win) { win.localStorage.setItem('kucret_planlama_v1', JSON.stringify(Object.assign({}, eskiS, { params: Object.assign({}, eskiS.params, { gorevSurum: 2 }) }))); } });   // görev varsayılanları geçişi (11.12.2026) ayrı sınanır; Excel eski görev değerleriyle
+  beforeParse(win) { win.localStorage.setItem('kucret_planlama_v1', JSON.stringify(Object.assign({}, eskiS, { params: Object.assign({}, eskiS.params, { gorevSurum: 2, igTemizSurum: 1, giderSurum: 1, giderYontem: 'eski' }) }))); } });   // giderSurum 1: eski kalem büyümesi yöntemiyle kalır (yeni yöntem test_gider_endeks.js)   // görev varsayılanları geçişi (11.12.2026) ve örnek verinin ig yer tutucu onarımı (17.12.2026; fikstürün C tutarları Excel'in deneme dizisi) ayrı sınanır; Excel eski görev değerleriyle
 const w = dom.window; w.confirm = () => true; w.alert = (m) => errors.push('alert: ' + m);
 w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
 const ev = (c) => w.eval(c);
@@ -46,7 +46,7 @@ setTimeout(() => {
 
   // ---- B) 7 sütunlu yapıştırma
   console.log('B) 7 sütunlu Fatura Okuyucu bloğu');
-  ev(`ACT.reset()`); ev(`go('mizan')`);
+  ev(`DEFAULTS.params.giderYontem = 'eski'; ACT.reset()`); ev(`go('mizan')`);   // eski yöntem (Ağustos büyümesi) sınanır; yeni yöntem test_gider_endeks.js
   const kodlar = J(`S.ig.filter((r) => r.tip === 'veri').map((r) => r.kod)`);
   ok(kodlar.length === 31 && kodlar.indexOf('255') >= 0 && kodlar.indexOf('253') >= 0, 'veri kodları 31 (253–255 dahil)');
   const tr = (x) => x.toFixed(2).replace('.', ',');           // 3.2: binlik ayırıcısız, virgüllü ondalık

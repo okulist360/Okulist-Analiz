@@ -81,7 +81,7 @@ setTimeout(() => {
 
   // ---- D) Excel ile birebir (sc_nakit)
   console.log('D) örnek senaryo (Excel ile hesaplanmış sc_nakit)');
-  ev(`loadObj(${JSON.stringify(Object.assign({}, scN.state, { params: Object.assign({}, scN.state.params, { ucretliZam: 'sabit', gorevSurum: 2 }) }))})`);   // Excel: sabit saat ücreti (eski kural)
+  ev(`loadObj(${JSON.stringify(Object.assign({}, scN.state, { params: Object.assign({}, scN.state.params, { ucretliZam: 'sabit', gorevSurum: 2, igTemizSurum: 1, giderSurum: 1, giderYontem: 'eski' }) }))})`);   // Excel: sabit saat ücreti (eski kural); ig yer tutucu onarımı (17.12.2026) ayrı sınanır; giderSurum 1: eski gider yöntemi (yeni yöntem test_gider_endeks.js)
   ev(`Object.assign(S.params, { ekTakvim: null, ekArtis: ${JSON.stringify(scN.state.params.ekArtis)}, takArtis: null, ekUcretYeni: ${JSON.stringify(scN.state.params.ekUcretYeni === undefined ? null : scN.state.params.ekUcretYeni)}, ekUcretSonraki: ${JSON.stringify(scN.state.params.ekUcretSonraki === undefined ? null : scN.state.params.ekUcretSonraki)} }); touch();`);   // ek ders takvimi (09.12.2026): Excel karşılaştırması eski kuralla (artış oranı)
   const X = scN.expected.nakit, Rn = J('R.nakit');
   let fark = 0, say = 0;

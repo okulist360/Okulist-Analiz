@@ -26,7 +26,7 @@ setTimeout(() => {
 
   console.log('A) kayıtlı çalışmanın taşınması: rakamlar değişmez');
   const s0 = JSON.parse(JSON.stringify(eski));
-  s0.params.ucretliZam = 'sabit'; s0.params.gorevSurum = 2;   // görev varsayılanları geçişi (11.12.2026) ayrı sınanır
+  s0.params.ucretliZam = 'sabit'; s0.params.gorevSurum = 2; s0.params.igTemizSurum = 1; s0.params.giderSurum = 1; s0.params.giderYontem = 'eski';   // görev varsayılanları geçişi (11.12.2026), ig yer tutucu onarımı ve gider endeksi geçişi (17.12.2026) ayrı sınanır
   // kadrolu: branş maaşa dahil saatten az (20 / 15); ücretli: gizli eski maaşa dahil 20; kadrolu: branş boş
   s0.personel[3].bransSaat = 15;
   s0.personel[7].maasaDahil = 20;

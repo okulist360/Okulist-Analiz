@@ -37,7 +37,7 @@ setTimeout(() => {
   const u = JSON.parse(ev('JSON.stringify(kayittanYukle(Object.assign(clone(__ESKI), { params: Object.assign(clone(__ESKI.params), { deAdSurum: 2 }) })))'));
   ok(yeniAdla(JSON.stringify(u)) === yJ, 'çeviri adlar dışında hiçbir şeyi değiştirmez (çevrilmeden açılan kayıtla karşılaştırma)');
   // sonuçlar: kayıt olduğu gibi (eski adla) hesaplanınca ve çevrildikten sonra – adlar dışında birebir
-  const rEski = ev('JSON.stringify(E.compute(clone(__ESKI)))'), rYeni = ev('JSON.stringify(E.compute(kayittanYukle(clone(__ESKI))))');
+  const rEski = ev('JSON.stringify(E.compute(clone(__ESKI)))'), rYeni = ev('JSON.stringify(E.compute(kayittanYukle(Object.assign(clone(__ESKI), { params: Object.assign(clone(__ESKI.params), { igTemizSurum: 1, giderSurum: 1, giderYontem: "eski" }) }))))');   // örnek verinin ig yer tutucu onarımı (17.12.2026) ayrı sınanır (test_ornek_yer_tutucu_ui.js); gider tahmin yöntemi geçişi test_gider_endeks.js
   ok(yeniAdla(rEski) === rYeni, `sonuçlar (R, ${Math.round(rYeni.length / 1024)} KB) çeviriden önce ve sonra birebir aynı`);
   ok(ev('JSON.stringify(kayittanYukle(kayittanYukle(clone(__ESKI))))') === yJ, 'ikinci açılış hiçbir şeyi değiştirmez (bir kez)');
   // ekranda: kişinin görev seçimi listede bulunur

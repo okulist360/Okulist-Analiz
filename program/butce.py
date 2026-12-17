@@ -416,7 +416,7 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None):
     n = len(gercek_aylar)
     gecen_aylar = [_ay_ekle(a, -12) for a in aylar]
     sutunlar = ["kod", "hesap_adi", "gecen_donem", "gecen_ayni", "gercek", "gecen_kalan", "buyume", "kalem_buyume",
-                "buyume_kaynak", "beklenen", "satir", "eylul_aralik_pay"]
+                "buyume_kaynak", "beklenen", "satir", "eylul_aralik_pay", "gecen_aylik", "bu_aylik"]
     sonuc = {"tablo": pd.DataFrame(columns=sutunlar), "kesim": kesim, "gercek_aylar": gercek_aylar,
              "tahmin_aylar": aylar[n:], "kurum_buyume": None, "kurum_kalem_sayisi": 0, "pencere": None,
              "kapsam": False, "kurum_ayni_ay": None, "ayni_pencere": None}
@@ -500,7 +500,12 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None):
         # uygulanır; kalemin geçen dönemdeki aylık dağılımı kullanılır (ör. ısınma gideri kışın yoğun)
         ea = float(d.loc[d["ay"].isin(gecen_aylar[:4]), "tutar"].sum())
         ea_pay = round(min(1.0, max(0.0, ea / gecen_donem)), 4) if gecen_donem > 0.005 and ea >= 0 else None
+        # aylık tutarlar (17.12.2026, planlamanın endeks yöntemi): geçen dönemin 12 ayı ve bu dönemin gerçekleşen ayları (Eylül … Ağustos)
+        _ay = d.groupby("ay")["tutar"].sum()
+        gecen_aylik = [round(float(_ay.get(a, 0.0)), 2) for a in gecen_aylar]
+        bu_aylik = [round(float(_ay.get(a, 0.0)), 2) if a in gercek_aylar else 0.0 for a in aylar]
         kayit.append({"kod": kod, "hesap_adi": ad, "gecen_donem": round(gecen_donem, 2), "eylul_aralik_pay": ea_pay,
+                      "gecen_aylik": gecen_aylik, "bu_aylik": bu_aylik,
                       "gecen_ayni": round(gecen_ayni, 2), "gercek": round(gercek, 2),
                       "gecen_kalan": round(gecen_kalan, 2),
                       "buyume": None if buyume is None else round(buyume, 6),

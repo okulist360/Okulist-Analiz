@@ -84,23 +84,23 @@ RENDER.baslangic = function () {
   const fg = S.fatura && S.fatura.gider;
   // Ana akış: beş adım. Diğer ekranlar "Ayrıntılar"da; gerektiğinde açılır.
   const st = [
-    ['Giriş', 'Fatura verisi', 'baslangic', S.fatura ? ['ok', `${S.fatura.kurum || 'Kurum'} · ${fmtDate(S.fatura.yuklenme)} tarihinde yüklendi${fg ? ` · gider tahmini ${fg.kalemler.length} hesap kodu` : ''}`] : ['no', 'Okulist Analiz programının verisini yükleyin (yoksa giderleri Ayrıntılar › İşletme Giderleri’ne girin)'], 'Okulist Analiz programının “Bütçe › Kayıt Ücreti” sayfümünden indirilen dosya. Giderler (bu yılın beklenen gideri), aylık dağılım, diğer gelirler ve satış faturalarından öğrenci, ücret, KDV bilgisi tek seferde gelir; elle girdikleriniz korunur. <a class="lnk" data-act="fatura-yukle">Fatura verisini yükle ▸</a>'],
+    ['Giriş', 'Program verisi', 'baslangic', S.fatura ? ['ok', `${S.fatura.kurum || 'Kurum'} · ${fmtDate(S.fatura.yuklenme)} tarihinde yüklendi${fg ? ` · gider tahmini ${fg.kalemler.length} hesap kodu` : ''}`] : ['no', 'Okulist Analiz programının verisini yükleyin (yoksa giderleri Ayrıntılar › İşletme Giderleri’ne girin)'], 'Okulist Analiz programının “Bütçe › Kayıt Ücreti” sayfümünden indirilen dosya. Giderler (bu yılın beklenen gideri), aylık dağılım, diğer gelirler ve satış faturalarından öğrenci, ücret, KDV bilgisi tek seferde gelir; elle girdikleriniz korunur. <a class="lnk" data-act="fatura-yukle">Program verisini yükle ▸</a>'],
     ['1', 'Varsayımlar', 'varsayim', S.meta.okul === 'Örnek Okul' || E.blank(S.meta.okul) ? ['no', 'Okul adını girin ve parametreleri gözden geçirin'] : ['ok', 'Okul adı girildi (parametreleri yılda bir gözden geçirin)'], 'Ekonomik göstergeler (enflasyon, asgari ücret, (ÜFE + TÜFE) / 2), kayıt dönemleri ve indirim oranları, KDV, SGK ve vergi.'],
     ['2', 'Öğrenci', 'ogrenci', R.ogrToplam > 0 ? ['ok', `${nOg} / 9 sınıfta öğrenci var`] : ['no', 'Sınıf bazında öğrenci sayılarını girin'], 'Mevcut öğrenci, yenileme ve yeni kayıt, şube, indirimli ve muaf öğrenci sayıları.'],
     ['3', 'Norm Kadro', 'norm', R.plan.toplam.every((t) => Math.round(t * 1e6) / 1e6 === 40) ? ['ok', 'Tüm sınıflarda ders planı 40 saat'] : ['bad', 'Bazı sınıflarda ders planı 40 saat değil'], 'Okula özgü ders planı, okutan atamaları ve görev ölçütleri.'],
     ['4', 'Personel', 'personel', R.personelToplam.kisi > 0 ? ['ok', `${R.personelToplam.kisi} personel girildi`] : ['no', 'Personelleri girin'], 'Ad, personel sınıfı, görev, tür, ders saatleri ve mevcut net maaş. Norm kadro ve ders planları Ayrıntılar’dadır.'],
-    ['5', 'İşletme Giderleri', 'ig', nIg > 0 ? ['ok', fg ? 'Fatura verisinden (tek sütun)' : `${nIg} kalemde tutar var`] : ['no', 'Fatura verisini yükleyin ya da giderleri girin'], 'Fatura verisi varsa yalnız kontrol edin; yoksa tutarları girin ya da Ayrıntılar › Mizan’a mizanı yapıştırın. Personel gideri buraya girilmez (Personel sayfasından gelir).'],
+    ['5', 'İşletme Giderleri', 'ig', nIg > 0 ? ['ok', fg ? 'Fatura verisinden (tek sütun)' : `${nIg} kalemde tutar var`] : ['no', 'Program verisini yükleyin ya da giderleri girin'], 'Program verisi varsa yalnız kontrol edin; yoksa tutarları girin ya da Ayrıntılar › Mizan’a mizanı yapıştırın. Personel gideri buraya girilmez (Personel sayfasından gelir).'],
     ['6', 'Fiyatlar', 'fiyat', nIl > 0 ? ['ok', R.fiyatKurali === 'mebbis' ? 'Ücret esaslı (MEB tavanından)' : pk ? `Maliyet esaslı, tek paket – ${paketOzet}` : 'Maliyet esaslı, kademe bazında'] : ['no', 'Geçen yıl ilan edilen ücretleri girin (MEB tavanının dayanağı)'], 'Geçen yıl MEBBİS’e bildirilen ücretler girilir; program MEB tavanını hesaplar ve üst sınırı denetler. Kayıt dönemlerine göre ücret listesi de buradadır.'],
     ['Özet', 'Kâr / zarar', 'sonuc', u === 0 ? ['ok', `${R.ozet.vok < 0 ? 'Zarar' : 'Kâr'} ${NF0.format(R.ozet.vok)} TL · kontroller TAMAM`] : ['bad', `${u} uyarı`], 'Gelir, gider, kâr / zarar; kalem bazında kâr; “şöyle olsaydı” denemeleri (maaş, öğrenci, ücret). Pano, Yönetim Özeti, Veli Ücret Listesi ve Nakit Akışı “Çıktılar”dadır.'],
   ];
   const ay = [
     ['Fiyat Politikası (ayrıntı)', 'ucret', ['opt', 'Hesabın ayrıntısı; tek paket / kademe bazında kurallar'], 'Dağıtım anahtarları, maliyet havuzları, önerilen ücretler; eski fiyat kurallarıyla çalışan dosyaların ayarları.'],
-    ['Mizan', 'mizan', R.V.mizanSatir > 0 ? [R.mizanEslesmeyen ? 'bad' : 'ok', `${R.V.mizanSatir} satır; eşleşmeyen: ${R.mizanEslesmeyen}`] : ['opt', 'Gerekmez (fatura verisi yoksa mizan yapıştırılabilir)'], 'Muhasebe mizanı ya da Okulist Analiz programının beş sütunlu tablosu.'],
+    ['Mizan', 'mizan', R.V.mizanSatir > 0 ? [R.mizanEslesmeyen ? 'bad' : 'ok', `${R.V.mizanSatir} satır; eşleşmeyen: ${R.mizanEslesmeyen}`] : ['opt', 'Gerekmez (program verisi yoksa mizan yapıştırılabilir)'], 'Muhasebe mizanı ya da Okulist Analiz programının beş sütunlu tablosu.'],
     ['Aylık Dağılım', 'dagilim', S.dagilim.some((x) => !E.blank(x.kod)) ? ['ok', `${S.dagilim.filter((x) => !E.blank(x.kod)).length} kodun aylık dağılımı var`] : ['opt', 'Fatura verisiyle gelir; yoksa eşit dağılım'], 'Nakit akışı için giderlerin aylara dağılımı.'],
   ];
   const mark = { ok: '✔', no: '◻', bad: '⚠', opt: '—' };
   const diger = digerCalismalar();
-  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${mizanKipMsgHtml()}${tahminHtml()}
+  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${tahminHtml()}
 ${diger.length ? `<div class="msg i" id="depoMsg">Bu dosya <b>${esc((S.fatura && S.fatura.kurum) || S.meta.okul || 'bu')}</b> çalışmasını açtı. Bu tarayıcıda kayıtlı diğer çalışmalar: ${diger.map(esc).join(', ')} – her biri kendi kurumunun dosyasıyla açılır, birbirine karışmaz.</div>` : ''}
 <div class="card"><h2>${esc(S.meta.okul || 'Okul')} – ${R.V.yil}-${String(R.V.yil + 1).slice(2)} Eğitim-Öğretim Yılı</h2>
 <div class="msg ${u ? 'e' : 'i'}" style="font-size:15px;font-weight:600">${u ? `⚠ ${u} kontrol UYARI veriyor – Özet sayfasındaki Kontroller bölümüne bakın` : '✔ Tüm kontroller TAMAM'}</div>
@@ -113,7 +113,7 @@ ${ay.map((s) => `<tr><td><a class="lnk" data-go="${s[1]}">${s[0]} ▸</a></td><t
 </tbody></table></div></details>
 <h3>Eksik zorunlu veriler</h3>
 ${eksik.length ? `<ul class="eksik">${eksik.map((x) => `<li><a class="lnk" data-go="${x[1]}">${esc(x[0])} ▸</a></li>`).join('')}</ul>` : '<div class="msg i">✔ Hesap için zorunlu veriler tamam.</div>'}
-<div class="row noprint"><button class="btn pri" data-act="sample">Örnek okul verisiyle dene</button><button class="btn" data-act="restore">Yedekten yükle…</button><button class="btn" data-act="backup">Yedek al (JSON)</button><button class="btn" data-act="fatura-yukle">Fatura verisini yükle…</button></div>
+<div class="row noprint"><button class="btn pri" data-act="sample">Örnek okul verisiyle dene</button><button class="btn" data-act="restore">Yedekten yükle…</button><button class="btn" data-act="backup">Yedek al (JSON)</button><button class="btn" data-act="fatura-yukle" title="Gider, mizan, aylık dağılım, satış (öğrenci ve ücret) ve personel; açık çalışmayı silmeden güncellemek için çalışmadaki veri yükle düğmesiyle kullanılır">Program verisini yükle…</button></div>
 <p class="sub">Veriler yalnızca bu bilgisayarın tarayıcısında saklanır (sunucuya hiçbir şey gönderilmez). Düzenli olarak <b>Yedek al</b> ile dosyaya kaydedin; her yıl <b>Yıl Devri</b> sayfasından yeni yılın başlangıç dosyasını oluşturun.</p></div>`;
 };
 
@@ -361,7 +361,7 @@ const MIZAN_BOS = () => ({ kod: null, ad: null, c: null, d: null, e: null, da: n
 function viewMizan() {
   const rows = S.mizan.map((m, i) => `<tr><td class="c">${i + 1}</td>${['kod', 'ad'].map((k, c) => `<td class="inc">${inp(`mizan.${i}.${k}`, 'text', { g: 'mz', r: i, c })}</td>`).join('')}${['c', 'd', 'e', 'da', 'ea'].map((k, c) => `<td class="inc">${inp(`mizan.${i}.${k}`, 'tl', { g: 'mz', r: i, c: c + 2, min: -1e15 })}</td>`).join('')}<td class="c o">${outc(`V.mizanEs.${i}`, 'es')}</td><td class="c noprint"><button class="btn sm" data-act="mizan-geri" data-mi="${i}" style="display:none">${m.orj ? 'Programdan gelen değere dön' : 'Elle eklenen satırı sil'}</button></td></tr>`).join('');
   return `<div class="card"><h2>Mizan / Okulist Analiz programı tablosu yapıştırma alanı</h2>
-<p class="sub"><b>Okulist Analiz verisi yüklüyse bu tablo programdan dolar</b>; <a class="lnk" data-go="ig">İşletme Giderleri</a> mizanın özetinden beslenir; rakamları burada düzeltebilirsiniz.</p><p class="sub" id="mizanKip" style="display:none"></p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Okulist Analiz verisi yoksa <b>Bütçe Tablosu sayfasından kopyalanan tabloyu ilk hücreye yapıştırın</b> (Ctrl+V).</li><li>Bir rakamı düzeltmek ya da satır eklemek için buraya yazın: değişen hücre sarı görünür, o hesap kodunun bütçe tutarı mizandaki farkla yeniden hesaplanır (büyüme oranı faturadan kalır) ve İşletme Giderleri’nin dayanak sütununda “Mizandan (elle düzeltildi)” yazar.</li><li>Satırın sonundaki düğmeyle programdan gelen değere dönebilirsiniz. Bir hücreyi boşaltmak da o hücreyi programın değerine döndürür (programın değeri kutuda silik görünür; sıfır isteyen 0 yazar).</li><li>Fatura verisi yeniden yüklenince yalnız düzelttiğiniz hücreler ve eklediğiniz satırlar korunur, öbürleri yeni veriden gelir.</li><li><b>Kendi mizanınızı kullanmak için</b> “Tabloyu temizle” deyip mizanınızı yapıştırın: tablo bundan sonra sizin mizanınızdır. Satır yazdığınız hesap kodlarında tutar mizanınızdan (programın değerinin yerine), öbür kodlarda faturadan gelir; fatura verisi yeniden yüklenince tabloya dokunulmaz. Programın tablosuna sayfanın üstündeki “Programın mizanına dön” düğmesiyle dönersiniz.</li><li>Fatura verili kalemde Ağustos sütunları kullanılmaz (büyüme faturadan); bu sütunlardaki değişiklik bütçeyi etkilemez ve düzeltme sayılmaz.</li><li>Sütun sırası: Hesap kodu · Hesap adı · Geçen yıl tam dönem (Eylül–Ağustos) · Geçen yıl Eylül–Kasım · Bu yıl Eylül–Kasım · Geçen yıl Ağustos · Bu yıl Ağustos.</li><li>Muhasebe mizanından da yapıştırabilirsiniz. O zaman Ağustos sütunları boş kalabilir; büyüme yalnız Eylül–Kasım’dan hesaplanır.</li><li>Alt hesaplar (740.03.001, 255.01) üst koda kendiliğinden toplanır.</li><li>Yalnızca en alt <u>ya da</u> yalnızca üst hesapları yapıştırın; ikisi birden çift sayılır.</li><li>İade (eksi) tutarlar düşülür.</li><li>İşletme Giderleri’ndeki hücrelere elle yazarsanız o geçerlidir.</li></ul></details>
+<p class="sub"><b>Okulist Analiz verisi yüklüyse bu tablo programdan dolar</b>; <a class="lnk" data-go="ig">İşletme Giderleri</a> mizanın özetinden beslenir; rakamları burada düzeltebilirsiniz.</p><p class="sub" id="mizanKip" style="display:none"></p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Okulist Analiz verisi yoksa <b>Bütçe Tablosu sayfasından kopyalanan tabloyu ilk hücreye yapıştırın</b> (Ctrl+V).</li><li>Bir rakamı düzeltmek ya da satır eklemek için buraya yazın: değişen hücre sarı görünür, o hesap kodunun bütçe tutarı mizandaki farkla yeniden hesaplanır (büyüme oranı faturadan kalır) ve İşletme Giderleri’nin dayanak sütununda “Mizandan (elle düzeltildi)” yazar.</li><li>Satırın sonundaki düğmeyle programdan gelen değere dönebilirsiniz. Bir hücreyi boşaltmak da o hücreyi programın değerine döndürür (programın değeri kutuda silik görünür; sıfır isteyen 0 yazar).</li><li>Program verisi yeniden yüklenince yalnız düzelttiğiniz hücreler ve eklediğiniz satırlar korunur, öbürleri yeni veriden gelir.</li><li><b>Kendi mizanınızı kullanmak için</b> “Tabloyu temizle” deyip mizanınızı yapıştırın: tablo bundan sonra sizin mizanınızdır. Satır yazdığınız hesap kodlarında tutar mizanınızdan (programın değerinin yerine), öbür kodlarda faturadan gelir; program verisi yeniden yüklenince tabloya dokunulmaz. Programın tablosuna sayfanın üstündeki “Programın mizanına dön” düğmesiyle dönersiniz.</li><li>Fatura verili kalemde Ağustos sütunları kullanılmaz (büyüme faturadan); bu sütunlardaki değişiklik bütçeyi etkilemez ve düzeltme sayılmaz.</li><li>Sütun sırası: Hesap kodu · Hesap adı · Geçen yıl tam dönem (Eylül–Ağustos) · Geçen yıl Eylül–Kasım · Bu yıl Eylül–Kasım · Geçen yıl Ağustos · Bu yıl Ağustos.</li><li>Muhasebe mizanından da yapıştırabilirsiniz. O zaman Ağustos sütunları boş kalabilir; büyüme yalnız Eylül–Kasım’dan hesaplanır.</li><li>Alt hesaplar (740.03.001, 255.01) üst koda kendiliğinden toplanır.</li><li>Yalnızca en alt <u>ya da</u> yalnızca üst hesapları yapıştırın; ikisi birden çift sayılır.</li><li>İade (eksi) tutarlar düşülür.</li><li>İşletme Giderleri’ndeki hücrelere elle yazarsanız o geçerlidir.</li></ul></details>
 <p class="sub">Mizan kullanan kurumlar için: 253–255 (sabit kıymet) hesaplarında mizan bakiyesi birikimlidir; bu hesaplara <b>dönem içi alım tutarı</b> (borç hareketi) yazılmalıdır.</p>
 <div class="row noprint"><button class="btn warn sm" data-act="mizan-clear">Tabloyu temizle</button><span class="o" id="mizanSum"></span></div>
 <div class="tw st" style="max-height:68vh"><table><thead><tr><th>#</th><th class="inh">Hesap kodu</th><th class="inh">Hesap adı</th><th class="inh">Geçen yıl tam dönem (Eylül–Ağustos)</th><th class="inh">Geçen yıl Eylül–Kasım (3 ay)</th><th class="inh">Bu yıl Eylül–Kasım (3 ay)</th><th class="inh">Geçen yıl Ağustos</th><th class="inh">Bu yıl Ağustos</th><th>Eşleşme</th><th class="noprint">Düzeltme</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
@@ -401,14 +401,14 @@ RENDER.mizan = function () {
     const eksikMetin = eksik.length ? ` <b>${eksik.length} kod mizanınızda yok, sayılmıyor:</b> ${eksik.slice(0, 6).map(esc).join(', ')}${eksik.length > 6 ? ' …' : ''}.` : '';
     const metin = kendi
       ? (S.fatura
-        ? `<b>Kendi mizanınız kullanılıyor:</b> ${fat.filter((r) => r.mizanYerine).length} hesap kodu mizanınızdan, ${fat.filter((r) => !r.mizanYerine).length} kod faturadan geliyor. Fatura verisi yeniden yüklenince bu tabloya dokunulmaz.${eksikMetin}${dugme || ' Programın mizanına dönmek için Okulist Analiz (fatura) verisini yeniden yükleyin.'}`
-        : (R.V.mizanSatir ? '<b>Kendi mizanınız kullanılıyor:</b> bu çalışmada fatura verisi yok; tutarlar bu tablodan gelir. Programın mizanına dönmek için Okulist Analiz (fatura) verisini yükleyin.' : ''))
+        ? `<b>Kendi mizanınız kullanılıyor:</b> ${fat.filter((r) => r.mizanYerine).length} hesap kodu mizanınızdan, ${fat.filter((r) => !r.mizanYerine).length} kod faturadan geliyor. Program verisi yeniden yüklenince bu tabloya dokunulmaz.${eksikMetin}${dugme || ' Programın mizanına dönmek için Okulist Analiz (fatura) verisini yeniden yükleyin.'}`
+        : (R.V.mizanSatir ? '<b>Kendi mizanınız kullanılıyor:</b> bu çalışmada program verisi yok; tutarlar bu tablodan gelir. Programın mizanına dönmek için Okulist Analiz (fatura) verisini yükleyin.' : ''))
       : (S.fatura ? `<b>Tablo programın mizanı:</b> düzelttiğiniz hücreler farkıyla, eklediğiniz satırlar ilave olarak İşletme Giderleri’ne yansır.${n ? dugme : ''}` : '');
     el.style.display = metin ? '' : 'none';
     el.innerHTML = metin;
   }
 };
-// Programın son mizan verisi (S.fatura.mizan; faturaUygula saklar). Eski kayıtta yoktur: dönüş için fatura verisi yeniden yüklenir.
+// Programın son mizan verisi (S.fatura.mizan; faturaUygula saklar). Eski kayıtta yoktur: dönüş için program verisi yeniden yüklenir.
 const mizanProgramSatirlari = () => (S.fatura && Array.isArray(S.fatura.mizan) ? S.fatura.mizan : null);
 // 'kendi' kipinde programın mizanında tutarı olan ama kurumun mizanında (alt ya da üst hesabıyla) hiç bulunmayan faturasız kodlar:
 // davranış doğru (o kod sayılmaz), yalnız görünür olsun.
@@ -483,7 +483,7 @@ function kadroKarsilastir() {
 }
 // Beyannameden kişi eklenebilecek satır: hiçbir alanı dolu değil (ad, sınıf, görev, tür, saatler, net, dağıtım, elle alanlar).
 function bosPersonelSatiri(p) {
-  return !!p && Object.keys(p).every((k) => k === 'belge' ? !p.belge : (Array.isArray(p[k]) ? p[k].every((x) => E.blank(x)) : E.blank(p[k])));
+  return !!p && Object.keys(p).every((k) => k === 'id' ? true : k === 'belge' ? !p.belge : (Array.isArray(p[k]) ? p[k].every((x) => E.blank(x)) : E.blank(p[k])));
 }
 // Meslek kodundan gelen görev / branş (Okulist Analiz programı: Personel › Ayarlar › Meslek kodu → görev). Ad, bu çalışmanın görev
 // listesinde (Norm Kadro) birebir varsa ve satırın personel sınıfıyla çelişmiyorsa döner; yoksa null (alan boş kalır).
@@ -593,6 +593,15 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   if (!F || F.tur !== FATURA_TUR) throw new Error('Bu dosya Okulist Analiz programının Kayıt Ücreti verisi değil.');
   const sy = (x) => { if (x === null || x === undefined || x === '') return null; const n = Number(x); return isFinite(n) ? n : null; };
   const ms = [];
+  // gerçek veri aktarımı (17.12.2026): örnek veriden kalan İşletme Giderleri deneme tutarları temizlenir (birebir eşleşme), şerit kalkar
+  const nOi = ornekIgTemizle(S);
+  if (nOi) ms.push(`örnek veriden kalan ${nOi} gider satırının deneme tutarı temizlendi (satırlar artık fatura / mizan verisini kullanıyor)`);
+  const nOm = ornekMizanTemizle(S);       // örnek verinin mizan satırları kendi mizanınız sayılmasın (programın mizanını engellemesin)
+  if (nOm) {      // örnek veri mizan kipini 'kendi' yapmıştı: kalan satır yoksa programın mizanı tabloya gelebilsin
+    ms.push(`örnek veriden kalan ${nOm} mizan satırı kaldırıldı`);
+    S.ui = S.ui || {}; S.ui.mizanKip = (S.mizan || []).some((m) => !mizanBosMu(m)) ? 'kendi' : 'program';
+  }
+  if (S.ui) delete S.ui.ornekVeri;
   if (Array.isArray(F.mizan)) {
     // 'program' kipinde program değeri m.orj'da saklanır (istek 14.12.2026: mizanda elle düzeltme işletme giderlerine yansır). Yeniden yüklemede HÜCRE
     // bazında: yalnız eski program değerinden farklı hücre (ve elle değiştirilen hesap adı) korunur, öbür hücreler ve orj yeni veriden gelir;
@@ -686,7 +695,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
       // eski seçimlerini alıyordu (05.12.2026: hizmetli “Eğitim personeli / D. Eğitimi” göründü); yoksa yeni satır açılır.
       let i = S.personel.findIndex(bosPersonelSatiri);
       if (i < 0) { S.personel.push(clone(DEFAULTS.personel[0])); i = S.personel.length - 1; }
-      Object.assign(S.personel[i], { ad: b.ad, tur: E.blank(S.personel[i].tur) ? 'Kadrolu' : S.personel[i].tur,
+      Object.assign(S.personel[i], { ad: b.ad, id: persYeniId(), tur: E.blank(S.personel[i].tur) ? 'Kadrolu' : S.personel[i].tur,
         belge: { ad: b.ad, ay: personel.ay || null, brut: E.N(b.brut), gun: E.N(b.gun), grup: b.grup || null, kismi: !!b.kismi, net: E.blank(b.net) ? null : E.N(b.net), nobet: E.N(b.nobet) > 0 ? E.N(b.nobet) : null } });
       belgeGoreviUygula(i, b);
       ekl.push(b.ad); eklSay[b.ad] = (eklSay[b.ad] || 0) + 1; n++;
@@ -846,7 +855,7 @@ RENDER.yildevri = function () {
   const n = yearRollover(S, R), y1 = R.V.yil, y2 = n.meta.butceYili, engel = yilDevriEngeli();
   $('#v-yildevri').innerHTML = `<div class="card"><h2>Yıl devri – ${y1}-${String(y1 + 1).slice(2)} → ${y2}-${String(y2 + 1).slice(2)}</h2>
 ${engel ? `<div class="msg e" id="devirEngel">⚠ Yıl devri şimdi yapılamaz: ${esc(engel)}</div>` : ''}
-<p class="sub">Yeni yılın başlangıç değerlerini bu yılın sonuçlarından hazırlar. Ücretler, personel ve oranlar taşınır; <b>gider tutarları taşınmaz</b>.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Yeni yıl dosyasını indir</b> düğmesi şu anki verileri değiştirmeden yeni yıl için bir yedek dosyası üretir; <b>Yedekten yükle</b> ile açarsınız.</li><li>Bu yıl uygulanan ücretler yeni yılın geçen yıl ilan fiyatı olur.</li><li>Yeni yılın giderleri için Okulist Analiz programından yeni fatura verisini yükleyin ya da mizanı yapıştırın.</li><li>Resmî asgari ücret / vergi değerlerini sonra güncelleyin.</li><li>Boş şablon dosyanızı değiştirmeyin.</li></ul></details>
+<p class="sub">Yeni yılın başlangıç değerlerini bu yılın sonuçlarından hazırlar. Ücretler, personel ve oranlar taşınır; <b>gider tutarları taşınmaz</b>.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Yeni yıl dosyasını indir</b> düğmesi şu anki verileri değiştirmeden yeni yıl için bir yedek dosyası üretir; <b>Yedekten yükle</b> ile açarsınız.</li><li>Bu yıl uygulanan ücretler yeni yılın geçen yıl ilan fiyatı olur.</li><li>Yeni yılın giderleri için Okulist Analiz programından yeni program verisini yükleyin ya da mizanı yapıştırın.</li><li>Resmî asgari ücret / vergi değerlerini sonra güncelleyin.</li><li>Boş şablon dosyanızı değiştirmeyin.</li></ul></details>
 <div class="row noprint"><button class="btn pri" data-act="roll-download">Yeni yıl dosyasını indir (JSON)</button><button class="btn warn" data-act="roll-apply">Bu tarayıcıda yeni yıla geç</button></div>
 <h3>Geçen yıl ilan edilen ücretler (yeni yılın 3.1 tablosu = bu yılın uygulanan ücretleri)</h3>
 <div class="tw"><table><thead><tr><th>Sınıf</th><th>Eğitim</th><th>Etüt</th><th>Takviye ders</th><th>Yemek</th><th>Kitap-kırtasiye</th></tr></thead><tbody>${n.ucret.ilan.map((r, i) => `<tr><td class="l">${esc(S.ogr[i].ad)}</td>${r.map((v) => td(F(v, 'z'))).join('')}</tr>`).join('')}</tbody></table></div>
@@ -933,7 +942,7 @@ const ACT = {
   'mizan-programa-don'() { mizanProgramaDon(); },
   'mizan-clear'() {
     // “Tabloyu temizle” → kendi mizanınız (fatura verisi varken). Programın tablosuna “Programın mizanına dön” ile dönülür.
-    if (!confirm('Yapıştırma alanındaki tüm satırlar silinecek.' + (S.fatura ? ' Tablo bundan sonra sizin mizanınız sayılır: satır yazdığınız hesap kodlarında tutar mizanınızdan (programın değerinin yerine), öbür kodlarda faturadan gelir; fatura verisi yeniden yüklenince tabloya dokunulmaz. Programın tablosuna Mizan sayfasındaki “Programın mizanına dön” düğmesiyle dönebilirsiniz.' : ''))) return;
+    if (!confirm('Yapıştırma alanındaki tüm satırlar silinecek.' + (S.fatura ? ' Tablo bundan sonra sizin mizanınız sayılır: satır yazdığınız hesap kodlarında tutar mizanınızdan (programın değerinin yerine), öbür kodlarda faturadan gelir; program verisi yeniden yüklenince tabloya dokunulmaz. Programın tablosuna Mizan sayfasındaki “Programın mizanına dön” düğmesiyle dönebilirsiniz.' : ''))) return;
     S.ui = S.ui || {}; S.ui.mizanKip = S.fatura ? 'kendi' : 'program';
     S.mizan = S.mizan.map(MIZAN_BOS); $$('[data-g="mz"]').forEach((el) => { el.value = ''; }); touch(); },
   'roll-download'() { const eng = yilDevriEngeli(); if (eng) { alert('Yıl devri yapılamadı: ' + eng); return; } const n = yearRollover(S, R); download(`Kayit_Ucreti_${n.meta.butceYili}-${String(n.meta.butceYili + 1).slice(2)}_baslangic.json`, JSON.stringify(n)); },
@@ -1039,6 +1048,7 @@ const persDagit = (tum) => {
 };
 ACT['pers-brans-bos'] = () => persDagit(false);
 ACT['pers-brans-tum'] = () => persDagit(true);
+ACT['pers-10'] = () => { persBuyut(10); persYenidenCiz(); touch(); };
 ACT['print-yon'] = () => { document.body.className = 'print-yon'; window.print(); setTimeout(() => { document.body.className = ''; }, 300); };
 ACT['share-norm'] = () => normShareSave(false);
 ACT['share-norm-cost'] = () => normShareSave(true);
@@ -1077,17 +1087,27 @@ function buildAll() {
   fillAllGorev();
 }
 function init() {
-  const fv = document.getElementById('fatura-verisi');      // Okulist Analiz programının ürettiği HTML: gömülü veri (her yeni veride bir kez uygulanır)
+  nkSablonAl();                                               // düzenleme dosyasının şablonu: sayfa çizilmeden önceki hâli (app_norm.js)
+  const IKV = ikGomuluOku();                                  // İK için parolalı personel düzenleme dosyası mı (app_norm.js)
+  if (IKV) IK_KIP = true;
+  const NV = IKV ? null : nkGomuluOku();                      // müdür yardımcılarının norm kadro düzenleme dosyası mı
+  const fv = IKV || (NV && !NV.hata) ? null : document.getElementById('fatura-verisi');      // Okulist Analiz programının ürettiği HTML: gömülü veri (her yeni veride bir kez uygulanır)
   let FV = null;
-  if (fv) { try { FV = JSON.parse(fv.textContent); } catch (x) { FATURA_MSG = { hata: true, metin: 'Gömülü fatura verisi okunamadı: ' + esc(x.message) }; } }
+  if (fv) { try { FV = JSON.parse(fv.textContent); } catch (x) { FATURA_MSG = { hata: true, metin: 'Gömülü program verisi okunamadı: ' + esc(x.message) }; } }
+  if (IKV) S = normalize(clone(DEFAULTS));                    // parola girilene kadar boş çalışma (kişi verisi yok; tarayıcıya kayıt yapılmaz)
+  else if (NV && !NV.hata) nkDuzenlemeAc(NV);
+  else {
   depoSec(FV);                                                // bu dosyanın kurumunun tarayıcı kaydı (başka kurumun çalışması açılmaz)
   S = loadState() || normalize(clone(DEFAULTS));
+  if (NV && NV.hata) setTimeout(() => alert('Norm kadro düzenleme dosyası okunamadı: ' + NV.hata), 0);
+  }
   if (FV) {
     try { if (!S.fatura || S.fatura.kimlik !== FV.kimlik) { FATURA_MSG = faturaUygula(FV); S = normalize(S); } }
-    catch (x) { FATURA_MSG = { hata: true, metin: 'Gömülü fatura verisi okunamadı: ' + esc(x.message) }; }
+    catch (x) { FATURA_MSG = { hata: true, metin: 'Gömülü program verisi okunamadı: ' + esc(x.message) }; }
   }
   $('#nav').innerHTML = `<div class="brand">Kayıt Ücreti Planlama<small id="ttl"></small></div>` + NAV.map((n) => (n[0] === 'g' ? `<div class="grp">${n[1]}</div>` : `<a data-v="${n[0]}"><span class="ic">${n[2]}</span>${n[1]}<span class="bd" style="display:none"></span></a>`)).join('') + `<div class="foot"><span id="savest">Henüz kaydedilmedi</span><br>Verileriniz yalnızca bu tarayıcıda saklanır.</div>`;
   $$('#nav a').forEach((a) => a.addEventListener('click', () => go(a.dataset.v)));
+  nkNavSadelestir();
   // yardım metnindeki {Y-1} / {Y} / {Y+1} / {D-1} / {D} çalışmanın bütçe yılıyla yazılır (açık yıl etiketleri, karar 09.12.2026)
   $('#v-yardim').innerHTML = HELP_HTML.replace(/\{([YD])([+-]\d)?\}/g, (m, t, k) => (t === 'Y' ? YIL(Number(k || 0)) : DONEM(Number(k || 0))));
   recalc(); buildAll();
@@ -1096,7 +1116,7 @@ function init() {
     const r = new FileReader();
     r.onload = () => {
       let o; try { o = JSON.parse(r.result); } catch (x) { alert('Dosya okunamadı: ' + x.message); return; }
-      if (o && o.tur === FATURA_TUR) { try { faturaDosyasi(o); } catch (x) { alert('Fatura verisi yüklenemedi: ' + x.message); } return; }
+      if (o && o.tur === FATURA_TUR) { try { faturaDosyasi(o); } catch (x) { alert('Program verisi yüklenemedi: ' + x.message); } return; }
       try { FATURA_MSG = null; loadObj(o); } catch (x) { alert('Yedek yüklenemedi: ' + x.message); }
     };
     r.readAsText(f);
@@ -1104,6 +1124,7 @@ function init() {
   const h = (location.hash || '').replace('#', '');
   go(NAV.some((n) => n[0] === h) ? h : 'baslangic');
   touch();
+  if (IKV) ikKilitAc(IKV);
 }
 function oz_mizanEs() { return null; }
 window.addEventListener('DOMContentLoaded', init);

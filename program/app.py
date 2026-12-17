@@ -16,7 +16,14 @@ import altair as alt
 import pandas as pd
 import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalarına gerek kalmasın)
 import streamlit as st
+import surum_bekci  # noqa: E402  (önce gelmeli: program modüllerinin yüklenme zamanını tutar)
 from openpyxl.styles import Font
+
+# Program açıkken dosyaları güncellenirse (17.12.2026: canlıda AttributeError) bellekteki eski yardımcı modüllerle çökmek yerine tek satır
+# ileti: yeni dosyalar program kapatılıp açılınca devreye girer.
+if surum_bekci.eskiyen():
+    st.error(surum_bekci.ILETI)
+    st.stop()
 
 # Düzenlenebilir tablolarda boş hücre İngilizce “None” yerine boş görünsün (istek, 22.11.2026). Streamlit'in
 # placeholder seçeneği her st.data_editor çağrısına kendiliğinden verilir; sayfa her yenilendiğinde yeniden sarılmaz.
@@ -226,6 +233,31 @@ TURKCE_JS = r"""<script>
 SIMGE_ANALIZ = modul.simge_yolu(0, "png")
 SIMGE = modul.simge_yolu(PROGRAM_ADI, "png")
 st.set_page_config(page_title=PROGRAM_ADI, page_icon=str(SIMGE) if SIMGE.exists() else "📊", layout="wide")
+
+
+# Okulist logoları (17.12.2026, seçim): kenar menüsünün üstünde ve ana sayfanın başında kurulu ürünün logosu, giriş ve lisans
+# ekranında sloganlı ana logo; temaya göre açık / koyu zemin sürümü. Logo dosyası yoksa yazılı ada / simgeye dönülür (modul.logo_yolu).
+def _koyu_tema():
+    try:
+        return getattr(getattr(st.context, "theme", None), "type", None) == "dark"
+    except Exception:          # noqa: BLE001 – eski Streamlit / bağlam yok
+        return False
+
+
+def ana_logo(genislik=320):
+    """Giriş ve lisans ekranının başı: sloganlı ana logo; dosyası yoksa ürün simgesi. Dönen: logo gösterildi mi."""
+    yol = modul.logo_yolu(None, _koyu_tema())
+    if yol:
+        st.image(str(yol), width=genislik)
+        return True
+    if SIMGE.exists():
+        st.image(str(SIMGE), width=72)
+    return False
+
+
+def urun_logo_yolu():
+    """Kurulu ürünün logosu (PROGRAM_ADI'ndan: Okulist Analiz / Kayıt / Kampüs / Tam) ya da None."""
+    return modul.logo_yolu(PROGRAM_ADI, _koyu_tema())
 
 # Veri girişi yapılan alanlar sarı zeminle gösterilir (anahtarı "giris_" ile başlayan alanlar).
 GIRIS_RENGI = "#fff3bf"
@@ -1016,7 +1048,7 @@ def _merkeze_gonder(con, mrk, salt):
                    help="Numara Ayarlar › Okulist modülleri'nde yazan kurulum numarasıdır; gizli değildir (rapora yalnız toplamlar girer). "
                         "Program başka bir bilgisayara taşınırsa numara değişir; yeni numarayı yöneticiye yeniden bildirin.")
     else:
-        st.error(modul.KURULUM_NO_YOK + " Şube raporu bu yüzden üretilemiyor.")
+        st.error(modul.KURULUM_NO_YOK_RAPOR)
     st.subheader("2. Raporu üret ve gönder")
     son = mrk.son_rapor(con)
     st.caption("Rapor o güne kadarki bilgilerle üretilir; dosyayı Şubeler panelini kullanan yöneticiye gönderin."
@@ -2581,7 +2613,7 @@ def yardim_metni():
     if mhs and modul.etkin_durum()["duzey"] >= 3:          # Muhasebe (düzey 3) yoksa kayıt ayı / fiş dökümü anılmaz
         m = m.replace("- **Hesap dönemi**", mhs.YARDIM_KAYIT_AYI + "- **Hesap dönemi**", 1).replace("hesap kodu, sabit kıymet", "hesap kodu, fiş dökümü, sabit kıymet", 1)
     if KAYIT_ACIK and ykt:
-        m = m.replace("- Tüm hakları Dijital Eğitim'e aittir. Programla", ykt.YARDIM_SORUMLULUK + "- Tüm hakları Dijital Eğitim'e aittir. Programla", 1)
+        m = m.replace("- Tüm hakları Dijital Eğitim'e aittir. Programla", ykt.yardim_sorumluluk() + "- Tüm hakları Dijital Eğitim'e aittir. Programla", 1)
     return m
 
 
@@ -2774,6 +2806,9 @@ def personel_yukle(con, kurumlar):
                     st.error(str(e))
             if not hazir:
                 st.caption("Her işyerinin hangi şubeye ait olduğunu seçin (bir kez seçilir, sonra hatırlanır).")
+            elif len(b["isyerleri"]) < len(kurumlar):
+                st.caption("Şubeleriniz aynı SGK işyeriyle beyan ediliyorsa kişileri **Ayarlar › Kişi → şube** bölümünden şubelerine dağıtın; "
+                           "seçim sonraki aylarda kendiliğinden uygulanır.")
     liste = muhtasar.beyannameler(con)
     if liste:
         st.subheader("Yüklü beyannameler")
@@ -2871,7 +2906,76 @@ def personel_analiz(con, kurumlar, f):
             muhtasar.ek_gider_sil(con, r.id); vt.veri_degisti(con); st.rerun()
 
 
+def kisi_sube_bolumu(con, kurumlar):
+    """Personel › Ayarlar › Kişi → şube (17.12.2026): kurumun şubeleri tek SGK işyeriyle beyan ediliyorsa kişiler burada şubelere
+    dağıtılır. Seçim kalıcıdır, sonraki beyannamelerde aynı kişiye kendiliğinden uygulanır; atanmamış kişi işyerinin şubesinde kalır."""
+    kurumlar = muhtasar.sube_hedefleri(con, kurumlar)      # şube tanımları + personel + fatura birimleri (17.12.2026)
+    st.subheader("Kişi → şube")
+    k = muhtasar.kisi_listesi(con)
+    if k.empty:
+        st.caption("Beyanname yüklendiğinde kişiler burada listelenir; her kişinin şubesi ayrı seçilebilir.")
+        return
+    st.caption("Personel gideri kişinin buradaki şubesine yazılır. Seçim bir kez yapılır, sonraki ayların beyannamelerinde kendiliğinden uygulanır.",
+               help="Şubeleriniz tek SGK işyeriyle beyan ediliyorsa bütün personel işyerinin şubesine düşer; kişileri burada asıl şubelerine dağıtın. "
+                    "Personel analizi, Bütçe – Gerçekleşen, şube raporu ve Kayıt Ücreti aktarımı bu seçimi kullanır; eski aylar da yeni seçime göre "
+                    "güncellenir. İşveren payı ve teşvik hesabı değişmez, yalnız maliyetin yazıldığı şube değişir. Kişi, kısaltılmış adı ve meslek "
+                    "koduyla tanınır (kimlik numarası saklanmaz); aynı kısaltılmış ad ve meslek kodundaki kişiler tek satırda birlikte atanır. "
+                    "Tablonun Şube sütununa Excel'den sütun yapıştırabilirsiniz.")
+    dag = muhtasar.isyeri_dagilimi(con)
+    isyerleri = sorted(k["isyeri"].dropna().unique())
+    k1, k2 = st.columns([2, 1], vertical_alignment="bottom")
+    isy = k1.selectbox("İşyeri", ["Hepsi"] + isyerleri, key="ks_isyeri",
+                       format_func=lambda i: "Bütün işyerleri" if i == "Hepsi" else f"İşyeri {i} – {dag.get(i, {}).get('varsayilan') or 'şubesi seçilmemiş'}")
+    yalniz_son = k2.checkbox("Yalnız son beyannamedeki kişiler", value=True, key="ks_son")
+    for i in (isyerleri if isy == "Hepsi" else [isy]):
+        d = dag.get(i)
+        if not d:
+            continue
+        if len(d["subeler"]) > 1:
+            st.info(f"İşyeri {i}: bu işyerinin kişileri birden çok şubede – "
+                    + ", ".join(f"{arayuz.md_kacis(str(s_))} {tl(n)} kişi" for s_, n in sorted(d["subeler"].items())) + ".")
+        st.caption(f"İşyeri {i}: atanmamış {tl(d['atanmamis'])} kişi işyerinin şubesinde ({arayuz.md_kacis(str(d['varsayilan'] or '–'))}) sayılıyor.")
+    if len(isyerleri) == 1 and len(kurumlar) > 1 and not k["atandi"].any():
+        st.info("Bütün personel tek işyerinde. Şubeleriniz aynı SGK işyeriyle beyan ediliyorsa kişileri aşağıdaki tablodan şubelerine dağıtın.")
+    t = k if isy == "Hepsi" else k[k["isyeri"] == isy]
+    if yalniz_son:
+        t = t[t["son_beyanname"]]
+    secenek = list(kurumlar) + [s_ for s_ in t["sube"].dropna().unique() if s_ not in kurumlar]
+    goster = pd.DataFrame({
+        "Seç": False,
+        "Ad": [a + (f" ({n} kişi)" if n > 1 else "") for a, n in zip(t["ad"], t["ayni_ad"])],
+        "Meslek": [f"{m} {a}".strip() for m, a in zip(t["meslek"], t["meslek_adi"])],
+        "İşyeri": t["isyeri"].tolist(), "Son ay": t["son_ay"].map(satis.ay_adi).tolist(),
+        "Şube": t["sube"].tolist(), "İşyerinin şubesi": t["varsayilan"].tolist(),
+        "Atandı": ["✔" if x else "" for x in t["atandi"]]}, index=t["anahtar"].tolist())
+    kusak = st.session_state.get("ks_kusak", 0)
+    ed = st.data_editor(goster, hide_index=True, key=f"ks_tablo|{kusak}", width="stretch",
+                        disabled=["Ad", "Meslek", "İşyeri", "Son ay", "İşyerinin şubesi", "Atandı"],
+                        column_config={"Seç": st.column_config.CheckboxColumn(width="small"),
+                                       "Şube": st.column_config.SelectboxColumn(options=secenek)})
+    secili = [a for a, v in zip(ed.index, ed["Seç"]) if v]
+    b1, b2, b3, b4 = st.columns([2, 1, 1, 1], vertical_alignment="bottom")
+    hedef = b1.selectbox(f"Seçilen {tl(len(secili))} kişiyi şu şubeye ata", kurumlar, key="ks_hedef")
+
+    def yaz(secim, ileti):
+        n = muhtasar.kisi_sube_yaz(con, secim)
+        vt.veri_degisti(con)
+        st.session_state["ks_kusak"] = kusak + 1
+        st.session_state["ks_ileti"] = f"{ileti} ({tl(n)} beyanname satırının şubesi güncellendi)."
+        st.rerun()
+    if b2.button("Seçilenlere uygula", key="ks_uygula", disabled=not secili):
+        yaz({a: hedef for a in secili}, f"{tl(len(secili))} kişi {hedef} şubesine atandı")
+    if b3.button("Seçilenlerin atamasını kaldır", key="ks_kaldir", disabled=not secili):
+        yaz({a: None for a in secili}, f"{tl(len(secili))} kişi işyerinin şubesine döndü")
+    degisen = {a: yeni for a, yeni, eski in zip(ed.index, ed["Şube"], goster["Şube"]) if (yeni or None) != (eski or None)}
+    if b4.button("Tablodaki şubeleri kaydet", key="ks_kaydet", type="primary", disabled=not degisen):
+        yaz({a: (None if pd.isna(v) else v) for a, v in degisen.items()}, f"{tl(len(degisen))} kişinin şubesi kaydedildi")
+    if st.session_state.get("ks_ileti"):
+        st.success(st.session_state.pop("ks_ileti"))
+
+
 def personel_ayarlar(con, kurumlar):
+    kisi_sube_bolumu(con, kurumlar)
     st.subheader("İşveren prim oranları")
     st.caption("İşveren payı her kişi kaydı için aşağıdaki oran ve desteklerle hesaplanır.",
                help="İşveren payı = prime esas kazanç × oran − brüt asgari ücret × (gün ÷ 30) × asgari ücret üzerinden destek − günlük asgari ücret desteği × "
@@ -2967,8 +3071,8 @@ def personel_ayarlar(con, kurumlar):
             if st.button("Eşlemeyi kaydet", key="isyeri_kaydet"):
                 for _, r in ey.iterrows():
                     con.execute("UPDATE isyeri_sube SET birim = ? WHERE isyeri = ?", [r["Şube"], r["İşyeri sıra no"]])
-                    con.execute("UPDATE muhtasar_calisan SET birim = ? WHERE isyeri = ?", [r["Şube"], r["İşyeri sıra no"]])
-                con.commit(); vt.veri_degisti(con); st.success("Kaydedildi."); st.rerun()
+                muhtasar.birimleri_uygula(con)     # kişi bazında atanmış kişiler kendi şubesinde kalır (17.12.2026)
+                vt.veri_degisti(con); st.success("Kaydedildi."); st.rerun()
 
 
 def _fark_rengi_gelir(v):
@@ -3327,7 +3431,7 @@ def beklenen_bolumu(con, birim, yil):
     else:
         st.info("Enflasyon önerisi ölçülemedi: en az 24 aylık fatura gerekir. Kayıt Ücreti genel enflasyonu kullanır (yıl sonu gider tahmini "
                 "yine bu dönemin geçen ayları ÷ geçen dönemin aynı aylarından hesaplanır).")
-    tablo = t.assign(
+    tablo = t.drop(columns=["gecen_aylik", "bu_aylik"], errors="ignore").assign(      # aylık diziler yalnız planlamaya gider
         buyume=t["buyume"].astype(float) * 100,
         dayanak=[butce.BUYUME_KAYNAKLARI.get(k, "") + (f" (kalem {yuzde(kb * 100)})" if k == "olagandisi" else "")
                  for k, kb in zip(t["buyume_kaynak"], t["kalem_buyume"])])
@@ -3757,11 +3861,11 @@ def sayfa_kayit_ucreti(con, surum, durum, f):
                help="Bir kurumun dosyası açılınca o kurumun çalışması kaldığı yerden sürer; başka kurumun çalışması karışmaz. Sonuç ekranından indirilen "
                     "plan “Bütçe – Gerçekleşen” sayfasına yüklenir.")
     sablon = satis.sablon_oku()
-    birimler = satis.birimler(con)
+    birimler = satis.planlama_birimleri(con)       # 17.12.2026: satışı olmayan şube de (alış faturası / personel verisi)
 
     def bos_calisma():
         st.caption("Hiç veri yüklemeden başlamak için.",
-                   help="Öğrenci, personel, gider ve varsayımlar çalışmada elle girilir. Fatura verisi sonradan veri dosyasıyla (JSON) çalışmadaki “Fatura "
+                   help="Öğrenci, personel, gider ve varsayımlar çalışmada elle girilir. Program verisi sonradan veri dosyasıyla (JSON) çalışmadaki “Program "
                         "verisini yükle” düğmesinden eklenebilir; elle girilenler ezilmez.")
         if sablon is None:
             st.warning(f"Kayıt Ücreti şablonu bulunamadı: `{satis.SABLON_YOLU}`.")
@@ -3834,14 +3938,16 @@ def kayit_ucretine_aktar(con, birim, y, sablon):
     st.subheader("Fatura verisiyle hazırlanmış çalışma")
     ufe_tufe_kutusu(con, "aktar")
     st.caption(
-        "Fatura verisi iki yolla kullanılır: (a) hazır Kayıt Ücreti dosyası, (b) veri dosyası.",
+        "Program verisi iki yolla kullanılır: (a) hazır Kayıt Ücreti dosyası, (b) veri dosyası (JSON).",
         help=f"İçeriği: Bütçe Tablosu’ndaki gider tablosu ve aylık dağılım (Bütçe Tablosu'nun çalışma yılı {y - 1}), satış KDV’sinin aylık dağılımı "
              "(391, yeterli veri varsa), Diğer Gelirler önerisi ve satış özeti. (a) Hazır Kayıt Ücreti dosyası bu verilerle açılır. (b) Veri dosyası "
-             "mevcut bir Kayıt Ücreti çalışmasına “Fatura verisini yükle” düğmesiyle uygulanır; elle girdiğiniz değerler ezilmez.")
+             "mevcut bir Kayıt Ücreti çalışmasına “Program verisini yükle” düğmesiyle uygulanır; elle girdiğiniz değerler ezilmez.")
     # yük testi (26.11.2026): veri, veri sürümü değişmedikçe önbellekten; HTML / JSON yalnız tıklanınca üretilir
     veri = nobet_onerisi_ekle(hesapla(vt.veri_surumu(con), "satis", "fatura_verisi", birim, y), birim)
     if birim not in vt.birimler(con):
         st.warning("Bu kurumun alış faturası yüklenmemiş; gider tablosu (mizan) ve aylık dağılım boş gider.")
+    if birim not in satis.birimler(con):
+        st.info("Bu şubenin satış faturası yok: öğrenci sayıları ve ücretler çalışmada elle girilir; gider ve personel verisi dosyaya gelir.")
     satir_391 = any(d["kod"] == satis.KDV_KODU for d in veri["dagilim"])
     if not satir_391:
         st.caption("391 (Hesaplanan KDV) satırı üretilmedi: geçen yılın Eylül–Haziran’ının en az "
@@ -3857,9 +3963,12 @@ def kayit_ucretine_aktar(con, birim, y, sablon):
         else:
             d1.download_button("⬇️ Kayıt Ücreti dosyası (HTML)", lambda: satis.html_e_gom(sablon, veri).encode("utf-8"), type="primary",
                                file_name=satis.dosya_adi(birim, y, "html"), mime="text/html", key="satis_html")
-    d2.download_button("⬇️ Fatura verisi (JSON)", lambda: satis.json_metni(veri).encode("utf-8"),
-                       file_name=satis.dosya_adi(birim, y, "json").replace("Kayit_Ucreti_", "Fatura_Verisi_"),
-                       mime="application/json", key="satis_json")
+    # 17.12.2026: düğme ve dosya adı “Program verisi” (eski adlı Fatura_Verisi_*.json dosyaları da yüklenir – planlama dosya adına değil
+    # içindeki türe bakar)
+    d2.download_button("⬇️ Program verisi (JSON)", lambda: satis.json_metni(veri).encode("utf-8"),
+                       file_name=satis.dosya_adi(birim, y, "json").replace("Kayit_Ucreti_", "Program_Verisi_"),
+                       mime="application/json", key="satis_json",
+                       help="Gider, mizan, aylık dağılım, satış (öğrenci ve ücret) ve personel; açık çalışmayı silmeden güncellemek için çalışmadaki veri yükle düğmesiyle kullanılır.")
 
 
 # ==================================================================== ayarlar
@@ -4575,6 +4684,9 @@ def saat_uyari_kutusu(con):
 
 
 def sayfa_ana(con, surum, durum, f):
+    _ulogo = urun_logo_yolu()
+    if _ulogo:          # ana sayfanın başı: kurulu ürünün logosu (17.12.2026)
+        st.image(str(_ulogo), width=260)
     surum_notu_kutusu(con)
     saat_uyari_kutusu(con)
     yukleme = con.execute(
@@ -4799,8 +4911,7 @@ def kullanici_girisi():
                 "</style>", unsafe_allow_html=True)
     _, orta, _ = st.columns([1, 1.2, 1])
     with orta:
-        if SIMGE.exists():
-            st.image(str(SIMGE), width=72)
+        ana_logo()
         st.subheader(PROGRAM_ADI)
         if k and k.get("degistir"):
             if kys.sifre_degistirme_zorunlu(k):
@@ -4872,8 +4983,7 @@ def ilk_sifre_formu():
                 "</style>", unsafe_allow_html=True)
     _, orta, _ = st.columns([1, 1.6, 1])
     with orta:
-        if SIMGE.exists():
-            st.image(str(SIMGE), width=72)
+        ana_logo()
         st.subheader(PROGRAM_ADI)
         st.info("Programı ilk kez açıyorsunuz. Fatura ve personel bilgileriniz korunsun diye önce bir giriş şifresi belirleyin; program her "
                 "açılışta bu şifreyi soracak.")
@@ -4911,8 +5021,7 @@ def lisans_denetimi():
                 "</style>", unsafe_allow_html=True)
     _, orta, _ = st.columns([1, 2.4, 1])
     with orta:
-        if SIMGE.exists():
-            st.image(str(SIMGE), width=72)
+        ana_logo()
         k = st.session_state.get("kullanici")
         if lisans.kabul_ekrani(st, con, duzey, (k or {}).get("ad") or ("sunucu bilgisayar" if duzey >= 1 else "bu bilgisayar"), gn.kurulu_surum() or ""):
             st.rerun()
@@ -4942,8 +5051,7 @@ def giris_denetimi():
                 "</style>", unsafe_allow_html=True)
     _, orta, _ = st.columns([1, 1.2, 1])
     with orta:
-        if SIMGE.exists():
-            st.image(str(SIMGE), width=72)
+        ana_logo()
         st.subheader(PROGRAM_ADI)
         with st.form("giris_formu"):
             sifre = st.text_input("Şifre", type="password", key="giris_sifre_kutusu")
@@ -5263,10 +5371,17 @@ with ust_kutu:
         kurum_adi = (_sirketler[0] if len(_sirketler) == 1 else f"{len(_sirketler)} şirket") if _sirketler else "Henüz kurum yok"
     else:
         kurum_adi = "Henüz kurum yok"
-    logo = (f'<img src="data:image/png;base64,{base64.b64encode(SIMGE.read_bytes()).decode()}" alt="">'
-            if SIMGE.exists() else "")
-    st.markdown(f'<div class="fo-ust">{logo}<div><p class="fo-baslik">{PROGRAM_ADI}</p>'
-                f'<p class="fo-kurum">{html.escape(kurum_adi)}</p></div></div>', unsafe_allow_html=True)
+    _ulogo = urun_logo_yolu()
+    if _ulogo:          # ürün logosu (adı içinde); altında kurum adı
+        st.markdown(f'<div class="fo-ust-logo" style="padding:.1rem .3rem .3rem .3rem"><img src="data:image/png;base64,'
+                    f'{base64.b64encode(_ulogo.read_bytes()).decode()}" alt="{html.escape(PROGRAM_ADI)}" title="{html.escape(PROGRAM_ADI)}" '
+                    f'style="width:100%;max-width:230px;height:auto;display:block">'
+                    f'<p class="fo-kurum">{html.escape(kurum_adi)}</p></div>', unsafe_allow_html=True)
+    else:               # logo dosyası yok: simge + yazılı ad (önceki görünüm)
+        logo = (f'<img src="data:image/png;base64,{base64.b64encode(SIMGE.read_bytes()).decode()}" alt="">'
+                if SIMGE.exists() else "")
+        st.markdown(f'<div class="fo-ust">{logo}<div><p class="fo-baslik">{PROGRAM_ADI}</p>'
+                    f'<p class="fo-kurum">{html.escape(kurum_adi)}</p></div></div>', unsafe_allow_html=True)
 # ---------------------------------------------------------------- menü sadeleştirme
 # Sık kullanılanlar: kullanıcının sabitlediği sayfalar menünün üstünde (kişiye özel; girişsiz kipte bilgisayara özel).
 SIK_EN_COK = 6

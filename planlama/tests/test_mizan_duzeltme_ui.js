@@ -17,6 +17,8 @@ async function ac(sayfa, depo) {
     beforeParse(win) { if (depo) win.localStorage.setItem(depo[0], depo[1]); } });
   const w = dom.window; w.confirm = () => true; w.alert = (m) => errors.push('alert: ' + m);
   await new Promise((r) => setTimeout(r, 250));
+  // mizan düzeltmesinin eski yöntemdeki (kalem büyümesi) sonuçları sınanır; enflasyon + öğrenci endeksi (17.12.2026) test_gider_endeks.js'te
+  w.eval(`DEFAULTS.params.giderYontem = 'eski'; SAMPLE.params.giderYontem = 'eski'; S.params.giderYontem = 'eski'; touch();`);
   return { w, errors, ev: (c) => w.eval(c), J: (c) => JSON.parse(w.eval(`JSON.stringify(${c})`)) };
 }
 

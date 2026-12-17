@@ -464,6 +464,112 @@ def isyeri_esleme(con):
     return dict(con.execute("SELECT isyeri, birim FROM isyeri_sube"))
 
 
+# ---------------------------------------------------------------- kişi → şube (17.12.2026)
+# Kurumun bütün şubeleri tek SGK işyeriyle beyan ediliyorsa işyeri → şube eşlemesi bütün personeli tek şubeye yazar. Kişi bazında şube
+# ataması bunu düzeltir. KALICI ANAHTAR: kısaltılmış ad + meslek kodu ("Örn.. Kiş..|2341.04"). TC / sicil no ya da onlardan türetilmiş
+# bir özet KULLANILMAZ (türevi de saklanmaz – 11 haneli sayı tuzlu özetten bile denenerek bulunur). Anahtar zaten
+# kayıtlı sütunlardan çıktığı için eski beyanname satırları da atamaya göre güncellenir. Aynı kısaltılmış ad ve meslek kodundaki iki
+# kişi tek satırda görünür, birlikte atanır (ekranda sayısı yazar).
+KISI_SUBE_TABLOSU = "CREATE TABLE IF NOT EXISTS kisi_sube (anahtar TEXT PRIMARY KEY, birim TEXT NOT NULL)"
+
+
+def kisi_anahtari(ad, meslek):
+    return f"{ad or ''}|{meslek or ''}"
+
+
+def kisi_sube_esleme(con):
+    """Kullanıcının kişi bazında seçtiği şubeler: {anahtar: şube}."""
+    try:
+        return dict(con.execute("SELECT anahtar, birim FROM kisi_sube"))
+    except Exception:          # noqa: BLE001 – tablo yoksa (çok eski veritabanı) atama yok
+        return {}
+
+
+def birimleri_uygula(con, commit=True):
+    """Bütün çalışan satırlarının şubesini yeniden yazar: kişinin atanmış şubesi, yoksa işyerinin şubesi (işyeri eşlenmemişse satır
+    olduğu gibi kalır). Maliyet hesabı (işveren payı, teşvik, istisna / tazminat payı) satır bazında olduğu için değişmez; yalnız
+    maliyetin yazıldığı şube değişir. Dönen: değişen satır sayısı."""
+    isy, ks = isyeri_esleme(con), kisi_sube_esleme(con)
+    degisen = []
+    for rid, ad, meslek, isyeri, birim in con.execute("SELECT rowid, ad, meslek, isyeri, birim FROM muhtasar_calisan").fetchall():
+        hedef = ks.get(kisi_anahtari(ad, meslek)) or isy.get(isyeri) or birim
+        if hedef != birim:
+            degisen.append((hedef, rid))
+    con.executemany("UPDATE muhtasar_calisan SET birim = ? WHERE rowid = ?", degisen)
+    if commit:
+        con.commit()
+    return len(degisen)
+
+
+def kisi_sube_yaz(con, secimler):
+    """secimler: {anahtar: şube | None}. None / boş ya da işyerinin şubesiyle aynı seçim atamayı kaldırır (kişi işyerinin şubesini
+    izler); farklı şube saklanır ve sonraki her beyannamede aynı kişiye kendiliğinden uygulanır. Listede olmayan kişilere dokunulmaz.
+    Dönen: değişen çalışan satırı sayısı."""
+    varsayilan = {r["anahtar"]: r["varsayilan"] for r in kisi_listesi(con).to_dict("records")}
+    for anahtar, birim in secimler.items():
+        birim = (birim or "").strip() if isinstance(birim, str) else None
+        if not birim or birim == varsayilan.get(anahtar):
+            con.execute("DELETE FROM kisi_sube WHERE anahtar = ?", [anahtar])
+        else:
+            con.execute("INSERT OR REPLACE INTO kisi_sube (anahtar, birim) VALUES (?, ?)", [anahtar, birim])
+    return birimleri_uygula(con)
+
+
+def sube_hedefleri(con, kurumlar=()):
+    """Kişi → şube hedef listesi (17.12.2026): bütün kurum / şube adları – şube tanımları (Veri › Kurum bilgileri › Şubeler),
+    personelin bugünkü birimleri ve fatura birimleri (kurumlar). "Şubesi belirsiz" adlar listelenmez."""
+    import sube as sb
+    adlar = set(kurumlar or ())
+    for sorgu in ("SELECT DISTINCT sube FROM sube_kurallari WHERE sube IS NOT NULL AND sube <> ''",
+                  "SELECT DISTINCT birim FROM muhtasar_calisan WHERE birim IS NOT NULL AND birim <> ''"):
+        try:
+            adlar |= {r[0] for r in con.execute(sorgu)}
+        except Exception:          # noqa: BLE001 – tablo yoksa (eski / boş veritabanı)
+            pass
+    return sorted(a for a in adlar if a and not str(a).startswith(sb.BELIRSIZ_ONEK))
+
+
+def kisi_listesi(con):
+    """Beyannamelerde geçen kişiler (kişi → şube ekranı): [anahtar, ad, meslek, meslek_adi, isyeri, varsayilan (işyerinin şubesi),
+    sube (geçerli şube), atandi, son_ay ('YYYY-AA', kişinin görüldüğü son beyanname), ayni_ad (son beyannamesinde bu anahtarlı kişi
+    sayısı), son_beyanname (kişi en son beyannamede var mı)]. Kimlik numarası yoktur."""
+    cols = ["anahtar", "ad", "meslek", "meslek_adi", "isyeri", "varsayilan", "sube", "atandi", "son_ay", "ayni_ad", "son_beyanname"]
+    df = pd.read_sql_query("SELECT c.muhtasar_id, c.kisi, c.ad, c.meslek, c.isyeri, m.yil * 100 + m.ay AS donem "
+                           "FROM muhtasar_calisan c JOIN muhtasar m ON m.id = c.muhtasar_id", con)
+    if df.empty:
+        return pd.DataFrame(columns=cols)
+    df["anahtar"] = [kisi_anahtari(a, m) for a, m in zip(df["ad"], df["meslek"])]
+    isy, ks = isyeri_esleme(con), kisi_sube_esleme(con)
+    en_son = int(df["donem"].max())
+    df = df.sort_values(["donem", "muhtasar_id"])
+    son = df.groupby("anahtar").tail(1).set_index("anahtar")
+    son_satir = df.merge(son[["donem", "muhtasar_id"]].reset_index(), on=["anahtar", "donem", "muhtasar_id"])
+    ayni = son_satir.groupby("anahtar")["kisi"].nunique()
+    r = pd.DataFrame({"anahtar": son.index, "ad": son["ad"].values, "meslek": son["meslek"].values, "isyeri": son["isyeri"].values})
+    r["meslek_adi"] = [meslek_adi(k) or "" for k in r["meslek"]]
+    r["varsayilan"] = r["isyeri"].map(isy)
+    r["atandi"] = r["anahtar"].isin(list(ks))
+    r["sube"] = [ks.get(a) or v for a, v in zip(r["anahtar"], r["varsayilan"])]
+    d = son["donem"].astype(int)
+    r["son_ay"] = [f"{x // 100}-{x % 100:02d}" for x in d.values]
+    r["ayni_ad"] = r["anahtar"].map(ayni).fillna(1).astype(int)
+    r["son_beyanname"] = (d.values == en_son)
+    return r.sort_values(["son_beyanname", "isyeri", "ad"], ascending=[False, True, True]).reset_index(drop=True)[cols]
+
+
+def isyeri_dagilimi(con):
+    """İşyeri başına özet (son beyannamedeki kişiler): {isyeri: {"kisi", "atanmamis", "subeler": {şube: kişi}, "varsayilan"}}.
+    Bir işyerinin kişileri birden çok şubedeyse "subeler" birden çok anahtar taşır."""
+    k = kisi_listesi(con)
+    k = k[k["son_beyanname"]]
+    sonuc = {}
+    for isyeri, g in k.groupby("isyeri"):
+        sonuc[isyeri] = {"kisi": int(g["ayni_ad"].sum()), "atanmamis": int(g.loc[~g["atandi"], "ayni_ad"].sum()),
+                         "subeler": {s: int(n) for s, n in g.groupby("sube")["ayni_ad"].sum().items()},
+                         "varsayilan": g["varsayilan"].iloc[0]}
+    return sonuc
+
+
 def meslek_esleme(con):
     return dict(con.execute("SELECT meslek, grup FROM meslek_grup"))
 
@@ -548,7 +654,8 @@ def meslek_tablosu(con):
 
 # ---------------------------------------------------------------- kayıt
 def ice_aktar(con, b, durum, isyeri_birim, kira_birimi=None):
-    """Beyannameyi kaydeder. isyeri_birim: {işyeri sıra no: kurum / şube} (bütün işyerleri eşlenmiş olmalı).
+    """Beyannameyi kaydeder. isyeri_birim: {işyeri sıra no: kurum / şube} (bütün işyerleri eşlenmiş olmalı). Kişi bazında şube
+    ataması (`kisi_sube`) olan kişinin satırı atanmış şubeye yazılır.
     Aynı vergi no ve dönem varsa yerine yazılır; kesin beyannamenin üzerine ön veri yazılamaz.
     Dönen: {"id", "onceki": önceki toplam maliyet ya da None, "yerine": bool}"""
     eksik = [i for i in b["isyerleri"] if not isyeri_birim.get(i)]
@@ -573,11 +680,12 @@ def ice_aktar(con, b, durum, isyeri_birim, kira_birimi=None):
         [b["vkn"], b["unvan"], b["yil"], b["ay"], durum, b.get("dosya"), datetime.now().isoformat(timespec="seconds"),
          kira_birimi, json.dumps(ozet, ensure_ascii=False)])
     mid = cur.lastrowid
+    ks = kisi_sube_esleme(con)        # kişi bazında şube ataması işyerinin şubesinden önce gelir (sonraki aylarda kendiliğinden)
     alanlar = ["kisi", "isyeri", "belge", "kanun", "ad", "gun", "ucret", "ikramiye", "meslek", "giris", "cikis", "cikis_neden",
                "eksik_gun", "eksik_neden", "gv_matrah", "gv_kesinti", "dv_kesinti", "hizmet_yil", "hizmet_ay"]
     con.executemany(
         f"INSERT INTO muhtasar_calisan (muhtasar_id, birim, {', '.join(alanlar)}) VALUES (?, ?, {', '.join('?' for _ in alanlar)})",
-        [[mid, isyeri_birim[c["isyeri"]]] + [c[a] for a in alanlar] for c in b["calisanlar"]])
+        [[mid, ks.get(kisi_anahtari(c["ad"], c["meslek"])) or isyeri_birim[c["isyeri"]]] + [c[a] for a in alanlar] for c in b["calisanlar"]])
     con.executemany("INSERT INTO muhtasar_odeme (muhtasar_id, kod, gayrisafi, kesinti, tarih) VALUES (?, ?, ?, ?, ?)",
                     [[mid, o["kod"], o["gayrisafi"], o["kesinti"], o["tarih"]] for o in b["odemeler"]])
     con.commit()

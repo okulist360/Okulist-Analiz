@@ -266,13 +266,20 @@ def _goc_8_sube_tanimlari(con):
             con.execute(f"ALTER TABLE {tablo} ADD COLUMN sube_metin TEXT")
 
 
+def _goc_9_kisi_sube(con):
+    """Kişi bazında şube ataması (17.12.2026): yalnız `kisi_sube` tablosunu ekler; hiçbir çalışan satırı değişmez."""
+    import muhtasar
+    con.execute(muhtasar.KISI_SUBE_TABLOSU)
+
+
 GOCLER = [(4, "okunan dosya yolları özete çevrilir (kişisel veri)", _goc_4_okunan_dosya_ozeti),
           (5, "fatura satırı metinlerinden kimlik numarası ve öğrenci adı çıkarılır (kişisel veri)", _goc_5_satir_metinleri),
           (6, "beyanname dosya adı güvenli etikete çevrilir (kişisel veri); meslek kodu → görev tablosu", _goc_6_muhtasar_dosya_ve_gorev),
           (7, "şube kuralı ve şube adayı tabloları, fatura imza sütunu (eski kurallar aktarılmaz; şubeler faturalardan önerilir)",
            _goc_7_sube_kurallari),
           (8, "şube tanımına adres, fatura serisi ve firma → şube tabloları, fatura başına kurum tarafı metin (şubeler kurumun tanımıyla)",
-           _goc_8_sube_tanimlari)]
+           _goc_8_sube_tanimlari),
+          (9, "kişi bazında personel şube ataması tablosu (tek SGK işyeriyle beyan edilen şubeler)", _goc_9_kisi_sube)]
 SURUM = goc.son_surum(GOCLER, 3)
 try:      # ekranda görünen sürüm: dağıtım / paket araçları surum.txt'yi yazar (geliştirme klasöründe yoktur)
     PROGRAM_SURUMU = (KLASOR / "surum.txt").read_text(encoding="utf-8").strip() or "geliştirme"
@@ -390,6 +397,8 @@ CREATE TABLE IF NOT EXISTS muhtasar_calisan (
     gv_matrah REAL, gv_kesinti REAL, dv_kesinti REAL, hizmet_yil INTEGER, hizmet_ay INTEGER);
 CREATE TABLE IF NOT EXISTS muhtasar_odeme (muhtasar_id INTEGER, kod TEXT, gayrisafi REAL, kesinti REAL, tarih TEXT);
 CREATE TABLE IF NOT EXISTS isyeri_sube (isyeri TEXT PRIMARY KEY, birim TEXT NOT NULL);
+-- Kişi → şube (yapı 9): anahtar = kısaltılmış ad + "|" + meslek kodu (muhtasar.kisi_anahtari); kimlik numarası ya da türevi YOK.
+CREATE TABLE IF NOT EXISTS kisi_sube (anahtar TEXT PRIMARY KEY, birim TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meslek_grup (meslek TEXT PRIMARY KEY, grup TEXT NOT NULL);
 -- Meslek kodu → planlamadaki görev / branş (yapı 6). Yalnız kullanıcının öneriden FARKLI seçimi durur ('' = bilerek boş).
 CREATE TABLE IF NOT EXISTS meslek_gorev (meslek TEXT PRIMARY KEY, gorev TEXT NOT NULL DEFAULT '');
@@ -1000,7 +1009,8 @@ def birim_adini_tasi(con, eski, yeni, vkn=None):
         con.execute("UPDATE faturalar SET birim = ? WHERE birim = ? AND alici_vkn = ?", [yeni, eski, vkn])
         con.execute("UPDATE satis_faturalar SET birim = ? WHERE birim = ? AND satici_vkn = ?", [yeni, eski, vkn])
     for tablo, sutun in (("faturalar", "birim"), ("satirlar", "birim"), ("kurum_bilgileri", "birim"), ("satis_faturalar", "birim"),
-                         ("muhtasar_calisan", "birim"), ("muhtasar", "kira_birimi"), ("isyeri_sube", "birim"), ("personel_ek", "birim"),
+                         ("muhtasar_calisan", "birim"), ("muhtasar", "kira_birimi"), ("isyeri_sube", "birim"), ("kisi_sube", "birim"),
+                         ("personel_ek", "birim"),
                          ("kayit_takip", "birim"), ("butce_planlari", "birim")):
         if vkn and tablo in ("faturalar", "satirlar", "satis_faturalar"):
             continue
@@ -1016,7 +1026,7 @@ YEDEK_KLASORU = VERI_KLASORU / "yedek"
 YEDEK_TABLOLARI = ["kurum_bilgileri", "kalem_gruplari", "ek_gruplar", "ikaz_durum",
                    "kurum_adlari", "sube_kurallari", "sube_serileri", "sube_firmalari", "kapasite_kurallari", "vuk_sinirlari",
                    "butce_esleme", "fatura_durum",
-                   "butce_planlari", "kayit_takip", "isyeri_sube", "meslek_grup", "meslek_gorev", "odeme_kodlari", "isveren_oranlari", "yil_parametreleri",
+                   "butce_planlari", "kayit_takip", "isyeri_sube", "kisi_sube", "meslek_grup", "meslek_gorev", "odeme_kodlari", "isveren_oranlari", "yil_parametreleri",
                    "personel_ek", "satir_grup", "satir_haric", "ikaz_kurallari", "fatura_kayit"]
 YEDEK_SAKLAMA = 30  # gün
 # Yedeğe giren ayarlar (ayar tablosundaki anahtarlar)
@@ -1054,7 +1064,7 @@ def _yedek_bos(veri):
         t[ad]["satirlar"] for ad in ("kurum_bilgileri", "kalem_gruplari", "ek_gruplar",
                                      "ikaz_durum", "kurum_adlari", "sube_kurallari", "sube_serileri", "sube_firmalari", "butce_esleme",
                                      "fatura_durum", "butce_planlari",
-                                     "kayit_takip", "personel_ek", "meslek_grup", "meslek_gorev", "isyeri_sube") if ad in t))
+                                     "kayit_takip", "personel_ek", "meslek_grup", "meslek_gorev", "isyeri_sube", "kisi_sube") if ad in t))
 
 
 def yedekle(con):
@@ -1198,6 +1208,9 @@ def _geri_yukle(con, veri):
         satis.yeniden_siniflandir(con, kaydet=False)
     durumlari_uygula(con)
     yeniden_grupla(con, bildir=False)
+    if "kisi_sube" in veri["tablolar"] or "isyeri_sube" in veri["tablolar"]:
+        import muhtasar
+        muhtasar.birimleri_uygula(con, commit=False)      # personel satırları geri yüklenen kişi / işyeri → şube seçimine göre
 
 
 # -------------------------------------------------------------------- gruplar

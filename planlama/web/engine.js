@@ -49,6 +49,20 @@ const Engine = (function () {
     if (!m.orj) return !blank(m.kod) && s.some((k) => !blank(m[k]));
     return mizanKodDegisti(m) || s.some((k) => mizanHucreDegisti(m, k));
   };
+  // ------------------------------------------------------------------ aylık enflasyon (kayan 12 ay) – / karar 17.12.2026
+  // Yıl sonu oranları aylık bileşik artışa çevrilir: (1 + yıllık oran)^(1/12). Bir takvim ayının artışı (geçen yılın aynı ayına göre), aradaki
+  // 12 ayın düştüğü takvim yıllarının oranlarıyla bulunur: ayKat(yıl, ay) = (1 + oran(yıl − 1))^((12 − ay) / 12) × (1 + oran(yıl))^(ay / 12).
+  // Oranlar Varsayımlar'daki MEVCUT kutulardan (yeni kutu yok): bütçe yılı Y'den önceki yıllar = "(ÜFE + TÜFE) / 2 – MEB artış sınırı dayanağı"
+  // (P.tefeTufe; boşsa Y oranı), Y = "Yıllık enflasyon tahmini – Y" (P.enflasyon), Y + 1 ve sonrası = "Yıllık enflasyon tahmini – Y+1"
+  // (P.enflasyon2; boşsa Y oranı – bugünkü kural). Kira ve işletme giderleri bu tek işlevi kullanır (P.giderYontem === 'endeks').
+  const yilOran = (P, Y, yil) => {
+    if (yil >= Y + 1) return blank(P.enflasyon2) ? N(P.enflasyon) : N(P.enflasyon2);
+    if (yil === Y) return N(P.enflasyon);
+    return blank(P.tefeTufe) ? N(P.enflasyon) : N(P.tefeTufe);
+  };
+  const ayKat = (P, Y, yil, ay) => Math.pow(1 + yilOran(P, Y, yil - 1), (12 - ay) / 12) * Math.pow(1 + yilOran(P, Y, yil), ay / 12);
+  // dönem ayı i (0 = Eylül … 11 = Ağustos), dönem bas yılının Eylül'ünde başlar → takvim yılı ve ayı
+  const donemAyi = (bas, i) => (i < 4 ? [bas, 9 + i] : [bas + 1, i - 3]);
   // mizanDuzeltme(S, kod): fatura verili hesap kodunun (alt hesaplar dahil) mizandan gelen katkısı.
   //   'kendi' → kodun dolu satırı varsa {yerine: true, c, d, e} mizan toplamı (faturanın yerine), yoksa null (faturadan);
   //   'program' → değişen satır varsa {c, d, e} fark: hücre farkları + elle satırlar (ilave), yoksa null.
@@ -353,10 +367,13 @@ const Engine = (function () {
     // ayında kira × (1 + önceki 12 ayın aylık oranları toplamı), tam TL'ye yuvarlanır; 12 ay sonra yeniden artar. Mevcut kira bütçe yılından
     // önceki Aralık'ın kirasıdır. Artış ayı boşsa kira artmaz (uyarı). Kira boşsa hesap birebir eskisi gibi.
     const kiraYilOran = (b) => (b <= 0 ? (blank(P.tefeTufe) ? N(P.enflasyon) : N(P.tefeTufe)) : (b <= 12 ? N(P.enflasyon) : (blank(P.enflasyon2) ? N(P.enflasyon) : N(P.enflasyon2))));
+    const endeks = P.giderYontem === 'endeks', BY = N(S.meta.butceYili);
+    // endeks yönteminde (17.12.2026) kira artışı = önceki 12 ayın aylık bileşik artışı (ortak ayKat işlevi); bordro ayı m = b − 1'in takvim karşılığı
+    const kiraKat12 = (b) => { const m = b - 1, yil = BY + Math.floor((m - 1) / 12), ay = (((m - 1) % 12) + 12) % 12 + 1; return ayKat(P, BY, yil, ay) - 1; };
     const kiraTakvim = (k0, ay) => {
       const k = []; let cur = k0;
       for (let b = 1; b <= 20; b++) {
-        if (ay > 0 && (b === ay || b === ay + 12)) { let o = 0; for (let m = b - 12; m < b; m++) o += kiraYilOran(m) / 12; cur = xround(cur * (1 + o), 0); }
+        if (ay > 0 && (b === ay || b === ay + 12)) { let o = 0; if (endeks) o = kiraKat12(b); else for (let m = b - 12; m < b; m++) o += kiraYilOran(m) / 12; cur = xround(cur * (1 + o), 0); }
         k.push(cur);
       }
       return k;
@@ -547,6 +564,10 @@ const Engine = (function () {
       if (o.O > N(P.saatMax2)) t += '⚠ Toplam ders saati ' + N(P.saatMax2) + ' saati aşıyor. ';
       else if (o.O > N(P.saatMax1)) t += 'Toplam ders saati ' + N(P.saatMax1) + ' saati aşıyor (istisnai sınır). ';
       if (o.P > N(P.ekDersMax)) t += 'Ek ders saati ' + N(P.ekDersMax) + ' saatini aşıyor. ';
+      // beyanname neti toplamdır (temel ücret + ek ders + yan haklar; 17.12.2026): mevcut net boşken öneri kullanılıyor ve ek ders / ek ödeme
+      // de giriliyorsa ek ders iki kez sayılabilir – hesap değişmez, yalnız görünür uyarı
+      o.ekDersCift = !!(o.active && blank(p.mevcutNet) && o.netOneri && (N(o.P) > 0 || N(p.digerEk) > 0));
+      if (o.ekDersCift) t += '⚠ Beyanname neti ek ders ve yan haklar dahil; ek dersi ayrıca girdiyseniz mevcut neti ek derssiz yazın. ';
       if (o.zamSayisiElle) t += 'Zam: ' + (o.zamAyi || '—') + ', ' + (o.ikinciZam ? 'iki zam' : 'tek zam') + ' (elle). ';
       if (o.ikinciZamDisarida) t += 'İkinci zam bütçe dönemine düşmez, maliyete etkisi yok. ';
       o.uyari = t; o.sev = t.indexOf('⛔') >= 0 ? 'hata' : (t.indexOf('⚠') >= 0 ? 'uyari' : (t ? 'bilgi' : ''));
@@ -594,9 +615,95 @@ const Engine = (function () {
     // sütundan biri elle yazılmışsa eski (ayrıntılı) yol geçerlidir.
     const fg = (S.fatura && S.fatura.gider && Array.isArray(S.fatura.gider.kalemler)) ? S.fatura.gider : null;
     const fgKod = {}; if (fg) fg.kalemler.forEach((k) => { if (k && typeof k === 'object') fgKod[String(k.kod)] = k; });
+    // Öğrenci endeksi (17.12.2026): bu yıl artışı = bu yıl öğrenci ÷ geçen yıl − 1 (aynı kaynaktan: Okulist Analiz satış faturalarında son tam
+    // ayın eğitim faturası adedi ÷ geçen yılın aynı ayı); bütçe yılı artışı = Öğrenci sayfasının bütçe yılı toplamı ÷ mevcut öğrenci − 1. Geçen
+    // yıl sayısı yoksa bu yılın öğrenci etkisi 0 (bilgi notu). Kalemde etki = 1 + değişen pay × artış.
+    const ogrE = (() => {
+      const mevcut = sum(S.ogr.map((r) => N(r.mevcut)));
+      const sat = S.fatura && S.fatura.satis, ay = sat && sat.ogrenciAy;
+      const bul = (a) => { const x = (sat && Array.isArray(sat.aylar) ? sat.aylar : []).find((m) => m && m.ay === a); return x ? N(x.ogrenci) : 0; };
+      let bu = 0, gecen = 0, gAy = null;
+      if (ay && /^\d{4}-\d{2}$/.test(ay)) { gAy = (Number(ay.slice(0, 4)) - 1) + ay.slice(4); bu = bul(ay); gecen = bul(gAy); }
+      return { mevcut, butce: ogrToplam, bu, gecen, ay: ay || null, gecenAy: gAy, artisBu: bu > 0 && gecen > 0 ? bu / gecen - 1 : 0, gecenYok: !(bu > 0 && gecen > 0),
+        artisBy: mevcut > 0 && ogrToplam > 0 ? ogrToplam / mevcut - 1 : 0 };      // bütçe yılı öğrencisi girilmediyse etki 0
+    })();
+    const igSapma = [];
+    // Endeks yöntemi: bu yıl (Eylül Y−1 – Ağustos Y) = netleşen aylar + geçen yılın kalan ayları × ayKat × öğrenci etkisi; bütçe yılı = bu yılın her
+    // ayı × ayKat × bütçe yılı öğrenci etkisi (kalemin aylık dağılımı ağırlıktır). Kaleme özel oran bütün yıla yalnız o; bütçe kararı önce gelir.
+    const endeksIg = (o, r, a) => {
+      const dp = blank(r.degisken) ? 0 : N(r.degisken), etBu = 1 + dp * ogrE.artisBu, etBy = 1 + dp * ogrE.artisBy, n = a.n;
+      const katBu = (i) => { const [y, m] = donemAyi(BY - 1, i); return ayKat(P, BY, y, m); };
+      const katBy = (i) => { const [y, m] = donemAyi(BY, i); return ayKat(P, BY, y, m); };
+      const G = []; let kalanBaz = 0, kalanTah = 0;
+      for (let i = 0; i < 12; i++) {
+        if (a.yeni) G.push(a.yeniTop / 12);
+        else if (i < n) G.push(a.bu[i]);
+        else if (a.tek) G.push(0);
+        else { const t = a.gecen[i] * katBu(i) * etBu; G.push(t); kalanBaz += a.gecen[i]; kalanTah += t; }
+      }
+      o.Gay = G; o.G = xround(sum(G), 0);
+      o.F = kalanBaz !== 0 ? kalanTah / kalanBaz - 1 : null;          // kalan ayların beklenen artışı (enflasyon + öğrenci etkisi)
+      o.etkiBu = etBu; o.etkiBy = etBy; o.degisenPay = dp;
+      o.enfOzel = !blank(r.enf);
+      const byTop = sum(G.map((g, i) => g * katBy(i)));
+      const sG = sum(G);
+      o.enf = o.enfOzel ? N(r.enf) : (sG !== 0 ? byTop / sG - 1 : sum([...Array(12).keys()].map((i) => katBy(i) - 1)) / 12);     // etkin yıllık oran
+      o.H = xround(o.enfOzel ? o.G * (1 + o.enf) * etBy : byTop * etBy, 0);
+      // Kontrol (madde 6): kalemin gerçek değişimi (bu dönem ÷ geçen yılın aynı ayları) beklenenden ±25 puandan çok saparsa uyarı
+      const D0 = sum(a.gecen.slice(0, n)), E0 = sum(a.bu.slice(0, n));
+      o.sapma = null;
+      if (!a.yeni && !a.tek && n > 0 && D0 > 0 && E0 > 0) {
+        const bek = sum(a.gecen.slice(0, n).map((g, i) => g * katBu(i) * etBu)) / D0 - 1, ger = E0 / D0 - 1;
+        if (Math.abs(ger - bek) > 0.25) { o.sapma = { gercek: ger, beklenen: bek }; igSapma.push(String(r.kod)); }
+      }
+    };
+    // 12 aylık dilim: toplamı hedef olacak biçimde ölçekler (taban sıfırsa eşit dağıtır); yalnız i0 ile i1 arası, i1 hariç
+    const olcekle = (dizi, i0, i1, hedef) => {
+      const out = dizi.slice(); const t = sum(out.slice(i0, i1)), k = i1 - i0;
+      for (let i = i0; i < i1; i++) out[i] = Math.abs(t) > 1e-9 ? out[i] * hedef / t : (k > 0 ? hedef / k : 0);
+      return out;
+    };
+    const aylikDizi = (x) => (Array.isArray(x) && x.length === 12 ? x.map(N) : null);
     const igRows = S.ig.map((r) => {
       const o = { tip: r.tip, kod: r.kod, ad: r.ad };
-      if (r.tip === 'veri') {
+      if (r.tip === 'veri' && endeks) {
+        const mz = (S.mizan && S.mizan.length) ? true : false;
+        const elle = !blank(r.c) || !blank(r.d) || !blank(r.e) || !blank(r.da) || !blank(r.ea);
+        const fk = (!elle && fg) ? fgKod[String(r.kod)] : null;
+        let a;
+        if (fk) {
+          const n = Math.max(0, Math.min(12, xround(N(fg.gercekAy), 0)));
+          o.kaynak = 'fatura';
+          let md = mizanDuzeltme(S, String(r.kod));
+          o.mizanElle = !!md; o.mizanYerine = !!(md && md.yerine);
+          if (md && md.yerine) md = { c: md.c - N(fk.gecenDonem), d: md.d - N(fk.gecenAyni), e: md.e - N(fk.gercek) };
+          o.C = N(fk.gecenDonem) + (md ? md.c : 0); o.D = N(fk.gecenAyni) + (md ? md.d : 0); o.E = N(fk.gercek) + (md ? md.e : 0); o.DA = 0; o.EA = 0;
+          o.kalan = N(fk.gecenKalan) + (md ? md.c - md.d : 0); o.buyumeKaynak = fk.buyumeKaynak || null; o.kalemBuyume = null;
+          // aylık tutarlar (fatura verisi gecenAylik / buAylik); eski veri dosyasında yoksa dönem tutarları aylara eşit dağıtılır
+          const ga = aylikDizi(fk.gecenAylik) || Array(12).fill(0), ba = aylikDizi(fk.buAylik) || Array(12).fill(0);
+          const gecen = olcekle(olcekle(ga, 0, n, o.D), n, 12, o.kalan), bu = olcekle(ba, 0, n, o.E);
+          const yeni = o.C === 0 && o.E > 0 && n > 0 && o.buyumeKaynak !== 'tek_seferlik';
+          a = { n, gecen, bu, tek: o.buyumeKaynak === 'tek_seferlik', yeni, yeniTop: yeni ? o.E * 12 / n : 0 };
+          if (a.tek) o.buyumeKaynak = 'tek_seferlik'; else if (yeni) o.buyumeKaynak = 'yeni'; else o.buyumeKaynak = 'endeks';
+        } else {
+          o.kaynak = elle ? 'elle' : (mz ? 'mizan' : 'bos');
+          const C = blank(r.c) ? (mz ? mizanSum(r.kod, 'c') : 0) : N(r.c);
+          const D = blank(r.d) ? (mz ? mizanSum(r.kod, 'd') : 0) : N(r.d);
+          const E = blank(r.e) ? (mz ? mizanSum(r.kod, 'e') : 0) : N(r.e);
+          // Ağustos sütunları gösterilir ama hesaba girmez (yeni yöntem)
+          o.C = C; o.D = D; o.E = E; o.kalan = Math.max(0, C - D);
+          o.DA = blank(r.da) ? (mz ? mizanSum(r.kod, 'da') : 0) : N(r.da); o.EA = blank(r.ea) ? (mz ? mizanSum(r.kod, 'ea') : 0) : N(r.ea);
+          // mizan / ayrıntılı giriş: Eylül–Kasım (3 ay) gerçekleşen, geçen yılın kalan 9 ayı eşit; Ağustos sütunları artık kullanılmaz
+          const gecen = Array(12).fill(0).map((_, i) => (i < 3 ? D / 3 : o.kalan / 9)), bu = Array(12).fill(0).map((_, i) => (i < 3 ? E / 3 : 0));
+          const yeni = C === 0 && E > 0;
+          a = { n: 3, gecen, bu, tek: false, yeni, yeniTop: E * 4 };
+          o.buyumeKaynak = yeni ? 'yeni' : 'endeks';
+        }
+        endeksIg(o, r, a);
+        o.kitapNot = false;
+        o.J = !blank(r.karar) ? N(r.karar) : o.H;
+        o.pay = (dag[r.dagitim] || [0, 0, 0]).slice(); o.kalem = r.kalem;
+      } else if (r.tip === 'veri') {
         const mz = (S.mizan && S.mizan.length) ? true : false;
         const elle = !blank(r.c) || !blank(r.d) || !blank(r.e) || !blank(r.da) || !blank(r.ea);
         const fk = (!elle && fg) ? fgKod[String(r.kod)] : null;
@@ -658,6 +765,10 @@ const Engine = (function () {
     ['C', 'D', 'E', 'DA', 'EA', 'G', 'H'].forEach((k) => { igTop[k] = sumRowsK(6, 49, k); });
     igTop.enfOzel = igRows.filter((r) => r.tip === 'veri' && r.enfOzel).length;
     igTop.kitapNot = igRows.some((r) => r.kitapNot);
+    igTop.endeks = endeks; igTop.ogr = ogrE; igTop.sapma = igSapma;
+    // açıklama satırı: bütçe yılının Eylül–Aralık ve Ocak–Ağustos aylarının ortalama aylık enflasyonu (kayan 12 ay)
+    igTop.enfEA = sum([0, 1, 2, 3].map((i) => { const [y, m] = donemAyi(BY, i); return ayKat(P, BY, y, m) - 1; })) / 4;
+    igTop.enfOA = sum([4, 5, 6, 7, 8, 9, 10, 11].map((i) => { const [y, m] = donemAyi(BY, i); return ayKat(P, BY, y, m) - 1; })) / 8;
     R.ig = { rows: igRows, top: igTop };
 
     // ------------------------------------------------------------------ ücret motoru: temel sütunlar
@@ -897,7 +1008,7 @@ const Engine = (function () {
     // (1 + 4/12 × enflasyon + 8/12 × sonraki yıl enflasyonu + 0,30). Geçen yıl yemeği boş / 0 olan sınıfta sınır yok. Sınırı aşan kısım geçen
     // yıl etüdü 0 olan (tavansız) etüde eklenir; tavansız etüt yoksa yemek sınırı mecburen aşar, uyarı yazılır. Elle yazılan yemeğe / etüde dokunulmaz.
     const enf1 = N(P.enflasyon), enf2 = blank(P.enflasyon2) ? enf1 : N(P.enflasyon2);
-    const yemekSinirOran = 4 / 12 * enf1 + 8 / 12 * enf2 + 0.3;
+    const yemekSinirOran = 4 / 12 * enf1 + 8 / 12 * enf2 + 0.3;     // kural – gider endeksine bağlanmadı (17.12.2026)
     const yemekSinir = (i) => (N(ilan[i][3]) > 0 ? rounddown(N(ilan[i][3]) * (1 + yemekSinirOran)) : 0);
     const paketDagit = (o, i, Pg, Tg, yt, f, ys) => {
       const kar = karar[i], ust = Math.max(0, Pg - yt);
@@ -1196,6 +1307,9 @@ const Engine = (function () {
     add('Hedef kâra göre açık, TL (uyarı: Karar tablosu veya maliyetler gözden geçirilmeli)', Math.min(0, xround(oz.fark, 0)));
     // yeni kontroller listenin SONUNA eklenir: dondurulmuş başvuru testi ilk 20 kontrolü sırasıyla karşılaştırır (test_engine.js)
     add('Kız ve erkek ayrı şubede öğrencisi olup şubesi kalmayan cinsiyet (ortaokul)', R.cins.satir.filter((x) => x && x.eksik).length);
+    // 17.12.2026: beyanname neti (ek ders dahil) kullanılırken ek ders de girilmiş personel; gerçek değişimi beklenenden ±25 puan sapan gider kalemi
+    add('Beyanname neti (ek ders ve yan haklar dahil) kullanılırken ek ders / ek ödeme de girilen personel – ek ders iki kez sayılabilir', pers.filter((p) => p.ekDersCift).length);
+    if (igTop.endeks) add('Gerçek değişimi beklenenden (enflasyon + öğrenci) 25 puandan çok sapan gider kalemi – tek seferlik alım ya da miktar değişimi olabilir' + (igTop.sapma.length ? ' (' + igTop.sapma.slice(0, 6).join(', ') + (igTop.sapma.length > 6 ? ' …' : '') + ')' : ''), igTop.sapma.length);
     oz.kontrol = ks; oz.uyariSayisi = ks.filter((k) => !k.ok).length;
     R.ozet = oz;
 
@@ -1446,6 +1560,6 @@ const Engine = (function () {
     });
     return { karar, sinif, soru };
   }
-  return { compute, clone, ucretDegistir, takviyeSinifi, mizanKip, mizanDolu, mizanElleVar, mizanSatirDegisti, mizanHucreDegisti, mizanDuzeltme, KADEME, AYLAR, N, blank, xround, ceiling, DAG_LIST: ['Öğrenci', 'Şube', 'Anaokulu', 'İlkokul', 'Ortaokul'] };
+  return { compute, clone, ucretDegistir, takviyeSinifi, ayKat, yilOran, donemAyi, mizanKip, mizanDolu, mizanElleVar, mizanSatirDegisti, mizanHucreDegisti, mizanDuzeltme, KADEME, AYLAR, N, blank, xround, ceiling, DAG_LIST: ['Öğrenci', 'Şube', 'Anaokulu', 'İlkokul', 'Ortaokul'] };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

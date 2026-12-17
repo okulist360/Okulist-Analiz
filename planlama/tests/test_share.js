@@ -10,8 +10,8 @@ setTimeout(() => {
   ev(`ACT.sample(); go('norm')`);
   const got = [];
   ev(`download = function (n, t, ty) { window.__dl.push([n, t, ty]); }`); w.__dl = got;
-  ok(w.document.querySelector('[data-act="share-norm"]') && w.document.querySelector('[data-act="share-norm-cost"]'), 'paylaşım düğmeleri var');
-  w.document.querySelector('[data-act="share-norm"]').dispatchEvent(new w.Event('click', { bubbles: true }));
+  ok(!w.document.querySelector('[data-act="share-norm"]') && w.document.querySelector('[data-act="nk-duzenleme"]') && w.document.querySelector('[data-act="share-norm-cost"]'), 'düzenleme dosyası ve maliyetli rapor düğmeleri var; salt okunur paylaşım düğmesi yok');
+  ev('normShareSave(false)');   // maliyetsiz salt okunur sürüm düğmesiz kaldı; içeriği yine sınanır
   ok(got.length === 1 && /^Norm_Kadro_.*_2027\.html$/.test(got[0][0]), 'dosya adı: ' + (got[0] && got[0][0]));
   const t = got[0][1];
   ok(t.startsWith('<!DOCTYPE html>') && t.indexOf('<script') < 0, 'tek başına HTML, betik içermiyor (salt okunur)');

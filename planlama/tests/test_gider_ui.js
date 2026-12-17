@@ -15,6 +15,8 @@ async function ac() {
   const w = dom.window; w.confirm = () => true; w.alert = (m) => errors.push('alert: ' + m);
   w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
   await new Promise((r) => setTimeout(r, 250));
+  // bu dosya eski yöntemi (kalem büyümesi, B yöntemi) sınar; enflasyon + öğrenci endeksi (17.12.2026) test_gider_endeks.js'te
+  w.eval(`DEFAULTS.params.giderYontem = 'eski'; SAMPLE.params.giderYontem = 'eski'; S.params.giderYontem = 'eski'; touch();`);
   return { w, errors, ev: (c) => w.eval(c), J: (c) => JSON.parse(w.eval(`JSON.stringify(${c})`)) };
 }
 
@@ -101,9 +103,13 @@ const F = {
   ok(row('740.03').H === Math.round(row('740.03').G * (1 + (4 / 12) * 0.2286 + (8 / 12) * 0.4)), 'yeni enflasyon bütçe yılının Eylül–Aralık payına yansır');
   ok(a.errors.length === 0, 'işlemlerde hata yok ' + JSON.stringify(a.errors.slice(0, 3)));
   const c = await ac();
-  c.ev(`ACT.sample(); faturaDosyasi(${JSON.stringify(F)}); go('ig');`);
+  // örnek veriden sonra aktarım (kullanıcı hata bildirimi 17.12.2026): örnek verinin tutarları satırı elle yapmaz; kurumun kendi yazdığı tutar korunur
+  c.ev(`ACT.sample(); S.ig.find((r) => r.tip === 'veri' && String(r.kod) === '740.03').c = 123456; touch(); faturaDosyasi(${JSON.stringify(F)}); go('ig');`);
   const ci = c.ev(`S.ig.findIndex((r) => r.tip === 'veri' && String(r.kod) === '740.03')`);
   ok(c.ev(`R.ig.rows[${ci}].kaynak`) === 'elle' && c.ev(`$('td[data-bk="${ci}"]').textContent`) === 'Ayrıntılı girişte elle yazıldı', 'önceden elle girilmiş satır korunur ve tabloda belirtilir');
+  const cj = c.ev(`S.ig.findIndex((r) => r.tip === 'veri' && String(r.kod) === '740.08')`);
+  ok(c.ev(`R.ig.rows[${cj}].kaynak`) === 'fatura' && c.ev(`S.mizan.filter((m) => !m.orj && !E.blank(m.c)).length`) === 0 && !c.ev('S.ui.ornekVeri'),
+     'örnek verinin tutarları (mizan satırları) aktarımda kalkar, satır faturadan gelir, örnek veri şeridi kalkar');
 
   console.log('D) yaz okulu: son yazdan bütçe yılının yazına kadar geçen yıl kadar enflasyon');
   const d = await ac();

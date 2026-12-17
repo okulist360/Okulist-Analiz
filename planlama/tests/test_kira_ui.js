@@ -1,6 +1,6 @@
 // Personel: kirası kurumca ödenen çalışan (kararlar 09.12.2026). Sütunlar tablonun sonunda: aylık kira (mevcut), kira artış ayı,
 // brüte dahil mi (kişi başı), bütçe yılı kira toplamı. Artış: her ay kendi takvim yılının yıllık enflasyonu ÷ 12 (mevcut yıl = MEB artış
-// dayanağı (ÜFE + TÜFE) / 2, bütçe yılı = enflasyon, sonraki yıl = enflasyon2); artış ayında önceki 12 ayın toplamı. Beyanname net
+// dayanağı (ÜFE + TÜFE) / 2, bütçe yılı = enflasyon, sonraki yıl = enflasyon2); artış ayında önceki 12 ayın toplamı. Beyanname net (17.12.2026: aylık bileşik, kayan 12 ay – Engine.ayKat)
 // önerisinden ve (11.12.2026) elle yazılan netten mevcut kira brüte dahilde düşülür. Kira boşsa hesap birebir eskisi gibi.
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs'), path = require('path');
@@ -29,10 +29,12 @@ setTimeout(() => {
   const dene = (ay, brut) => { ev(`S.personel[${i}].kira = 10000; S.personel[${i}].kiraAy = ${JSON.stringify(ay)}; S.personel[${i}].kiraBrut = ${JSON.stringify(brut)}; touch();`); return J(`R.pers[${i}].kiraAy`); };
   const beklenen = {
     'Ocak': [...Array(12).fill(12400), ...Array(8).fill(16120)],                                         // 0,24 → 12.400; 13. ay 0,30 → 16.120
-    'Eylül': [...Array(8).fill(10000), ...Array(12).fill(12800)],                                       // 4 × 0,24/12 + 8 × 0,30/12 = 0,28
-    'Mart': [10000, 10000, ...Array(12).fill(12500), ...Array(6).fill(16375)],                          // 10 × 0,24/12 + 2 × 0,30/12 = 0,25; 10 × 0,30/12 + 2 × 0,36/12 = 0,31
+    // gider endeksi (17.12.2026): önceki 12 ayın aylık bileşik artışı – 1,24^(4/12) × 1,30^(8/12) = 1,27969
+    'Eylül': [...Array(8).fill(10000), ...Array(12).fill(12797)],
+    // 1,24^(10/12) × 1,30^(2/12) = 1,24978 → 12.498; 12.498 × 1,30^(10/12) × 1,36^(2/12) (1,30980) = 16.370
+    'Mart': [10000, 10000, ...Array(12).fill(12498), ...Array(6).fill(16370)],
   };
-  const byToplam = { 'Ocak': 178560, 'Eylül': 153600, 'Mart': 173250 };
+  const byToplam = { 'Ocak': 178560, 'Eylül': 153564, 'Mart': 173208 };     // Eylül 12 × 12.797; Mart 6 × 12.498 + 6 × 16.370
   Object.keys(beklenen).forEach((ay) => {
     const k = dene(ay, 'Brüte dahil değil');
     ok(ayni(k, beklenen[ay]), `artış ayı ${ay}: aylık kira ${k[0]} → ${k[19]} (elle hesap)`);
@@ -90,17 +92,17 @@ setTimeout(() => {
   kin.value = '10.000'; fire(kin, 'input'); fire(kin, 'change');
   ain.value = 'Eylül'; fire(ain, 'change'); bin.value = 'Brüte dahil değil'; fire(bin, 'change');
   ok(ev(`S.personel[${i}].kira`) === 10000 && ev(`S.personel[${i}].kiraAy`) === 'Eylül' && ev(`S.personel[${i}].kiraBrut`) === 'Brüte dahil değil', 'ekrandan girilen kira, ay ve seçim kaydedilir');
-  ok(ev(`R.pers[${i}].kiraBY`) === 153600 && ev('R.personelToplam.kira') === 153600, 'bütçe yılı kira ve toplam satırı 153.600');
+  ok(ev(`R.pers[${i}].kiraBY`) === 153564 && ev('R.personelToplam.kira') === 153564, 'bütçe yılı kira ve toplam satırı 153.564');
   // çalışma türü boş: kira gidere girmez, sütun ve toplam da 0 (inceleme 09.12.2026)
   const tur0 = ev(`S.personel[${i}].tur`);
   ev(`S.personel[${i}].tur = null; touch();`);
   ok(ev(`R.pers[${i}].kiraBY`) === 0 && ev('R.personelToplam.kira') === 0 && ev(`R.pers[${i}].uyari`).indexOf('Çalışma türü seçilmedi') >= 0, 'çalışma türü boş: kira sütunu ve toplam 0, uyarı var');
   ev(`S.personel[${i}].tur = ${JSON.stringify(tur0)}; touch();`);
-  ok(ev(`R.pers[${i}].kiraBY`) === 153600, 'tür seçilince kira yeniden sayılır');
+  ok(ev(`R.pers[${i}].kiraBY`) === 153564, 'tür seçilince kira yeniden sayılır');
   // 7) yıl devri: yeni yılın mevcut kirası bütçe yılının Aralık kirası, artış ayı ve seçim aynen
   ev(`S.personel[${i}].kiraAy = 'Mart'; touch();`);
   const yeni = J(`yearRollover(S, R).personel[${i}]`);
-  ok(yeni.kira === 12500 && yeni.kiraAy === 'Mart' && yeni.kiraBrut === 'Brüte dahil değil', `yıl devri: mevcut kira ${yeni.kira} (Aralık), ay ve seçim aynen`);
+  ok(yeni.kira === 12498 && yeni.kiraAy === 'Mart' && yeni.kiraBrut === 'Brüte dahil değil', `yıl devri: mevcut kira ${yeni.kira} (Aralık), ay ve seçim aynen`);
   ok(errors.length === 0, 'hata yok ' + JSON.stringify(errors.slice(0, 3)));
   console.log(fail ? `\n${fail} test BAŞARISIZ` : '\nKİRA TESTLERİ GEÇTİ');
   process.exit(fail ? 1 : 0);

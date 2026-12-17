@@ -34,6 +34,9 @@ DUZEY_ACIKLAMASI = {0: "Harcama analizi ve bütçe takibi", 1: "Kayıt, sözleş
                     3: "Bütün modüller (muhasebe dahil)"}
 KURULUM_NO_YOK = ("Bu bilgisayarın kimliği okunamadı (Windows kayıt defterindeki MachineGuid). Modül anahtarı bu bilgisayara "
                   "bağlanamıyor; programı kuran kişiye ya da bize bildirin.")
+# Şube raporu iletisi önce rapordan söz eder (not 15.12.2026)
+KURULUM_NO_YOK_RAPOR = ("Şube raporu üretilemedi: bu bilgisayarın kurulum numarası okunamıyor (Windows kayıt defterindeki MachineGuid). "
+                        "Programı kuran kişiye ya da bize bildirin.")
 
 
 class AnahtarHatasi(ValueError):
@@ -257,6 +260,24 @@ def coz_sessiz(metin):
 
 def urun_adi(ana_con):
     return URUN_ADLARI[duzey(ana_con)]
+
+
+LOGO_ADLARI = {0: "analiz", 1: "kayit", 2: "kampus", 3: "tam"}
+
+
+def logo_yolu(urun=None, koyu=False):
+    """Okulist logosu (17.12.2026; araclar\\okulist_logo_al.py): urun düzey (0–3) ya da ürün adı (URUN_ADLARI; tanınmayan ad → Analiz)
+    → ürün logosu; None → sloganlı ana logo. koyu: koyu zemin sürümü. Dosya yoksa None (çağıran yazılı ada döner; alt ürünün logosuna
+    düşülmez – alt ürün paketinde üst ürün logosu bulunmaz)."""
+    from pathlib import Path
+    z = "koyu" if koyu else "acik"
+    if urun is None:
+        ad = f"okulist_ana_logo_slogan_{z}.png"
+    else:
+        d = urun if isinstance(urun, int) else {v: k for k, v in URUN_ADLARI.items()}.get(urun, 0)
+        ad = f"okulist_{LOGO_ADLARI.get(d, 'analiz')}_{z}.png"
+    yol = Path(__file__).resolve().parent / "gorsel" / ad
+    return yol if yol.exists() else None
 
 
 def simge_yolu(urun, uzanti="ico"):

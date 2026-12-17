@@ -39,6 +39,9 @@ _MODUL_BOLUMU = {d[:-3]: b for kayit in (BOLUMLER, BOLUM_VERILERI) for b, dosyal
 # Ürün paketi bir bölümü, dosyalarının modül yüklenirken (üst düzeyde) içe aktardığı bölümlerle birlikte taşır (`urun_bolumleri`):
 # dosya kurulumda bulunur ama sayfaları modül anahtarının düzeyi yetmedikçe açılmaz.
 BOLUM_DUZEYI = {"kayit": 1, "egitim": 2, "stok": 2, "yemekhane": 2, "defter": 3, "muhasebe": 3}
+# Ürün logoları (17.12.2026, araclar\okulist_logo_al.py): düzeyin logosu yalnız o ürünün ve üst ürünlerin kurulumuna girer – alt ürün
+# paketinde üst ürünün markası bulunmaz (Analiz paketinde yalnız Analiz logosu). Sloganlı ana logo ve Analiz logosu her pakette.
+URUN_LOGOLARI = {d: tuple(f"gorsel/okulist_{ad}_{z}.png" for z in ("acik", "koyu")) for d, ad in ((1, "kayit"), (2, "kampus"), (3, "tam"))}
 
 
 def ust_duzey_aktarimlar(bolum, klasor=None):
@@ -71,6 +74,7 @@ def urun_dosyalari(dosyalar, duzey, klasor=None):
     """{kurulum yolu: kaynak} → bu ürünün kurulumuna giden alt küme: ürünün bölümleri dışındaki bölümlerin dosyaları ve verileri çıkar."""
     disari = [b for b in BOLUMLER if b not in urun_bolumleri(duzey, klasor)]
     cik = {d for b in disari for d in BOLUMLER[b] + BOLUM_VERILERI.get(b, ())}
+    cik |= {d for duz, logolar in URUN_LOGOLARI.items() if duz > duzey for d in logolar}
     onek = tuple(d for d in cik if d.endswith("/"))
     return {y: k for y, k in dosyalar.items() if y not in cik and not (onek and y.startswith(onek))}
 

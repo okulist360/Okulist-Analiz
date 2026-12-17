@@ -128,6 +128,14 @@ _e("Bu dönem yeni çıkan bir gider neden yıla çarpılmadı? “Tek seferlik 
 _e("Personel maliyeti ve beyanname (muhtasar) nereden yüklenir?",
    "Bütçe ve analiz › **Personel**: Muhtasar ve Prim Hizmet Beyannamesi dosyasını yükleyin. Personel adları kısaltılarak saklanır; kimlik numarası saklanmaz.",
    "personel", "analiz_kipi", "muhtasar beyanname bordro maas sgk personel")
+_e("Şubelerim tek SGK işyeriyle beyan ediliyor; personel neden tek şubede görünüyor, nasıl dağıtırım?",
+   "Program personeli önce beyannamedeki işyeri sıra numarasına göre şubeye yazar; bütün şubeler aynı işyeriyle beyan ediliyorsa herkes o şubeye "
+   "düşer. Bütçe ve analiz › **Personel** › Ayarlar › **Kişi → şube** tablosunda her kişinin şubesini seçin: birkaç kişiyi “Seç” sütunundan "
+   "işaretleyip **Seçilenlere uygula** diyebilir ya da Şube sütununa Excel'den yapıştırıp **Tablodaki şubeleri kaydet** diyebilirsiniz. Seçim "
+   "sonraki ayların beyannamelerinde aynı kişiye kendiliğinden uygulanır; eski aylar da güncellenir. Atanmamış kişiler işyerinin şubesinde kalır. "
+   "Personel analizi, Bütçe – Gerçekleşen, şube raporu ve Kayıt Ücreti aktarımı bu seçimi kullanır; işveren payı ve teşvik hesabı değişmez. "
+   "Kişi kısaltılmış adı ve meslek koduyla tanınır, kimlik numarası saklanmaz.",
+   "personel", "analiz_kipi", "personel sube dagit tek isyeri sgk isyeri sira no kisi sube atama tek subede gorunuyor beyanname kaydi yok")
 _e("Beyannamedeki meslek kodundan personelin görevi / branşı nasıl kendiliğinden dolar?",
    "Bütçe ve analiz › **Personel** › Ayarlar › **Meslek kodu → grup ve görev / branş**: beyannamedeki her meslek kodunun resmî adı görünür; görev / branş "
    "önerisi bu addan gelir (ör. 2341.04 Sınıf Öğretmeni). Adı görevi açıkça söylemeyen kodlarda kutu boş kalır: listeden bir kez seçip "
@@ -150,8 +158,8 @@ _e("Program nasıl güncellenir, verilerim korunur mu?",
 _e("Kayıt Ücreti çalışması nerede, nasıl açılır?",
    "Sol menüde **Bütçe ve analiz › Kayıt Ücreti** sayfasından indirin. **Boş çalışma** hiç veri yüklemeden indirilir; öğrenci, personel ve "
    "giderler çalışmada elle girilir. Satış (öğrenci) faturaları yüklüyse kurum ve bütçe yılını seçip **fatura verisiyle hazırlanmış "
-   "çalışmayı** indirebilirsiniz. İnen dosyayı çift tıklayınca tarayıcıda açılır. Fatura verisi sonradan veri dosyasıyla (JSON) "
-   "çalışmadaki **Fatura verisini yükle** düğmesinden de eklenebilir. Çalışma tarayıcıda kurum başına ayrı saklanır: bir kurumun dosyası "
+   "çalışmayı** indirebilirsiniz. İnen dosyayı çift tıklayınca tarayıcıda açılır. **Program verisi (JSON)**: Gider, mizan, aylık dağılım, satış (öğrenci ve ücret) ve personel; açık çalışmayı silmeden güncellemek için çalışmadaki veri yükle düğmesiyle kullanılır (**Program verisini yükle**). "
+   "Eski adlı (Fatura_Verisi_…) dosyalar da yüklenir. Çalışma tarayıcıda kurum başına ayrı saklanır: bir kurumun dosyası "
    "o kurumun çalışmasını açar, başka kurumun çalışmasına karışmaz. Kayıtlı çalışmadaki asgari ücret / enflasyon tahminleri programın "
    "güncel tahminlerinden farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar.", "kayitucreti", None,
    "kayit ucreti planlama calisma nerede bulamiyorum indir bos sablon fiyat belirleme")
@@ -165,9 +173,16 @@ _e("Kayıt Ücreti Planlama'da Varsayımlar sayfasındaki değerler nereden geli
    "Asgari ücret ve vergi dilimleri tahmindir; resmî değerler açıklanınca güncelleyin. Her yıl değişenler sayfanın üstündeki **Bu yıl "
    "güncellenecekler** kartındadır; nadiren değişenler **Tüm parametreler** bölümündedir.", "kayitucreti", "analiz_kipi",
    "kayit ucreti planlama varsayimlar parametre deger nereden geliyor kaynak varsayilan tahmin enflasyon asgari ucret ufe tufe")
+_e("Kayıt Ücreti Planlama'da işletme gideri tahmini nasıl hesaplanır?",
+   "**Bu yıl tahmini** = netleşen aylar + geçen yılın kalan ayları × aylık enflasyon × (1 + öğrenciye göre değişen pay × öğrenci artışı). "
+   "**Bütçe yılı tahmini** = bu yılın her ayı × aylık enflasyon × (1 + değişen pay × bütçe yılı öğrenci artışı). Aylık enflasyon Varsayımlar'daki "
+   "yıllık oranlardan çıkar (kayan 12 ay); kalemin aylık dağılımı faturalardan gelir. Kalemin kendi büyüme oranı kullanılmaz; gerçek değişimi "
+   "beklenenden 25 puandan çok sapan kalem Kontroller'de “tek seferlik alım ya da miktar değişimi olabilir” diye işaretlenir. Kaleme özel oran "
+   "ve bütçe kararı her zaman önce gelir. Kayıtlı eski çalışmalar açılınca kendiliğinden bu yönteme geçer.", "kayitucreti", "analiz_kipi",
+   "kayit ucreti isletme gideri tahmin enflasyon ogrenci endeks degisen pay aylik kayan buyume sapma tek seferlik")
 _e("Kayıt Ücreti Planlama'da Varsayımlar neleri etkiler?",
-   "**Enflasyon tahminleri** işletme giderlerini büyütür: Eylül–Aralık payına bu yılın, Ocak–Ağustos payına sonraki yılın oranı uygulanır "
-   "(yaz okulu fiyatında da kullanılır). **Asgari ücret** Ocak artışını belirler; personel sınıfının **ek puanı** bunun üstüne eklenerek yeni "
+   "**Enflasyon tahminleri** işletme giderlerini ve kirayı büyütür: yıllık oranlar aylık bileşik artışa çevrilir, her ayın artışı geçen "
+   "yılın aynı ayına göre aradaki 12 ayın düştüğü yılların oranlarıyla bulunur (yaz okulu fiyatında da kullanılır). **Asgari ücret** Ocak artışını belirler; personel sınıfının **ek puanı** bunun üstüne eklenerek yeni "
    "net maaşlar, bordro ve personel gideri hesaplanır; asgari ücretin altındaki maaş Kontroller'de hata verir. **Ek ders ve takviye saat "
    "ücretleri** ek ders ve takviye maliyetini belirler. **(ÜFE + TÜFE) / 2 ve MEB katsayıları** artış sınırını (MEB tavanı) belirler: Fiyat "
    "Politikası'nda eğitim ve etüt ücreti bunu aşamaz. **Hedef kâr marjları** maliyetin üstüne eklenerek gerekli ücreti verir; **fiyat "

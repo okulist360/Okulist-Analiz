@@ -235,10 +235,16 @@ function normIceAlMetin(metin) {
 }
 function normAktarHtml() {
   const c = nkCalisma();
+  if (NK_DUZENLEME) {           // müdür yardımcılarının düzenleme dosyası: yalnız “Değişiklikleri kaydet”
+    return `<div class="msg w" id="nkCalismaMsg"><b>Norm kadro düzenleme dosyası</b> – ${esc((c && c.okul) || '(kurum adı yok)')} · ${donemYaz(E.N(S.meta.butceYili))}. Bu dosyada yalnız norm kadro, ders planı, okutan atamaları ve ders saatleri düzeltilir; öğrenci ve şube sayıları ana çalışmadan geldi (değiştirilmez). Personel adı, ücret ve maliyet bilgisi yoktur.</div>
+<div class="card noprint" id="nkAktar"><h2>Değişiklikleri kaydet</h2>
+<p class="sub">Düzeltmeler bu tarayıcıda kendiliğinden saklanır. Bitince <b>Değişiklikleri kaydet</b> ile bir dosya (JSON) alın ve ana çalışmayı yürütene gönderin; o dosyayı Norm Kadro sayfasındaki “Norm kadroyu içeri al” ile alır (önce ne değişeceği gösterilir).</p>
+<div class="row"><button class="btn pri" data-act="nk-kaydet">Değişiklikleri kaydet</button></div></div>`;
+  }
   const ust = c ? `<div class="msg w" id="nkCalismaMsg"><b>Norm kadro çalışması</b> – ${esc(c.okul || '(kurum adı yok)')} · ${donemYaz(E.N(c.butceYili))}. Bu dosya eğitim biriminin norm kadro çalışmasıdır: ders planı, okutan atamaları ve görev tanımları burada düzenlenir. Öğrenci ve şube sayıları ana çalışmadan geldi (değiştirilmez); personel, ücret ve maliyet bilgisi yoktur. Bitince “Norm kadroyu dışarı al” ile dosyayı geri gönderin.</div>` : '';
   const geri = NORM_GERI ? `<div class="msg i" id="nkGeriMsg"><b>Norm kadro dosyadan alındı.</b> ${esc(NORM_GERI.ozet)}${NORM_GERI.kul.length ? ` <b>⚠ Personelde yeni tabloda olmayan görev: ${esc(NORM_GERI.kul.join(', '))}.</b>` : ''} <button class="btn sm noprint" data-act="nk-geri">Geri al (önceki norm kadroya dön)</button></div>` : '';
   return `${ust}<div class="card noprint" id="nkAktar"><h2>Eğitim birimiyle norm kadro çalışması</h2>
-<p class="sub">Norm kadroyu bir dosyayla eğitim birimine gönderip geri alırsınız. <b>Personel adı, ücret ve birim maliyet dosyaya girmez.</b></p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Norm kadroyu dışarı al:</b> ders planı, okutan atamaları, İngilizce saatleri ve görev tanımları (ölçüt, dağıtım, ücret kalemi) bir dosyaya (JSON) yazılır.</li><li>Öğrenci ve şube sayıları hesap için bilgi olarak eklenir.</li><li>Eğitim birimi dosyayı <i>boş</i> bir planlama dosyasında “Norm kadroyu içeri al” ile açar, aynı ekranlarda çalışır ve dışarı alıp geri gönderir.</li><li><b>Norm kadroyu içeri al:</b> ana çalışmada yalnız norm kadro değişir (ders planı, okutanlar, Native saatleri, görev tanımları).</li><li>Önce ne değişeceği gösterilir; onaydan sonra “Geri al” ile dönülebilir.</li></ul></details>
+<p class="sub">Norm kadroyu bir dosyayla eğitim birimine gönderip geri alırsınız. <b>Personel adı, ücret ve birim maliyet dosyaya girmez.</b></p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Müdür yardımcıları için düzenleme dosyası</b> (aşağıda): tek başına açılan bir dosyadır; çift tıklanınca doğrudan norm kadro çalışması açılır. Müdür yardımcıları yalnız norm kadroyu, ders planını, okutan atamalarını ve ders saatlerini düzeltir, “Değişiklikleri kaydet” ile bir dosya (JSON) alıp size gönderir; siz onu “Norm kadroyu içeri al” ile alırsınız.</li><li><b>Norm kadroyu dışarı al:</b> ders planı, okutan atamaları, İngilizce saatleri ve görev tanımları (ölçüt, dağıtım, ücret kalemi) bir dosyaya (JSON) yazılır.</li><li>Öğrenci ve şube sayıları hesap için bilgi olarak eklenir.</li><li>Eğitim birimi dosyayı <i>boş</i> bir planlama dosyasında “Norm kadroyu içeri al” ile açar, aynı ekranlarda çalışır ve dışarı alıp geri gönderir.</li><li><b>Norm kadroyu içeri al:</b> ana çalışmada yalnız norm kadro değişir (ders planı, okutanlar, Native saatleri, görev tanımları).</li><li>Önce ne değişeceği gösterilir; onaydan sonra “Geri al” ile dönülebilir.</li></ul></details>
 <div class="row"><button class="btn pri" data-act="nk-disari">Norm kadroyu dışarı al</button><button class="btn" data-act="nk-iceri">Norm kadroyu içeri al</button><input type="file" id="nkDosya" accept=".json,application/json" hidden></div>${geri}</div>`;
 }
 function nkBaslangicHtml() {
@@ -249,6 +255,7 @@ ACT['nk-disari'] = () => {
   const o = normDisariVeri(), ad = String(o.okul || 'Okul').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü]+/g, '_').replace(/^_+|_+$/g, '') || 'Okul';
   download(`Norm_Kadro_Calismasi_${ad}_${o.butceYili}_${stamp()}.json`, JSON.stringify(o, null, 1));
 };
+ACT['nk-kaydet'] = () => ACT['nk-disari']();          // düzenleme dosyası: aynı biçimde (dışarı al dosyası) kaydeder
 ACT['nk-iceri'] = () => { const f = $('#nkDosya'); if (!f) return; f.value = ''; f.click(); };
 ACT['nk-geri'] = () => {
   if (!NORM_GERI || !confirm('Dosyadan almadan önceki norm kadroya dönülsün mü? Aldıktan sonra yaptığınız değişiklikler de geri alınır.')) return;
@@ -259,6 +266,52 @@ document.addEventListener('change', (e) => {
   const f = el.files && el.files[0]; if (!f) return;
   const r = new FileReader(); r.onload = () => normIceAlMetin(String(r.result)); r.readAsText(f);
 });
+// ================================================================ Müdür yardımcıları için düzenleme dosyası (17.12.2026, onay)
+// “Paylaşım dosyası” (salt okunur) yerine: bugünkü “dışarı al” verisi (normDisariVeri – personel adı, ücret, birim maliyet YOK) şablonla birlikte
+// TEK HTML'e gömülür (<script type="application/json" id="norm-kadro-verisi">). Dosya çift tıklanınca doğrudan norm kadro çalışması kipinde açılır
+// (içeri alma adımı yok); yalnız Norm Kadro (ve Yardım) sayfası görünür. “Değişiklikleri kaydet” dışarı al biçiminde dosya verir; ana çalışmada
+// “Norm kadroyu içeri al” ile alınır (özet, onay, Geri al, kurum / yıl uyarısı aynen). Şablon: açılıştaki (henüz çizilmemiş) sayfanın kopyası;
+// gömülü program verisi (fatura-verisi) ve önceki gömülü norm verisi çıkarılır. Logo eklenmez. Tarayıcı kaydı ana çalışmanın anahtarından ayrıdır.
+const NK_GOMULU_ID = 'norm-kadro-verisi', NK_DUZ_SAYFALAR = ['norm', 'yardim'];
+let NK_SABLON = null, NK_DUZENLEME = false;
+function nkSablonAl() { try { NK_SABLON = document.documentElement.cloneNode(true); } catch (x) { NK_SABLON = null; } }
+const nkDepoAnahtari = (o) => STORE_BASE + '|norm|' + kurumAdiAnahtar(o.okul || '') + '|' + E.N(o.butceYili);
+function nkGomuluOku() {          // gömülü norm verisi: denetlenmiş nesne, yoksa null; bozuksa { hata }
+  const el = document.getElementById(NK_GOMULU_ID); if (!el) return null;
+  try { return normDosyaDenetle(JSON.parse(el.textContent)); } catch (x) { return { hata: x.message }; }
+}
+function nkDuzenlemeAc(o) {       // init: tarayıcıda aynı dosyanın (tarih) kaydı varsa o, yoksa gömülü veriden çalışma
+  STORE_KEY = nkDepoAnahtari(o);
+  const k = loadState(), tarih = String(o.tarih || '').slice(0, 30);
+  S = (k && k.ui && k.ui.normCalisma && k.ui.normCalisma.tarih === tarih) ? k : normCalismaKur(o);
+  S.ui.normCalisma.duzenleme = 1; NK_DUZENLEME = true;
+}
+function nkDuzenlemeHtml(o) {
+  if (!NK_SABLON) throw new Error('sayfa şablonu okunamadı');
+  const k = NK_SABLON.cloneNode(true);
+  k.querySelectorAll('#fatura-verisi, #' + NK_GOMULU_ID).forEach((e) => e.remove());
+  const sc = document.createElement('script'); sc.type = 'application/json'; sc.id = NK_GOMULU_ID;
+  sc.textContent = JSON.stringify(o).replace(/</g, '\\u003c');
+  const body = k.querySelector('body'); if (!body) throw new Error('sayfa şablonu eksik');
+  body.insertBefore(sc, body.querySelector('script'));
+  return '<!DOCTYPE html>\n' + k.outerHTML;
+}
+ACT['nk-duzenleme'] = () => {
+  const o = normDisariVeri(), ad = String(o.okul || 'Okul').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü]+/g, '_').replace(/^_+|_+$/g, '') || 'Okul';
+  let h; try { h = nkDuzenlemeHtml(o); } catch (x) { alert('Düzenleme dosyası oluşturulamadı: ' + x.message); return; }
+  download(`Norm_Kadro_Duzenleme_${ad}_${o.butceYili}_${stamp()}.html`, h, 'text/html');
+};
+// düzenleme dosyasında yalnız Norm Kadro ve Yardım açılır (öbür sayfalara gidiş Norm Kadro'ya döner)
+const NK_GO_ASIL = go;
+// İK personel dosyasında (aşağıda) yalnız Personel ve Yardım
+const nkIzinliSayfalar = () => (NK_DUZENLEME ? NK_DUZ_SAYFALAR : IK_KIP ? IK_SAYFALAR : null);
+go = function (id) { const iz = nkIzinliSayfalar(); return NK_GO_ASIL(iz && iz.indexOf(id) < 0 ? iz[0] : id); };
+function nkNavSadelestir() {
+  const iz = nkIzinliSayfalar(); if (!iz) return;
+  $$('#nav a').forEach((a) => { if (iz.indexOf(a.dataset.v) < 0) a.style.display = 'none'; });
+  $$('#nav .grp').forEach((g) => { g.style.display = 'none'; });
+}
+
 // norm kadro çalışmasında öğrenci ve şube sayıları ana çalışmadan gelir: Öğrenci sayfası salt okunur
 const NK_OGR_RENDER = RENDER.ogrenci;
 RENDER.ogrenci = function () {
@@ -273,3 +326,297 @@ RENDER.ogrenci = function () {
 // seçimi “Kısa özet + açılır ayrıntı”). Yazdırırken kapalı ayrıntılar açık basılır, sonra eski hâline döner.
 window.addEventListener('beforeprint', () => { $$('details.ayr').forEach((d) => { if (!d.open) { d.open = true; d.dataset.yazdir = '1'; } }); });
 window.addEventListener('afterprint', () => { $$('details.ayr[data-yazdir]').forEach((d) => { d.open = false; d.removeAttribute('data-yazdir'); }); });
+
+// ================================================================ İK için personel düzenleme dosyası (17.12.2026, onay)
+// Norm kadro düzenleme dosyasının düzeni: şablon + gömülü veri, TEK HTML, doğrudan “personel çalışması” kipinde açılır; yalnız Personel (ve Yardım)
+// sayfası görünür. Fark: kişisel veri içerdiği için PAROLAYLA ŞİFRELİ – Web Crypto, PBKDF2-SHA256 (IK_TUR tur) + AES-GCM 256, rastgele tuz ve iv.
+// Dosyanın kaynağında yalnız kurum adı, bütçe yılı, tarih ve şifreli kap durur; kişi adı / tutar düz metin olarak YOK. Parola hiçbir yere yazılmaz
+// (yalnız açık sayfanın belleğinde); unutulursa kurtarma yolu yoktur. Tarayıcı kaydı da aynı parolayla şifreli (düz metin kayıt yapılmaz).
+// Dosyaya ücret, gider, mizan ve program (fatura) verisi girmez. “Değişiklikleri kaydet” aynı parolayla şifreli aktarım dosyası (JSON) verir; ana
+// çalışmada “Personeli içeri al”: parola → özet (eklenen / çıkan, adı düzeltilen, maaşı değişen, ders saati çakışması, maliyet farkı) → onay →
+// Geri al. Eşleştirme kalıcı satır kimliğiyle (personel[].id; ad düzeltmesi aynı kişidir). Yalnız personel değişir. Logo eklenmez.
+const IK_GOMULU_ID = 'ik-personel-verisi', IK_SAYFALAR = ['personel', 'yardim'], IK_TUR = 250000;
+const IK_DOSYA_TUR = 'okulist-ik-personel', IK_AKTARIM_TUR = 'okulist-ik-aktarim';
+const IK_DERS = ['maasaDahil', 'ekDers', 'nobet', 'takviyeSaat'];            // ders saati alanları (çakışma denetimi)
+const IK_DERS_AD = { maasaDahil: 'maaşa dahil ders', ekDers: 'ek ders', nobet: 'nöbet', takviyeSaat: 'takviye' };
+const IK_MAAS = ['mevcutNet', 'ucretliSaat', 'yeniNetOverride', 'sonrakiNetOverride'];
+const IK_UYARI = 'Kişisel veri içerir; yalnız yetkili kişiyle paylaşın; parolayı dosyayla aynı kanaldan göndermeyin.';
+const IK_KURTARMA = 'Parola hiçbir yere kaydedilmez; unutulursa dosya açılamaz, kurtarma yolu yoktur.';
+const IK_YANLIS = 'Parola yanlış ya da dosya bozuk.';
+let IK_KIP = false, IK_AKTIF = false, IK_PAROLA = null, IK_BILGI = null, IK_BEKLEYEN = null, IK_GERI = null, IK_DEPO_T = null;
+
+// ---- şifreleme
+const ikB64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const ikB64Coz = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+const ikCryptoVar = () => !!(window.crypto && window.crypto.subtle && window.crypto.getRandomValues);
+async function ikAnahtar(parola, tuz, tur) {
+  const ham = await crypto.subtle.importKey('raw', new TextEncoder().encode(parola), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: tuz, iterations: tur, hash: 'SHA-256' }, ham, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function ikSifrele(nesne, parola) {
+  const tuz = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const k = await ikAnahtar(parola, tuz, IK_TUR);
+  const v = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(nesne))));
+  return { alg: 'PBKDF2-SHA256/AES-GCM-256', tur: IK_TUR, tuz: ikB64(tuz), iv: ikB64(iv), veri: ikB64(v) };
+}
+async function ikCoz(kap, parola) {          // yanlış parolada / bozuk kapta hata fırlatır
+  if (!kap || !kap.tuz || !kap.iv || !kap.veri || !(E.N(kap.tur) >= 100000)) throw new Error('kap eksik');
+  const k = await ikAnahtar(parola, ikB64Coz(kap.tuz), E.N(kap.tur));
+  const d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ikB64Coz(kap.iv) }, k, ikB64Coz(kap.veri));
+  return JSON.parse(new TextDecoder().decode(d));
+}
+
+// ---- parola penceresi (prompt() parolayı açık gösterir; bu pencere type=password)
+function ikParolaSor(o) {
+  return new Promise((coz) => {
+    const eski = document.getElementById('ikPerde'); if (eski) eski.remove();
+    const d = document.createElement('div'); d.id = 'ikPerde';
+    d.setAttribute('style', 'position:fixed;inset:0;background:rgba(15,25,35,.94);z-index:9999;display:flex;align-items:center;justify-content:center');
+    d.innerHTML = `<div class="card" style="max-width:480px;width:92%"><h2>${esc(o.baslik)}</h2>${o.aciklama ? `<p class="sub">${o.aciklama}</p>` : ''}
+<div style="display:flex;flex-direction:column;gap:8px;margin:8px 0"><input type="password" id="ikP1" class="in" style="text-align:left" autocomplete="${o.iki ? 'new-password' : 'current-password'}" placeholder="Parola">${o.iki ? '<input type="password" id="ikP2" class="in" style="text-align:left" autocomplete="new-password" placeholder="Parola (yeniden)">' : ''}</div>
+<div id="ikPMsg" class="msg e" style="display:none"></div>
+<div class="row"><button class="btn pri" id="ikPTamam">${esc(o.dugme || 'Tamam')}</button>${o.vazgecYok ? '' : '<button class="btn" id="ikPVazgec">Vazgeç</button>'}</div></div>`;
+    document.body.appendChild(d);
+    const p1 = d.querySelector('#ikP1'), p2 = d.querySelector('#ikP2'), msg = d.querySelector('#ikPMsg'), tamam = d.querySelector('#ikPTamam');
+    const yaz = (t) => { msg.textContent = t || ''; msg.style.display = t ? '' : 'none'; };
+    const bitir = (v) => { d.remove(); coz(v); };
+    let mesgul = false;
+    const gonder = async () => {
+      if (mesgul) return;
+      const p = p1.value;
+      if (o.iki) {
+        if (p.length < 8) { yaz('Parola en az 8 karakter olmalı.'); return; }
+        if (p !== p2.value) { yaz('İki parola aynı değil.'); return; }
+      } else if (!p) { yaz('Parolayı yazın.'); return; }
+      mesgul = true; tamam.disabled = true; yaz('');
+      let h = null; try { h = o.dogrula ? await o.dogrula(p) : null; } catch (x) { h = IK_YANLIS; }
+      mesgul = false; tamam.disabled = false;
+      if (h) { yaz(h); p1.value = ''; if (p2) p2.value = ''; p1.focus(); return; }
+      bitir(p);
+    };
+    tamam.addEventListener('click', gonder);
+    d.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); gonder(); } });
+    const vz = d.querySelector('#ikPVazgec'); if (vz) vz.addEventListener('click', () => bitir(null));
+    setTimeout(() => { try { p1.focus(); } catch (x) { /* yok */ } }, 0);
+  });
+}
+
+// ---- İK dosyasının açılışı (init)
+function ikGomuluOku() {           // gömülü İK dosyası bilgisi (şifreli kap), yoksa null; bozuksa { hata }
+  const el = document.getElementById(IK_GOMULU_ID); if (!el) return null;
+  try {
+    const o = JSON.parse(el.textContent);
+    if (!o || o.tur !== IK_DOSYA_TUR || !o.kap) throw new Error('dosya türü tanınmadı');
+    return o;
+  } catch (x) { return { hata: x.message }; }
+}
+const ikDepoAnahtari = (o) => STORE_BASE + '|ik|' + kurumAdiAnahtar(o.okul || '') + '|' + E.N(o.butceYili);
+function ikKilitAc(o) {            // init sonunda: parola sorulur; doğru parolayla şifreli kap çözülür, çalışma açılır
+  if (o.hata || !ikCryptoVar()) {
+    const m = o.hata ? 'İK personel dosyası okunamadı: ' + o.hata : 'Bu tarayıcı şifreli dosyayı açamıyor (Web Crypto yok). Dosyayı güncel Edge ya da Chrome ile açın.';
+    const d = document.createElement('div'); d.id = 'ikPerde'; d.setAttribute('style', 'position:fixed;inset:0;background:rgba(15,25,35,.94);z-index:9999;display:flex;align-items:center;justify-content:center');
+    d.innerHTML = `<div class="card" style="max-width:480px"><div class="msg e">${esc(m)}</div></div>`; document.body.appendChild(d); return;
+  }
+  let veri = null;
+  ikParolaSor({ baslik: 'İK personel dosyası', vazgecYok: true, dugme: 'Aç',
+    aciklama: `${esc(o.okul || '(kurum adı yok)')} · ${donemYaz(E.N(o.butceYili))}. Dosya parolayla şifrelidir; açmak için parolayı yazın. ${IK_KURTARMA}`,
+    dogrula: async (p) => { try { veri = await ikCoz(o.kap, p); } catch (x) { return IK_YANLIS; } return veri && veri.s ? null : IK_YANLIS; } })
+    .then(async (p) => {
+      // bu tarayıcıda aynı dosyanın şifreli kaydı varsa (aynı parolayla) o açılır: düzeltmeler kaybolmaz
+      try { const k = JSON.parse(localStorage.getItem(ikDepoAnahtari(o)) || 'null'); if (k && k.tarih === o.tarih && k.kap) { const v = await ikCoz(k.kap, p); if (v && v.s) veri = v; } } catch (x) { /* kayıt yok ya da açılmadı: dosyadaki veri */ }
+      IK_PAROLA = p; IK_BILGI = { okul: o.okul, butceYili: o.butceYili, tarih: o.tarih };
+      S = kayittanYukle(veri.s); IK_AKTIF = true;
+      recalc(); buildAll(); go('personel'); touch();
+    });
+}
+function ikDepoKaydet() {          // İK kipinde saveSoon yerine: şifreli tarayıcı kaydı
+  clearTimeout(IK_DEPO_T);
+  if (!IK_AKTIF || !IK_PAROLA) return;
+  IK_DEPO_T = setTimeout(async () => {
+    try {
+      const kap = await ikSifrele({ s: S }, IK_PAROLA);
+      localStorage.setItem(ikDepoAnahtari(IK_BILGI), JSON.stringify({ tarih: IK_BILGI.tarih, kap }));
+      const t = new Date(), el = $('#savest'); if (el) el.textContent = 'Şifreli kaydedildi ' + t.toTimeString().slice(0, 5);
+    } catch (x) { const el = $('#savest'); if (el) el.textContent = 'Tarayıcı kaydı kullanılamıyor – Değişiklikleri kaydet'; }
+  }, 700);
+}
+
+// ---- ana çalışma: dosyayı oluştur
+function ikTaban(personel) {       // dosya oluşturulurken personel (adı dolu satırlar) – içeri almada çakışma denetimi için
+  const t = {}; personel.forEach((p) => { if (p && p.id && !E.blank(p.ad)) { const k = clone(p); delete k.belge; t[p.id] = k; } }); return t;
+}
+// Dosyaya yalnız personel maliyeti ve norm kadro hesabının gerektirdiği varsayımlar girer (17.12.2026: fiyat, pazarlık, indirim, nakit,
+// gider bilgisi YOK). Öğrenciden yalnız norm kadro dosyasının taşıdığı en az alan: sınıf başına öğrenci, şube, kız öğrenci / kız şube.
+const IK_PARAM_KALIR = ['enflasyon', 'enflasyon2', 'tefeTufe', 'asgOcak0', 'asgOcak1', 'asgOcak2', 'maasEk', 'maasEkSinif', 'artisKurali',
+  'sgkIsci', 'sgkIsveren', 'sgkIsverenUcretli', 'sgkIsciEmekli', 'sgkIsverenEmekli', 'damga', 'sgkTavanKat', 'gvOran', 'gvLimit1',
+  'ekUcret', 'ekUcretYeni', 'ekUcretSonraki', 'ekArtis', 'ekKats', 'ekTakvim', 'ekDersMax', 'takUcret', 'takArtis', 'saatMax1', 'saatMax2',
+  'saatDuzeni', 'dersHaftasi', 'ayHafta', 'sinif', 'ucretli', 'ucretliZam', 'normAcikDahil', 'cinsiyetAyri', 'subeKap', 'subeBirles', 'subeKapat'];
+function ikDosyaVerisi() {
+  const d = clone(DEFAULTS), s = normalize(d), P = S.params;
+  s.meta = clone(S.meta); s.personel = clone(S.personel); s.norm = clone(S.norm);
+  IK_PARAM_KALIR.forEach((k) => { if (k in P) s.params[k] = clone(P[k]); });
+  Object.keys(P).forEach((k) => { if (/Surum$/.test(k)) s.params[k] = P[k]; });       // geçiş işaretleri (açılışta yeniden geçiş / not çıkmasın)
+  normDisariVeri().ogr.forEach((x, j) => {
+    const r = s.ogr[j]; if (!r) return;
+    r.mevcut = x.ogrenci; r.yen = r.yen.map((_, k) => (k === 0 ? x.ogrenci : null)); r.yeni = r.yeni.map(() => null); r.sube = x.sube;
+    r.kiz = x.kiz === undefined ? null : x.kiz; r.kizSube = x.kizSube === undefined ? null : x.kizSube;
+  });
+  const tarih = new Date().toISOString();
+  s.ui = { maasaDahilVars: S.ui ? S.ui.maasaDahilVars : null, ik: { tarih, taban: ikTaban(S.personel) } };
+  return { s, tarih };
+}
+function ikDosyaHtml(bilgi) {
+  if (!NK_SABLON) throw new Error('sayfa şablonu okunamadı');
+  const k = NK_SABLON.cloneNode(true);
+  k.querySelectorAll('#fatura-verisi, #' + NK_GOMULU_ID + ', #' + IK_GOMULU_ID).forEach((e) => e.remove());
+  const sc = document.createElement('script'); sc.type = 'application/json'; sc.id = IK_GOMULU_ID;
+  sc.textContent = JSON.stringify(bilgi).replace(/</g, '\\u003c');
+  const body = k.querySelector('body'); if (!body) throw new Error('sayfa şablonu eksik');
+  body.insertBefore(sc, body.querySelector('script'));
+  return '<!DOCTYPE html>\n' + k.outerHTML;
+}
+const ikDosyaAdi = (okul) => String(okul || 'Okul').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü]+/g, '_').replace(/^_+|_+$/g, '') || 'Okul';
+ACT['ik-olustur'] = async () => {
+  if (!ikCryptoVar()) { alert('Bu tarayıcı şifreli dosya oluşturamıyor (Web Crypto yok). Güncel Edge ya da Chrome kullanın.'); return; }
+  if (!S.personel.some((p) => !E.blank(p.ad))) { alert('Personel listesi boş; önce personeli girin.'); return; }
+  const p = await ikParolaSor({ baslik: 'İK için düzenleme dosyası – parola', iki: true, dugme: 'Dosyayı oluştur',
+    aciklama: `<b>${IK_UYARI}</b><br>Parola en az 8 karakter olmalı; iki kez yazın. ${IK_KURTARMA}` });
+  if (!p) return;
+  try {
+    const { s, tarih } = ikDosyaVerisi(), kap = await ikSifrele({ s }, p);
+    const bilgi = { tur: IK_DOSYA_TUR, surum: 1, okul: S.meta.okul || null, butceYili: E.N(S.meta.butceYili), tarih, kap };
+    download(`Personel_IK_Duzenleme_${ikDosyaAdi(S.meta.okul)}_${E.N(S.meta.butceYili)}_${stamp()}.html`, ikDosyaHtml(bilgi), 'text/html');
+  } catch (x) { alert('İK dosyası oluşturulamadı: ' + x.message); }
+};
+
+// ---- İK dosyası: Değişiklikleri kaydet (aynı parolayla şifreli aktarım dosyası)
+ACT['ik-kaydet'] = async () => {
+  if (!IK_AKTIF || !IK_PAROLA) return;
+  try {
+    const personel = S.personel.filter((p) => !E.blank(p.ad)).map((p) => { const k = clone(p); delete k.belge; return k; });
+    const kap = await ikSifrele({ personel, taban: (S.ui.ik && S.ui.ik.taban) || {} }, IK_PAROLA);
+    const o = { tur: IK_AKTARIM_TUR, surum: 1, okul: IK_BILGI.okul || null, butceYili: E.N(IK_BILGI.butceYili), tarih: IK_BILGI.tarih, kayit: new Date().toISOString(), kap };
+    download(`Personel_IK_Degisiklik_${ikDosyaAdi(IK_BILGI.okul)}_${E.N(IK_BILGI.butceYili)}_${stamp()}.json`, JSON.stringify(o));
+  } catch (x) { alert('Kaydedilemedi: ' + x.message); }
+};
+
+// ---- ana çalışma: Personeli içeri al
+const ikSay = (v) => (E.blank(v) ? null : E.N(v));
+// secim: { 'id|alan': 'ana' } (ders saati çakışmasında ana çalışmanın değeri), { 'ad|id': 'ayri' } (aynı adlı kişi ayrı kişidir; varsayılan aynı kişi)
+const ikAdEsit = (a, b) => !E.blank(a) && !E.blank(b) && String(a).trim() === String(b).trim();
+function ikFark(veri, secim) {     // aday çalışma + özet
+  const T = veri.taban || {}, ik = (veri.personel || []).filter((p) => p && typeof p.id === 'string' && p.id && !E.blank(p.ad));
+  const yeni = clone(S), idx = {}; yeni.personel.forEach((p, i) => { if (p.id) idx[p.id] = i; });
+  const ikIds = new Set(ik.map((p) => p.id)), ekl = [], cik = [], adDuz = [], maas = [], cak = [], adEs = [], kullanilan = new Set();
+  ik.forEach((ip) => {
+    let i = idx[ip.id];
+    // aynı kimlik, dosya oluşturulduktan sonra iki tarafta ayrı ayrı eklenmiş farklı kişilerde olabilir (tabanda yok, ana tarafta ad dolu):
+    // o zaman İK'nın kişisi YENİ sayılır, ana çalışmanın kişisi kalır
+    const ayri = i !== undefined && !T[ip.id] && !E.blank(S.personel[i].ad);
+    let eski = (i === undefined || ayri) ? null : S.personel[i], hedef = -1;
+    // İK'dan “eklenen” görünen kişiyle ana çalışmada eşleşmemiş bir kişinin adı birebir aynıysa (ana çalışma adı silip yeniden yazmış → yeni
+    // kimlik; ya da iki taraf aynı kişiyi ayrı ayrı eklemiş): varsayılan AYNI KİŞİ – İK değerleri ana satıra yazılır (çift sayım olmasın)
+    if (!eski || E.blank(eski.ad)) {
+      const j = S.personel.findIndex((p, k) => !kullanilan.has(k) && !ikIds.has(p.id) && ikAdEsit(p.ad, ip.ad));
+      if (j >= 0) { const ayn = !(secim && secim['ad|' + ip.id] === 'ayri'); adEs.push({ id: ip.id, ad: ip.ad, ayni: ayn }); if (ayn) { hedef = j; kullanilan.add(j); } }
+    }
+    if (hedef >= 0) { i = hedef; eski = S.personel[hedef]; }
+    else if (i === undefined || ayri) {   // yeni kişi: bütünüyle boş satıra (yoksa sona)
+      i = yeni.personel.findIndex((p) => bosPersonelSatiri(p) && !ikIds.has(p.id));
+      if (i < 0) { yeni.personel.push(clone(DEFAULTS.personel[0])); i = yeni.personel.length - 1; }
+    }
+    const mp = yeni.personel[i], t = T[ip.id];
+    if (!eski || E.blank(eski.ad)) ekl.push(ip.ad);
+    else {
+      if (String(eski.ad).trim() !== String(ip.ad).trim()) adDuz.push([eski.ad, ip.ad]);
+      if (IK_MAAS.some((k) => ikSay(eski[k]) !== ikSay(ip[k]))) maas.push([ip.ad, ikSay(eski.mevcutNet), ikSay(ip.mevcutNet)]);
+      if (t) IK_DERS.forEach((k) => { const a = ikSay(eski[k]), b = ikSay(ip[k]), o = ikSay(t[k]); if (a !== o && b !== o && a !== b) cak.push({ id: ip.id, ad: ip.ad, alan: k, ana: a, ik: b }); });
+    }
+    const belge = mp.belge && eski && !E.blank(eski.ad) ? mp.belge : undefined;
+    Object.keys(ip).forEach((k) => { if (k !== 'belge') mp[k] = clone(ip[k]); });
+    if (belge) mp.belge = belge; else delete mp.belge;
+    if (hedef >= 0) mp.id = eski.id; else if (ayri) mp.id = persYeniId();
+    cak.filter((c) => c.id === ip.id && secim && secim[c.id + '|' + c.alan] === 'ana').forEach((c) => { mp[c.alan] = c.ana; });
+  });
+  S.personel.forEach((p, i) => {     // İK'nın listeden çıkardığı kişiler (dosya oluşturulduğunda vardı); sonradan ana çalışmada eklenen kişiye dokunulmaz
+    if (p && p.id && !E.blank(p.ad) && T[p.id] && !ikIds.has(p.id) && !kullanilan.has(i)) { cik.push(p.ad); const b = clone(DEFAULTS.personel[0]); b.id = persYeniId(); yeni.personel[i] = b; }
+  });
+  const n = normalize(yeni), r1 = E.compute(n);
+  return { yeni: n, ekl, cik, adDuz, maas, cak, adEs, y0: E.N(R.personelToplam.Y), y1: E.N(r1.personelToplam.Y), bos: !ekl.length && !cik.length && !adDuz.length && !maas.length && JSON.stringify(S.personel) === JSON.stringify(n.personel) };
+}
+function ikIceriHazirla(o, veri) {
+  const uy = [];
+  if (kurumAdiAnahtar(o.okul) !== kurumAdiAnahtar(S.meta.okul)) uy.push(`⚠ Dosya başka bir kurumun: “${o.okul || '(adı yok)'}” (bu çalışma: “${S.meta.okul || '(adı yok)'}”).`);
+  if (E.N(o.butceYili) !== E.N(S.meta.butceYili)) uy.push(`⚠ Dosya başka bir bütçe yılının: ${donemYaz(E.N(o.butceYili))} (bu çalışma: ${donemYaz(E.N(S.meta.butceYili))}).`);
+  IK_BEKLEYEN = { o, veri, uy, secim: {} };
+  IK_BEKLEYEN.f = ikFark(veri, IK_BEKLEYEN.secim);
+  persYenidenCiz(); if (CUR !== 'personel') go('personel');
+  const k = $('#ikIceriKart'); if (k) k.scrollIntoView && k.scrollIntoView({ block: 'start' });
+}
+function ikBekleyenHtml() {
+  const b = IK_BEKLEYEN; if (!b) return '';
+  const f = b.f, li = (a, fn) => (a.length ? `<ul class="eksik">${a.map(fn).join('')}</ul>` : '<p class="sub">Yok.</p>');
+  const tl = (v) => (v === null ? '—' : F(v, 'int'));
+  const fark = f.y1 - f.y0;
+  const cak = f.cak.length ? `<h3>Ders saati çakışması (${f.cak.length})</h3><p class="sub">Bu kişilerin ders saati dosya oluşturulduktan sonra ana çalışmada da (ör. norm kadro dosyasıyla) değişti ve İK başka bir değer gönderdi. Hangisi geçerli olsun?</p>
+<div class="tw"><table id="ikCakisma"><thead><tr><th>Kişi</th><th>Saat</th><th>Ana çalışma</th><th>İK dosyası</th><th>Geçerli olan</th></tr></thead><tbody>${f.cak.map((c) => { const ad = c.id + '|' + c.alan, ana = b.secim[ad] === 'ana'; return `<tr><td>${esc(c.ad)}</td><td>${esc(IK_DERS_AD[c.alan])}</td><td class="n">${tl(c.ana)}</td><td class="n">${tl(c.ik)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ik"${ana ? '' : ' checked'}> İK dosyası</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ana"${ana ? ' checked' : ''}> Ana çalışma</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
+  const adEs = f.adEs.length ? `<h3>Ana çalışmada aynı adlı kişi (${f.adEs.length})</h3><div class="msg w">⚠ Ana çalışmada aynı adlı kişi var; aynı kişiyse “Aynı kişi” seçin.</div>
+<div class="tw"><table id="ikAdEs"><thead><tr><th>Kişi</th><th>Seçim</th></tr></thead><tbody>${f.adEs.map((a) => { const ad = 'ad|' + a.id; return `<tr><td>${esc(a.ad)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayni"${a.ayni ? ' checked' : ''}> Aynı kişi (İK değerleri ana satıra yazılsın)</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayri"${a.ayni ? '' : ' checked'}> Ayrı kişi</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
+  return `<div class="card noprint" id="ikIceriKart"><h2>Personeli içeri al – özet</h2>
+<p class="sub">Dosya: ${esc(b.o.okul || '(kurum adı yok)')} · ${donemYaz(E.N(b.o.butceYili))}. Yalnız personel listesi değişir; öğrenci, ücret, gider ve norm kadro değişmez.</p>
+${b.uy.map((u) => `<div class="msg w">${esc(u)}</div>`).join('')}
+${f.bos ? '<div class="msg i">Dosyadaki personel bu çalışmadakiyle aynı; değişecek bir şey yok.</div>' : ''}
+<div class="grid2"><div><h3>Eklenen kişiler (${f.ekl.length})</h3>${li(f.ekl, (a) => `<li>${esc(a)}</li>`)}</div><div><h3>Çıkan kişiler (${f.cik.length})</h3>${li(f.cik, (a) => `<li>${esc(a)}</li>`)}</div></div>
+<div class="grid2"><div><h3>Maaşı değişenler (${f.maas.length})</h3>${li(f.maas, (m) => `<li>${esc(m[0])}: mevcut net ${tl(m[1])} → ${tl(m[2])} TL</li>`)}</div><div><h3>Adı düzeltilen (aynı kişi) (${f.adDuz.length})</h3>${li(f.adDuz, (m) => `<li>${esc(m[0])} → ${esc(m[1])}</li>`)}</div></div>
+${adEs}${cak}
+<p id="ikIceriToplam"><b>Personel maliyeti (yıllık):</b> ${F(f.y0, 'int')} → ${F(f.y1, 'int')} TL; fark <b>${fark >= 0 ? '+' : '−'}${F(Math.abs(fark), 'int')} TL</b>.</p>
+<div class="row"><button class="btn pri" data-act="ik-uygula"${f.bos ? ' disabled' : ''}>Onayla ve personeli al</button><button class="btn" data-act="ik-vazgec">Vazgeç</button></div></div>`;
+}
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el && el.dataset && el.dataset.ikc !== undefined && IK_BEKLEYEN) {
+    IK_BEKLEYEN.secim[el.dataset.ikc] = el.value; IK_BEKLEYEN.f = ikFark(IK_BEKLEYEN.veri, IK_BEKLEYEN.secim);
+    const k = $('#ikIceriKart'); if (k) k.outerHTML = ikBekleyenHtml();
+    return;
+  }
+  if (!el || el.id !== 'ikDosya') return;
+  const fl = el.files && el.files[0]; if (!fl) return;
+  const r = new FileReader(); r.onload = () => ikIceriMetin(String(r.result)); r.readAsText(fl);
+});
+async function ikIceriMetin(metin) {
+  let o; try { o = JSON.parse(metin); } catch (x) { alert('Personel dosyası okunamadı (JSON değil). Açık çalışmanız değişmedi.'); return null; }
+  if (!o || o.tur !== IK_AKTARIM_TUR || !o.kap) { alert('Bu dosya İK personel dosyası değil (“Değişiklikleri kaydet” ile alınan dosya beklenir). Açık çalışmanız değişmedi.'); return null; }
+  if (!ikCryptoVar()) { alert('Bu tarayıcı şifreli dosyayı açamıyor (Web Crypto yok).'); return null; }
+  let veri = null;
+  const p = await ikParolaSor({ baslik: 'Personeli içeri al – parola', dugme: 'Aç',
+    aciklama: `${esc(o.okul || '(kurum adı yok)')} · ${donemYaz(E.N(o.butceYili))}. Dosya, İK dosyasını oluştururken verdiğiniz parolayla şifrelidir.`,
+    dogrula: async (q) => { try { veri = await ikCoz(o.kap, q); } catch (x) { return IK_YANLIS; } return veri && Array.isArray(veri.personel) ? null : IK_YANLIS; } });
+  if (!p || !veri) return null;
+  ikIceriHazirla(o, veri);
+  return true;
+}
+ACT['ik-iceri'] = () => { const f = $('#ikDosya'); if (!f) return; f.value = ''; f.click(); };
+ACT['ik-vazgec'] = () => { IK_BEKLEYEN = null; persYenidenCiz(); };
+ACT['ik-uygula'] = () => {
+  const b = IK_BEKLEYEN; if (!b || b.f.bos) return;
+  const f = ikFark(b.veri, b.secim), fark = f.y1 - f.y0;
+  IK_GERI = { s: clone(S), ozet: `${f.ekl.length} kişi eklendi, ${f.cik.length} kişi çıktı, ${f.maas.length} kişinin maaşı değişti, ${f.adDuz.length} ad düzeltildi${f.adEs.some((x) => x.ayni) ? `, ${f.adEs.filter((x) => x.ayni).length} aynı adlı kişinin değerleri ana satıra yazıldı` : ''}${f.cak.length ? `, ${f.cak.length} ders saati çakışması seçiminize göre` : ''}; personel maliyeti ${fark >= 0 ? '+' : '−'}${F(Math.abs(fark), 'int')} TL.` };
+  IK_BEKLEYEN = null; S = f.yeni; GST_GERI = null; buildAll(); touch(); go('personel');
+};
+ACT['ik-geri'] = () => {
+  if (!IK_GERI || !confirm('İK dosyasını almadan önceki personel listesine dönülsün mü? Aldıktan sonra yaptığınız değişiklikler de geri alınır.')) return;
+  S = IK_GERI.s; IK_GERI = null; buildAll(); touch(); go('personel');
+};
+function ikPersKartHtml() {        // Personel sayfasının başı
+  if (IK_KIP) {
+    return `<div class="msg w" id="ikCalismaMsg"><b>İK personel düzenleme dosyası</b> – ${esc((IK_BILGI && IK_BILGI.okul) || '(kurum adı yok)')} · ${donemYaz(E.N(S.meta.butceYili))}. Bu dosyada yalnız Personel sayfası düzenlenir. Düzeltmeler bu tarayıcıda parolayla şifreli saklanır; bitince <b>Değişiklikleri kaydet</b> ile dosyayı alıp ana çalışmayı yürütene gönderin (aynı parolayla şifrelidir). ${IK_KURTARMA}</div>
+<div class="card noprint" id="ikOzet"><h2>Personel maliyeti ve maaş artışı (salt okunur)</h2>
+<p>Yıllık personel maliyeti: <b>${outc('personelToplam.Y')}</b> TL · ${outc('personelToplam.kisi')} kişi</p>
+<p class="sub">Plandaki maaş artışı (mevcut → ${YIL(0)} net maaş): ${S.params.sinif.map((s, i) => `${esc(s.ad)} <b>${outc(`derived.artisOran1.${i}`, 'pct')}</b>`).join(' · ')}. Oranlar ana çalışmada belirlenir; burada değiştirilmez.</p>
+<div class="row"><button class="btn pri" data-act="ik-kaydet">Değişiklikleri kaydet</button></div></div>`;
+  }
+  const geri = IK_GERI ? `<div class="msg i" id="ikGeriMsg"><b>Personel İK dosyasından alındı.</b> ${esc(IK_GERI.ozet)} <button class="btn sm noprint" data-act="ik-geri">Geri al (önceki personel listesine dön)</button></div>` : '';
+  return `<div class="card noprint" id="ikKart"><h2>İK ile personel çalışması</h2>
+<p class="sub">Personel listesini parolalı bir dosyayla İK'ya gönderip düzeltilmiş hâlini geri alırsınız.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>İK için düzenleme dosyası oluştur:</b> tek başına açılan bir dosyadır; çift tıklanınca parola sorulur, doğru parolayla yalnız Personel sayfası açılır (bütün personel sütunları düzenlenir; personel maliyeti toplamı ve maaş artışı salt okunur). Ücret, fiyat, indirim, kayıt dönemi, gider ve nakit bilgisi dosyaya girmez; öğrenciden yalnız sınıf başına öğrenci, şube, kız öğrenci ve kız şube sayısı (norm kadro hesabı için) girer.</li><li><b>Parola:</b> en az 8 karakter; personel verisi parolayla şifrelenir, dosyanın içinde düz metin olarak durmaz. ${IK_KURTARMA} ${IK_UYARI}</li><li>İK “Değişiklikleri kaydet” ile aynı parolayla şifreli bir dosya (JSON) alıp size gönderir.</li><li><b>Personeli içeri al:</b> parola sorulur; önce eklenen / çıkan kişiler, maaşı değişenler, ders saati çakışmaları ve personel maliyetindeki fark gösterilir, onaydan sonra yalnız personel değişir; “Geri al” ile dönülebilir.</li><li>Kişiler kalıcı satır kimliğiyle eşleşir: ad düzeltmesi yeni kişi sayılmaz. İK'dan eklenen bir kişiyle ana çalışmadaki bir kişinin adı birebir aynıysa özette ayrıca sorulur (varsayılan “Aynı kişi”).</li></ul></details>
+<div class="row"><button class="btn pri" data-act="ik-olustur">İK için düzenleme dosyası oluştur</button><button class="btn" data-act="ik-iceri">Personeli içeri al</button><input type="file" id="ikDosya" accept=".json,application/json" hidden></div>${geri}</div>${ikBekleyenHtml()}`;
+}
