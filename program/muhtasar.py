@@ -557,10 +557,11 @@ def kisi_listesi(con):
     return r.sort_values(["son_beyanname", "isyeri", "ad"], ascending=[False, True, True]).reset_index(drop=True)[cols]
 
 
-def isyeri_dagilimi(con):
+def isyeri_dagilimi(con, kisiler=None):
     """İşyeri başına özet (son beyannamedeki kişiler): {isyeri: {"kisi", "atanmamis", "subeler": {şube: kişi}, "varsayilan"}}.
-    Bir işyerinin kişileri birden çok şubedeyse "subeler" birden çok anahtar taşır."""
-    k = kisi_listesi(con)
+    Bir işyerinin kişileri birden çok şubedeyse "subeler" birden çok anahtar taşır. kisiler: aynı çizimde zaten alınmış kisi_listesi(con)
+    (verilirse yeniden okunmaz)."""
+    k = kisi_listesi(con) if kisiler is None else kisiler
     k = k[k["son_beyanname"]]
     sonuc = {}
     for isyeri, g in k.groupby("isyeri"):

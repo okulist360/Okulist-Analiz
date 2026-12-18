@@ -2921,7 +2921,7 @@ def kisi_sube_bolumu(con, kurumlar):
                     "güncellenir. İşveren payı ve teşvik hesabı değişmez, yalnız maliyetin yazıldığı şube değişir. Kişi, kısaltılmış adı ve meslek "
                     "koduyla tanınır (kimlik numarası saklanmaz); aynı kısaltılmış ad ve meslek kodundaki kişiler tek satırda birlikte atanır. "
                     "Tablonun Şube sütununa Excel'den sütun yapıştırabilirsiniz.")
-    dag = muhtasar.isyeri_dagilimi(con)
+    dag = muhtasar.isyeri_dagilimi(con, k)          # kişi listesi bir kez okunur (her çizimde ikinci okuma yok)
     isyerleri = sorted(k["isyeri"].dropna().unique())
     k1, k2 = st.columns([2, 1], vertical_alignment="bottom")
     isy = k1.selectbox("İşyeri", ["Hepsi"] + isyerleri, key="ks_isyeri",

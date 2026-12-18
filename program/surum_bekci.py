@@ -8,15 +8,24 @@ program klasöründeki her modülün dosyasının, modül yüklenirken taşıdı
 Yükleme zamanı bir içe aktarma izleyicisiyle (sys.meta_path) modül yüklenmeden hemen önce kaydedilir; izleyici yalnız program
 klasöründeki modülleri karşılar, öbür her şeyi olağan sıraya bırakır. İzleyiciden önce yüklenmiş modülün zamanı ilk soruşta yazılır.
 Streamlit modülü yeniden yüklerse (geliştirmede) yeni yükleme yeniden kaydedilir.
+
+Hız (ölçümü 18.12.2026: her çizime 0,2–0,3 sn ekleniyordu): bellekteki ~1.600 modülün her biri için her çizimde yol çözümü
+(Path.resolve) ve stat yapılıyordu. Artık bir modülün program modülü olup olmadığı modül nesnesi başına bir kez belirlenip saklanır;
+her soruşta yalnız program modüllerinin (birkaç onlarca dosya) stat'ı okunur. Denetim en çok ARALIK saniyede bir yapılır, arada
+önceki sonuç döner.
 """
 import importlib.machinery
 import sys
+import time
 from pathlib import Path
 
 KLASOR = Path(__file__).resolve().parent
 ILETI = "Program güncellendi, kapatıp yeniden açın."
 _YUKLENME = {}                 # modül adı → (dosya, değişiklik zamanı – ns) yüklenirken
 _ILK = {}                      # izleyiciden önce yüklenmiş modül: ilk soruştaki zaman (modül nesnesinin kimliğiyle)
+_YOL = {}                      # modül adı → (modül nesnesinin kimliği, __file__, program dosyası ya da None) – yol çözümü bir kez
+ARALIK = 2.0                   # saniye: iki denetim arasında en az bu kadar süre; arada önceki sonuç
+_SON = [None, None]            # [son denetimin zamanı (monotonic), sonucu]
 
 
 def _program_dosyasi(yol):
@@ -58,11 +67,27 @@ if not any(isinstance(f, _Izleyici) or getattr(f, "__name__", "") == "_Izleyici"
     sys.meta_path.insert(0, _Izleyici)
 
 
+def _program_modulu(ad, m):
+    """Modülün program klasöründeki dosyası ya da None; modül nesnesi ve dosya adı aynı kaldıkça yeniden çözülmez."""
+    dosya = getattr(m, "__file__", None)
+    if not dosya:
+        return None
+    k = _YOL.get(ad)
+    if k is None or k[0] != id(m) or k[1] != dosya:
+        k = (id(m), dosya, _program_dosyasi(dosya))
+        _YOL[ad] = k
+    return k[2]
+
+
 def eskiyen():
-    """Yüklendikten sonra diskte değişen (ya da silinen) program modüllerinin adları (sıralı); yoksa boş liste."""
+    """Yüklendikten sonra diskte değişen (ya da silinen) program modüllerinin adları (sıralı); yoksa boş liste.
+    En çok ARALIK saniyede bir denetler; arada önceki sonucu döndürür (değişen dosya varsa ileti zaten sürer)."""
+    simdi_t = time.monotonic()
+    if _SON[0] is not None and simdi_t - _SON[0] < ARALIK:
+        return list(_SON[1])
     sonuc = []
     for ad, m in list(sys.modules.items()):
-        p = _program_dosyasi(getattr(m, "__file__", None))
+        p = _program_modulu(ad, m)
         if p is None:
             continue
         simdi = _zaman(p)
@@ -77,4 +102,6 @@ def eskiyen():
             once = ilk[1]
         if simdi != once:
             sonuc.append(ad)
-    return sorted(sonuc)
+    sonuc = sorted(sonuc)
+    _SON[0], _SON[1] = time.monotonic(), sonuc
+    return list(sonuc)
