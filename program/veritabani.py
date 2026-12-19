@@ -272,6 +272,22 @@ def _goc_9_kisi_sube(con):
     con.execute(muhtasar.KISI_SUBE_TABLOSU)
 
 
+def _goc_10_sabit_karar(con):
+    """Sabit kıymet onay listesi (19.12.2026): yalnız karar ve kural tablolarını ekler; hiçbir fatura satırı değişmez."""
+    import demirbas
+    for t in demirbas.KARAR_TABLOLARI:
+        con.execute(t)
+
+
+def _goc_11_sabit_kalem(con):
+    """VUK faydalı ömür listesi kalemi (karar 19.12.2026): karar ve kural tablolarına yalnız `kalem` sütunu eklenir;
+    verilmiş kararlar ve süreler aynen kalır (kalem boş = eski davranış)."""
+    for t in ("sabit_karar", "sabit_kural"):
+        if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", [t]).fetchone() and \
+                "kalem" not in [r[1] for r in con.execute(f"PRAGMA table_info({t})")]:
+            con.execute(f"ALTER TABLE {t} ADD COLUMN kalem TEXT")
+
+
 GOCLER = [(4, "okunan dosya yolları özete çevrilir (kişisel veri)", _goc_4_okunan_dosya_ozeti),
           (5, "fatura satırı metinlerinden kimlik numarası ve öğrenci adı çıkarılır (kişisel veri)", _goc_5_satir_metinleri),
           (6, "beyanname dosya adı güvenli etikete çevrilir (kişisel veri); meslek kodu → görev tablosu", _goc_6_muhtasar_dosya_ve_gorev),
@@ -279,7 +295,9 @@ GOCLER = [(4, "okunan dosya yolları özete çevrilir (kişisel veri)", _goc_4_o
            _goc_7_sube_kurallari),
           (8, "şube tanımına adres, fatura serisi ve firma → şube tabloları, fatura başına kurum tarafı metin (şubeler kurumun tanımıyla)",
            _goc_8_sube_tanimlari),
-          (9, "kişi bazında personel şube ataması tablosu (tek SGK işyeriyle beyan edilen şubeler)", _goc_9_kisi_sube)]
+          (9, "kişi bazında personel şube ataması tablosu (tek SGK işyeriyle beyan edilen şubeler)", _goc_9_kisi_sube),
+          (10, "sabit kıymet onay listesi: satır kararı ve “bu kalemi hep böyle” kural tabloları", _goc_10_sabit_karar),
+          (11, "sabit kıymet kararına VUK faydalı ömür listesi kalemi", _goc_11_sabit_kalem)]
 SURUM = goc.son_surum(GOCLER, 3)
 try:      # ekranda görünen sürüm: dağıtım / paket araçları surum.txt'yi yazar (geliştirme klasöründe yoktur)
     PROGRAM_SURUMU = (KLASOR / "surum.txt").read_text(encoding="utf-8").strip() or "geliştirme"
@@ -440,6 +458,10 @@ CREATE TABLE IF NOT EXISTS fatura_durum (
 CREATE TABLE IF NOT EXISTS satir_grup (
     fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, grup TEXT NOT NULL, alt_grup TEXT, zaman TEXT,
     PRIMARY KEY (fatura_uuid, sira));
+CREATE TABLE IF NOT EXISTS sabit_karar (fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, karar TEXT NOT NULL, sure INTEGER,
+    kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (fatura_uuid, sira));
+CREATE TABLE IF NOT EXISTS sabit_kural (grup TEXT NOT NULL, anahtar TEXT NOT NULL, karar TEXT NOT NULL, sure INTEGER,
+    kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (grup, anahtar));
 CREATE TABLE IF NOT EXISTS satir_haric (
     fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, aciklama TEXT, zaman TEXT, PRIMARY KEY (fatura_uuid, sira));
 -- Kullanıcının kendi ikaz kuralları (tur: tutar, irsaliyeli, yuvarlak, firma, kalem)
@@ -1027,7 +1049,7 @@ YEDEK_TABLOLARI = ["kurum_bilgileri", "kalem_gruplari", "ek_gruplar", "ikaz_duru
                    "kurum_adlari", "sube_kurallari", "sube_serileri", "sube_firmalari", "kapasite_kurallari", "vuk_sinirlari",
                    "butce_esleme", "fatura_durum",
                    "butce_planlari", "kayit_takip", "isyeri_sube", "kisi_sube", "meslek_grup", "meslek_gorev", "odeme_kodlari", "isveren_oranlari", "yil_parametreleri",
-                   "personel_ek", "satir_grup", "satir_haric", "ikaz_kurallari", "fatura_kayit"]
+                   "personel_ek", "satir_grup", "satir_haric", "ikaz_kurallari", "fatura_kayit", "sabit_karar", "sabit_kural"]
 YEDEK_SAKLAMA = 30  # gün
 # Yedeğe giren ayarlar (ayar tablosundaki anahtarlar)
 # Görünüm seçimleri (arka plan, yoğunluk; bkz. gorunum.py) de yedeğe girer ama "kuralları varsayılana

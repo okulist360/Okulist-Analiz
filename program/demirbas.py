@@ -21,6 +21,7 @@ import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalar
 
 import donem as dn
 import gruplama as g
+import vuk_omur as vo
 
 ESAS_AYARI = "demirbas_sinir_esasi"      # "takvim" (varsayılan) | "donem"
 
@@ -53,6 +54,20 @@ MOBILYA_ALTLARI = {
     "Öğrenci Sırası", "Tabure, Puf & Bank", "Yazı Tahtası & Pano", "Diğer Mobilya & Ekipman",
 }
 TASIT = "Taşıtlar (Araç Alımı)"
+
+
+def sinif_sec(karar, grup, alt_grup, kalem=None, mal_adi=None):
+    """(sınıf, liste no, süre). Sıra (karar 19.12.2026, VUK faydalı ömür listesi): kullanıcının seçtiği kalem → özel maliyet
+    (56, 5 yıl; kira süresi girilirse o) → Tamir Bakım / Bilişim'de ürün adından kalem önerisi, yoksa grubun süresi → Demirbaş'ta alt grubun
+    sınıfı. Kararla girilen süre (liste içinde) hepsinden önce gelir."""
+    if kalem in vo.KALEMLER:
+        return vo.kalem(kalem)[:3]
+    if karar == K_OZEL:
+        return vo.kalem(vo.OZEL_MALIYET)[:3]
+    if grup in SABIT_SINIF:
+        k = vo.kalem_oner(mal_adi)
+        return vo.kalem(k)[:3] if k else SABIT_SINIF[grup]
+    return sinif(alt_grup)
 
 
 def sinif(alt_grup):
@@ -114,15 +129,145 @@ def karar_ver(alt_grup, tutar, miktar, sinir):
     return GIDER
 
 
-def liste(con, f, guncel_kur=None):
-    """Demirbaş kalemlerini sabit kıymet önerisiyle döndürür."""
-    birimler = f[0]
-    kosul, deger = ["s.grup = ?", "s.analiz = 1", "s.tl_net_tutar > 0"], [g.DEMIRBAS]
+# ------------------------------------------------------------------ sabit kıymet onay listesi (19.12.2026)
+#  tasarımı. Sınırı aşan Demirbaş / Tamir Bakım / Bilişim satırı “onay bekler”;
+# karar verilene dek bugünkü öneri geçerlidir (Demirbaş → 25x, diğerleri → kendi gider hesabı). Karar satıra yazılır
+# (`sabit_karar`), “bu kalemi hep böyle” aynı gruptaki aynı adlı alımlara (`sabit_kural`). Karar bütçe, fiş dökümü / Luca ve bu
+# listeye `butce._kod_ve_ad` üzerinden aynı yansır. Süreler (264 kira süresi, 260 / 253 süreleri) MÜŞAVİR TEYİDİ BEKLİYOR.
+ONAY_GRUPLARI = (g.DEMIRBAS, g.TAMIR, g.BILISIM)
+K_SABIT, K_GIDER, K_OZEL = "sabit", "gider", "ozel"
+KARARLAR = (K_SABIT, K_GIDER, K_OZEL)
+KARAR_ADI = {K_SABIT: "Sabit kıymet", K_GIDER: "Gider", K_OZEL: "Özel maliyet (264)"}
+OZEL = "Özel maliyet"            # liste “Karar” sütunu
+OZEL_SURE = vo.sure(vo.OZEL_MALIYET)   # kira süresi girilmezse: listenin 56. sırası (kira müddeti belli olmayanlar, 5 yıl)
+# Tamir Bakım: yenileme kıymetin kendi süresine bağlıdır; kalem seçilmezse 10 yıl (listede ayrı sıra yok). Bilişim: 4.3 Bilgisayar yazılımları.
+SABIT_SINIF = {g.TAMIR: ("Tesis, makine ve cihazlar (tamir / yenileme)", "-", 10),
+               g.BILISIM: (vo.KALEMLER[vo.YAZILIM][0], vo.KALEMLER[vo.YAZILIM][1], vo.KALEMLER[vo.YAZILIM][2])}
+KARAR_TABLOLARI = (
+    "CREATE TABLE IF NOT EXISTS sabit_karar (fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, karar TEXT NOT NULL, sure INTEGER, "
+    "kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (fatura_uuid, sira))",
+    "CREATE TABLE IF NOT EXISTS sabit_kural (grup TEXT NOT NULL, anahtar TEXT NOT NULL, karar TEXT NOT NULL, sure INTEGER, "
+    "kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (grup, anahtar))")
+
+
+def kararlar(con):
+    """({(uuid, sıra): (karar, süre, kalem)}, {(grup, ad anahtarı): (karar, süre, kalem)}); tablolar yoksa boş."""
+    try:
+        satir = {(u, int(i)): (k, s, m) for u, i, k, s, m in con.execute("SELECT fatura_uuid, sira, karar, sure, kalem FROM sabit_karar")}
+        kural = {(gr, a): (k, s, m) for gr, a, k, s, m in con.execute("SELECT grup, anahtar, karar, sure, kalem FROM sabit_kural")}
+    except Exception:
+        return {}, {}
+    return satir, kural
+
+
+def onay_adayi(r, sinir_tablosu):
+    """Satır onay listesine girer mi: Demirbaş'ta bugünkü kural gider demiyorsa; Tamir / Bilişim'de birim tutar sınırı aşıyorsa."""
+    if r.grup not in ONAY_GRUPLARI or not r.tutar or r.tutar <= 0:
+        return False
+    sinir = tarih_siniri(sinir_tablosu, r.tarih)
+    if r.grup == g.DEMIRBAS:
+        return karar_ver(r.alt_grup, abs(r.tutar), r.miktar, sinir) != GIDER
+    adet = r.miktar if r.miktar and r.miktar > 0 else 1.0
+    return bool(sinir) and abs(r.tutar) / adet > sinir
+
+
+def satir_karari(r, kar, sinir_tablosu):
+    """Satıra verilmiş karar (karar, süre) ya da None. Kural yalnız onay adayı satıra uygulanır."""
+    if not kar or r.grup not in ONAY_GRUPLARI:
+        return None
+    satir, kural = kar
+    k = satir.get((getattr(r, "fatura_uuid", None), getattr(r, "sira", None)))
+    if k is None and kural and onay_adayi(r, sinir_tablosu):
+        k = kural.get((r.grup, g.anahtar(r.mal_adi or "")))
+    return k
+
+
+def onay_bekleyenler(con, birimler=None):
+    """Karar bekleyen satırlar, bugünkü öneriyle."""
+    kosul = [f"s.grup IN ({', '.join('?' for _ in ONAY_GRUPLARI)})", "s.analiz = 1", "s.tl_net_tutar > 0"]
+    deger = list(ONAY_GRUPLARI)
     if birimler:
         kosul.append(f"s.birim IN ({', '.join('?' for _ in birimler)})")
         deger += list(birimler)
     df = pd.read_sql_query(
-        "SELECT s.tarih, s.birim, f.fatura_no, sa.unvan AS firma, s.mal_adi, s.aciklama, "
+        "SELECT s.fatura_uuid, s.sira, s.tarih, s.birim, f.fatura_no, COALESCE(sa.unvan, f.satici_unvan) AS firma, s.mal_adi, s.grup, "
+        "COALESCE(s.alt_grup, '') AS alt_grup, s.miktar, s.tl_net_tutar AS tutar FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid "
+        f"LEFT JOIN saticilar sa ON sa.vkn = s.satici_vkn WHERE {' AND '.join(kosul)} ORDER BY s.tarih DESC", con, params=deger)
+    if df.empty:
+        return df
+    tablo, kar = sinirlar(con), kararlar(con)
+    tut = [onay_adayi(r, tablo) and satir_karari(r, kar, tablo) is None for r in df.itertuples()]
+    df = df[tut].copy()
+    adet = df["miktar"].where(df["miktar"] > 0, 1.0)
+    df["birim_maliyet"] = df["tutar"] / adet
+    df["sinir"] = df["tarih"].map(lambda t: tarih_siniri(tablo, t))
+    df["oneri"] = df["grup"].map(lambda x: KARAR_ADI[K_SABIT] if x == g.DEMIRBAS else KARAR_ADI[K_GIDER])
+    df["kalem_oneri"] = df["mal_adi"].map(vo.kalem_oner)      # emin olunmazsa boş: kullanıcı seçer
+    return df.reset_index(drop=True)
+
+
+def onay_sayisi(con, birimler=None):
+    return len(onay_bekleyenler(con, birimler))
+
+
+def karar_yaz(con, satirlar, karar, sure=None, hep=False, kim=None, kalem=None):
+    """satirlar: [(uuid, sıra, grup, mal adı)]. Karar satıra (ve “hep böyle” ise gruptaki aynı adlı alımlara) yazılır; veri sürümü artar.
+    kalem: VUK faydalı ömür listesi kalemi (vuk_omur); süre boşsa kalemin listedeki süresi geçerlidir, girilen süre her zaman önce gelir."""
+    import veritabani as vt
+    if karar not in KARARLAR:
+        raise ValueError("Geçersiz karar.")
+    sure = int(sure) if sure not in (None, "") else None
+    if sure is not None and not 1 <= sure <= 50:
+        raise ValueError("Süre 1 ile 50 yıl arasında olmalı.")
+    kalem = kalem or None
+    if kalem is not None and kalem not in vo.KALEMLER:
+        raise ValueError("Geçersiz VUK listesi kalemi.")
+    if karar == K_GIDER:
+        sure = kalem = None
+    zaman = date.today().isoformat()
+    for u, i, gr, ad in satirlar:
+        if gr not in ONAY_GRUPLARI:
+            raise ValueError("Yalnız Demirbaş, Tamir Bakım ve Bilişim satırlarına karar verilir.")
+        con.execute("INSERT OR REPLACE INTO sabit_karar (fatura_uuid, sira, karar, sure, kim, zaman, kalem) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [u, int(i), karar, sure, kim, zaman, kalem])
+        if hep and (ad or "").strip():
+            con.execute("INSERT OR REPLACE INTO sabit_kural (grup, anahtar, karar, sure, kim, zaman, kalem) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [gr, g.anahtar(ad), karar, sure, kim, zaman, kalem])
+    vt.veri_degisti(con)
+
+
+def karar_geri_al(con, satirlar, kural_da=False):
+    """Kararı siler: satır yeniden onay bekler (kural_da: aynı adlı alımların “hep böyle” kuralı da kalkar)."""
+    import veritabani as vt
+    for u, i, gr, ad in satirlar:
+        con.execute("DELETE FROM sabit_karar WHERE fatura_uuid = ? AND sira = ?", [u, int(i)])
+        if kural_da:
+            con.execute("DELETE FROM sabit_kural WHERE grup = ? AND anahtar = ?", [gr, g.anahtar(ad or "")])
+    vt.veri_degisti(con)
+
+
+def verilen_kararlar(con):
+    """Kararı verilmiş satırlar (satır kararı) ve kurallar."""
+    try:
+        s = pd.read_sql_query(
+            "SELECT k.fatura_uuid, k.sira, s.tarih, s.birim, s.mal_adi, s.grup, s.tl_net_tutar AS tutar, k.karar, k.sure, k.kalem, k.zaman "
+            "FROM sabit_karar k JOIN satirlar s ON s.fatura_uuid = k.fatura_uuid AND s.sira = k.sira ORDER BY s.tarih DESC", con)
+        r = pd.read_sql_query("SELECT grup, anahtar, karar, sure, kalem, zaman FROM sabit_kural ORDER BY grup, anahtar", con)
+    except Exception:
+        return pd.DataFrame(), pd.DataFrame()
+    return s, r
+
+
+def liste(con, f, guncel_kur=None):
+    """Demirbaş kalemlerini sabit kıymet önerisiyle döndürür; onay listesinde sabit kıymet / özel maliyet kararı verilen
+    Tamir Bakım ve Bilişim satırları da listeye girer (karar her zaman öneriden önce gelir)."""
+    birimler = f[0]
+    kosul, deger = [f"s.grup IN ({', '.join('?' for _ in ONAY_GRUPLARI)})", "s.analiz = 1", "s.tl_net_tutar > 0"], list(ONAY_GRUPLARI)
+    if birimler:
+        kosul.append(f"s.birim IN ({', '.join('?' for _ in birimler)})")
+        deger += list(birimler)
+    df = pd.read_sql_query(
+        "SELECT s.fatura_uuid, s.sira, s.grup, s.tarih, s.birim, f.fatura_no, sa.unvan AS firma, s.mal_adi, s.aciklama, "
         "s.alt_grup, s.miktar, s.birim_adi, s.tl_net_tutar AS tutar, s.usd_net_tutar AS usd "
         "FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid "
         "LEFT JOIN saticilar sa ON sa.vkn = s.satici_vkn "
@@ -130,6 +275,15 @@ def liste(con, f, guncel_kur=None):
     if df.empty:
         return df
     tablo = sinirlar(con)
+    kar = kararlar(con)
+    df["tutar"] = df["tutar"].astype(float)
+    _k = [satir_karari(r, kar, tablo) for r in df.itertuples()]
+    df["_karar"] = [k[0] if k else None for k in _k]
+    df["_sure"] = [k[1] if k else None for k in _k]
+    df["_kalem"] = [k[2] if k and len(k) > 2 else None for k in _k]
+    df = df[(df["grup"] == g.DEMIRBAS) | df["_karar"].isin([K_SABIT, K_OZEL])].reset_index(drop=True)
+    if df.empty:
+        return df
     bas = tablo.bas_ay
     bu_donem = int(dn.anahtar(date.today().isoformat(), bas))
     df["yil"] = df["tarih"].str.slice(0, 4).astype(int)
@@ -137,12 +291,16 @@ def liste(con, f, guncel_kur=None):
     adet = df["miktar"].where(df["miktar"] > 0, 1.0)
     df["birim_maliyet"] = df["tutar"] / adet
     df["sinir"] = df["tarih"].map(lambda t: tarih_siniri(tablo, t))
-    siniflar = df["alt_grup"].map(sinif)
+    siniflar = pd.Series([sinif_sec(k, gr, a, m, ad) for k, gr, a, m, ad in zip(df["_karar"], df["grup"], df["alt_grup"], df["_kalem"], df["mal_adi"])],
+                         index=df.index)
     df["sinif"] = siniflar.map(lambda s: s[0])
     df["liste_no"] = siniflar.map(lambda s: s[1])
     df["omur"] = siniflar.map(lambda s: s[2])
+    df["omur"] = [int(s) if s and s == s else o for s, o in zip(df["_sure"], df["omur"])]   # kararla girilen süre (kira süresi vb.)
 
-    df["karar"] = [karar_ver(r.alt_grup, r.tutar, r.miktar, r.sinir) for r in df.itertuples()]
+    _oneri = [karar_ver(r.alt_grup, r.tutar, r.miktar, r.sinir) for r in df.itertuples()]
+    df["karar"] = [{K_SABIT: AKTIF, K_GIDER: GIDER, K_OZEL: OZEL}.get(k, o) for k, o in zip(df["_karar"], _oneri)]
+    df["onay"] = ["Karar verildi" if k else ("Onay bekliyor" if o != GIDER else "") for k, o in zip(df["_karar"], _oneri)]
     yillik = df["tutar"] / df["omur"]
     gecen = (bu_donem - df["donem"] + 1).clip(lower=0)
     # Taşıtta kıst: alındığı ay dahil dönem sonuna kalan ay ÷ 12 (ay kesri tam ay); kalan tutar son yılda itfa edilir

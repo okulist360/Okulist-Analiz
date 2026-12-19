@@ -115,6 +115,44 @@ _e("İade faturası hangi alış faturasına ait? Alış faturası iptal edilir 
 _e("Bütçe ile gerçekleşen nerede karşılaştırılır?",
    "Bütçe ve analiz › **Bütçe – Gerçekleşen**: aylık bütçe, gerçekleşen gider ve fark. Bütçe kalemleri Bütçe ve analiz › **Bütçe tablosu**'ndadır. Bütçeyi aşan kalem için "
    "ana sayfada ve gider belgesi kaydında uyarı çıkar.", "takip", "analiz_kipi", "butce gerceklesen asim sapma plan")
+# ---- destek hattı denemesinden kalıcı yanıtlar (17.12.2026 kullanıcı yanıtları, 19.12.2026)
+_e("İaşe giderinde yalnız malzeme mi var, yemekhane personeli de giriyor mu?",
+   "**İaşe ve yemek giderleri (740.03)** yalnız yiyecek ve yemek malzemesi / hizmet alımıdır. Aşçı ve aşçı yardımcısı gibi yemekhane "
+   "çalışanlarının ücreti iaşeye girmez; personel gideridir (Kayıt Ücreti planlamasında **Personel** sayfasında, programda "
+   "beyanname verisinde). Böylece yemeğin malzeme maliyeti ile mutfak personeli maliyeti ayrı görülür.",
+   "kayitucreti", "analiz_kipi", "iase yemek gideri malzeme personel asci yardimci yemekhane personel gideri 740.03 ayrim")
+_e("Norm kadrodaki ders planı bizim okulun programından farklı – girmeli miyim, nasıl ilerlemeliyim?",
+   "Evet, ders planını **kendi okulunuzun programına göre** girin (gerekirse eğitim biriminizin yönlendirmesiyle). Varsayılan saatler "
+   "merkezî (MEB) programdan gelir; yeşil hücreler değiştirilebilir. Merkezî programın dışında kalan ya da haftalık toplamı tutmayan "
+   "derslerde program uyarı verir; uyarı kaydı engellemez, yalnız kontrol etmeniz içindir. Norm kadro ve öğretmen ihtiyacı girdiğiniz "
+   "plana göre hesaplanır.",
+   "kayitucreti", "analiz_kipi", "ders programi ders plani norm kadro farkli okul kendi program merkezi zumre girmeli miyim uyari")
+_e("Norm kadro açığı nasıl silinir / ücrete eklenmemesi için ne yapmalıyım?",
+   "Kayıt Ücreti planlamasında **Varsayımlar** sayfasının altındaki **Tüm parametreler (nadiren değişenler dahil)** bölümünü açın; "
+   "**Norm kadro açığının maliyetini ücrete ekle** seçeneğini **Hayır** yapın. Açık yine Norm kadro sayfasında görünür (bilgi olarak), "
+   "ama maliyeti ücret hesabına girmez. Açığı gerçekten kapatmak için eksik saatleri karşılayacak personeli Personel sayfasına ekleyin.",
+   "kayitucreti", "analiz_kipi", "norm kadro acigi sil kapat ucrete ekleme maliyet tum parametreler ileri seviye ayar")
+_e("Varsayımlar'daki ileri seviye ayarlar (tikler) nerede, neyi değiştirir?",
+   "Kayıt Ücreti planlamasında **Varsayımlar** sayfasının altındaki **Tüm parametreler (nadiren değişenler dahil)** bölümündedir. Burada "
+   "yılda bir değişmeyen ayarlar durur: hedef kâr marjları, fiyat yuvarlama, **norm kadro açığının maliyetini ücrete ekleme**, yıllık ders "
+   "haftası, bordro katsayıları gibi. Her yıl güncellenmesi gerekenler (enflasyon, asgari ücret) sayfanın üstündeki **Bu yıl "
+   "güncellenecekler** kartındadır. Bir ayarı değiştirince sonuç sayfaları hemen yeniden hesaplanır.",
+   "kayitucreti", "analiz_kipi", "varsayimlar ileri seviye ayar tik tum parametreler nadiren degisen gelismis norm kadro marj yuvarlama")
+_e("Okulist Analiz'in yeni sürümünden nasıl haberim olur? Program internete bağlanıyor mu?",
+   "Okulist Analiz açılınca günde en çok bir kez, arka planda GitHub'daki son yayımlanmış sürüme **bakar** (yalnız okur; kurumunuzla, "
+   "verinizle ya da bilgisayarınızla ilgili **hiçbir bilgi gönderilmez**; bağlantı yoksa sessizce geçer). Yeni sürüm varsa ana sayfada "
+   "“Okulist V.x.y yayımlandı” kutusu çıkar: **Güncellemeyi indir** ile paketi indirin, **Ayarlar › Program güncelleme**'den kurun; "
+   "verileriniz korunur. **Kapat** o sürümün kutusunu kaldırır. Denetimi istemiyorsanız Ayarlar › Program güncelleme'de **Yeni sürümü "
+   "açılışta denetle** tikini kaldırın. Ücretli ürünlerde (Kayıt, Kampüs, Tam) bu denetim yoktur; güncelleme size ayrıca ulaştırılır.",
+   "ayarlar", "analiz_kipi", "yeni surum guncelleme haber github indir internet baglanti denetle acilista okulist analiz")
+_e("Bu dönemin beklenen gideri nasıl hesaplanıyor? Enflasyon nereden geliyor?",
+   "Bütçe ve analiz › **Bütçe tablosu** › Bu dönemin beklenen gideri'nde her hesap kodu için: **netleşen aylar** (faturası gelmiş aylar) + "
+   "**geçen yılın kalan ayları × aylık enflasyon artışı**. Örnek: geçen yılın Aralık gideri 1.000 TL, oran %30 ise bu Aralık için 1.300 TL "
+   "beklenir. Oran, Ayarlar'daki kur bölümünden alınan son **(ÜFE + TÜFE) / 2** değeridir (on iki aylık ortalamalara göre); yeni giriş alanı "
+   "yoktur. ÜFE / TÜFE hiç alınmadıysa program kalemin kendi değişimini kullanır ve ekranda bunu yazar. Tek seferlik olabilecek yeni kalem "
+   "yıla çarpılmaz. Öğrenci sayısının etkisi ve gelecek yılın (bütçe yılı) tahmini burada yoktur; onlar Kayıt Ücreti planlamasında hesaplanır. "
+   "Bütçe – Gerçekleşen'in dönem sonu tahmini de aynı hesaptan gelir.",
+   "butce", "analiz_kipi", "beklenen gider tahmin enflasyon ufe tufe donem sonu kalan aylar artis hesap")
 _e("Bu dönem yeni çıkan bir gider neden yıla çarpılmadı? “Tek seferlik olabilir” ne demek?",
    "Bütçe ve analiz › **Bütçe tablosu** › Bu dönemin beklenen gideri'nde, geçen dönemde hiç gideri olmayan kalem şöyle hesaplanır:\n"
    "- Gerçekleşen aylardan **yalnız birinde** görüldüyse (ör. bir kerelik alım) **yıla çarpılmaz**: beklenen = gerçekleşen. Örnek: kesim ayı "
@@ -219,6 +257,23 @@ _e("İkazı “İncelendi, sorunlu” yapınca ikazdaki faturalar ne olur?",
    "ya da ikazı “İncelendi, makul” yaparsanız geri gelir. Fatura analizden çıktığı için ikaz listeden kalkabilir; o zaman faturayı Fatura "
    "ayrıntısında açıp durumunu “Geçerli” yapın. Daha önce yüklenip dondurulmuş bütçe planları değişmez.", "ikazlar", None,
    "ikaz sorunlu incelendi hatali isaretle butce mukerrer geri al")
+_e("Demirbaş sınırını aşan alım sabit kıymet mi, gider mi olacak – kararı nereden veririm?",
+   "**Sabit Kıymetler** sayfasının başındaki **Onay bekleyenler** listesinden. VUK sınırını aşan Demirbaş, Tamir Bakım ve Bilişim alımları "
+   "buraya düşer; ana sayfada da “N alım demirbaş sınırını aşıyor – karar bekliyor” yazar. Satırları seçip karar verin: **Sabit kıymet** "
+   "(Demirbaş'ta 25x, Tamir Bakım'da 253, Bilişim'de 260), **Gider** (Demirbaş'ta 740.14, diğerlerinde kendi gider "
+   "hesabı) ya da **Özel maliyet** (kiralık binadaki tadilat, 264; kira süresini Süre kutusuna yazın, boşsa 5 yıl). **Bu kalemi hep böyle** "
+   "işaretlenirse aynı adlı sonraki alımlar da bu kararla gelir. Karar verilene dek programın önerisi geçerlidir; fatura yüklemesi durmaz. "
+   "Karar bütçe – gerçekleşen, fiş dökümü / Luca ve sabit kıymet / amortisman listesine aynı yansır; **Verilen kararlar**'dan geri alınabilir. "
+   "Süreler VUK faydalı ömür listesinden gelir (aşağıdaki soruya bakın).",
+   "sabit", "analiz_kipi", "sabit kiymet demirbas onay karar gider ozel maliyet 264 260 haklar tadilat kira suresi amortisman hep boyle")
+_e("Sabit kıymetin amortisman süresi nereden geliyor? Listede olmayan bir şey aldıysam?",
+   "Süreler **VUK faydalı ömür listesinden** gelir (Gelir İdaresi'nin amortisman oranları tablosu: 333 Sıra No'lu VUK Genel Tebliği ve onu "
+   "değiştiren tebliğler; program okulların kullandığı kalemleri listenin sıra numarası ve süresiyle içinde taşır, internete bağlanmaz). "
+   "**Onay bekleyenler**'de program ürün adından kalemi önerir (örneğin klima 3.9.5 – 15 yıl, bilgisayar 4.1 – 4 yıl, mobilya 3.1 – 5 yıl); "
+   "emin değilse kutu boş gelir, **VUK listesi kalemi**'nden siz seçersiniz. Listede ayrıca sayılmayan demirbaş **3.95 Diğer** (5 yıl) olur. "
+   "**Özel maliyet**te (264) kira süresi yazılırsa o süre, yazılmazsa listedeki 5 yıl; **haklar**da (260) sözleşme süresi, süresizse 15 yıl. "
+   "**Süre** kutusuna yazdığınız süre her zaman önce gelir ve sonradan ezilmez.",
+   "sabit", "analiz_kipi", "amortisman suresi faydali omur vuk listesi kalem sira no 333 teblig klima bilgisayar mobilya ozel maliyet haklar kira")
 
 def norm(metin):
     return re.sub(r"[^a-z0-9 ]", " ", str(metin or "").translate(_TR).lower())

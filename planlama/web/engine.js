@@ -1482,7 +1482,7 @@ const Engine = (function () {
       const top = row ? (row.a || []).slice(0, 12).reduce((s, v) => s + N(v), 0) : 0;
       const pay = ay.map((m) => ((!row || top <= 0) ? 1 / 12 : N(row.a[m]) / top));
       const oran = !row ? kdvVars : (blank(row.kdv) ? kdvVars : N(row.kdv) / 100);
-      const grup = k.slice(0, 2) === '25' ? '25x' : k.slice(0, 3);
+      const grup = (k.slice(0, 2) === '25' || k.slice(0, 2) === '26') ? '25x' : k.slice(0, 3);   // 26x (260 haklar, 264 özel maliyet; 19.12.2026) yatırım
       const tutar = pay.map((x) => r.J * x);
       return { kod: k, grup, J: r.J, satir: di + 1, top, pay, oran, tutar, kdv: tutar.map((x) => x * oran) };
     });

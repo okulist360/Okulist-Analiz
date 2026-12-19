@@ -55,11 +55,14 @@ KODLAR = [
     ("253", "Tesis, makine ve cihazlar"),
     ("254", "Taşıtlar"),
     ("255", "Demirbaşlar"),
+    ("260", "Haklar"),
+    ("264", "Özel maliyetler"),
 ]
 KOD_ADI = dict(KODLAR)
 YEDEK_KOD = "770.99"          # eşlemesi bulunamayan her şey
 KUCUK_DEMIRBAS = "740.14"     # VUK sınırının altındaki demirbaş alımları
 SIGORTA = "740.13"
+HAKLAR, OZEL_MALIYET, TESIS = "260", "264", "253"      # sabit kıymet onay listesi kararları (19.12.2026)
 SUTUNLAR = ["c", "d", "e", "da", "ea"]
 SUTUN_ADLARI = {
     "c": "Geçen yıl tam dönem (Eyl–Ağu)", "d": "Geçen yıl Eyl–Kas", "e": "Bu yıl Eyl–Kas",
@@ -115,8 +118,15 @@ def donemler(yil):
 
 
 # ---------------------------------------------------------------- eşleme
+class _Esleme(dict):
+    """Kullanıcının hesap eşlemesi; `sabit` = sabit kıymet onay kararları (demirbas.kararlar) – _kod_ve_ad okur."""
+    sabit = None
+
+
 def kullanici_eslemesi(con):
-    return {(gr, alt): kod for gr, alt, kod in con.execute("SELECT grup, alt_grup, kod FROM butce_esleme")}
+    e = _Esleme({(gr, alt): kod for gr, alt, kod in con.execute("SELECT grup, alt_grup, kod FROM butce_esleme")})
+    e.sabit = demirbas.kararlar(con)
+    return e
 
 
 def varsayilan_kod(grup, alt_grup):
@@ -161,13 +171,26 @@ def _satirlar(con, birim, yil):
     bas = donemler(yil)["da"][0]
     son = donemler(yil)["e"][1]
     return pd.read_sql_query(
-        "SELECT tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
+        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih BETWEEN ? AND ? "
         "AND tl_net_tutar IS NOT NULL", con, params=[birim, bas, son])
 
 
 def _kod_ve_ad(r, elle, sinir_tablosu):
-    """Bir fatura satırının hesap kodu ve tablodaki alt satır adı."""
+    """Bir fatura satırının hesap kodu ve tablodaki alt satır adı.
+    Sabit kıymet onay kararı (satırda fatura_uuid + sira varsa) bugünkü öneriden önce gelir: Özel maliyet → 264; Sabit kıymet →
+    Demirbaş'ta 25x, Tamir Bakım'da 253, Bilişim'de 260; Gider → Demirbaş'ta 740.14, diğerlerinde kendi gider hesabı."""
+    karar = demirbas.satir_karari(r, getattr(elle, "sabit", None), sinir_tablosu)
+    if karar:
+        ad = r.alt_grup or r.grup
+        if karar[0] == demirbas.K_OZEL:
+            return OZEL_MALIYET, f"{ad} (özel maliyet)"
+        if karar[0] == demirbas.K_SABIT and r.grup != g.DEMIRBAS:
+            return (HAKLAR if r.grup == g.BILISIM else TESIS), f"{ad} (sabit kıymet)"
+        if karar[0] == demirbas.K_SABIT:
+            return elle.get((r.grup, r.alt_grup)) or varsayilan_kod(r.grup, r.alt_grup), ad
+        if karar[0] == demirbas.K_GIDER and r.grup == g.DEMIRBAS:
+            return KUCUK_DEMIRBAS, f"{ad} (gider kararı)"
     if r.grup == g.DEMIRBAS:
         sinir = demirbas.tarih_siniri(sinir_tablosu, r.tarih)
         karar = demirbas.karar_ver(r.alt_grup, abs(r.tutar), r.miktar, sinir)
@@ -272,7 +295,7 @@ def _kdvli_satirlar(con, birim, bas, son):
     """Dönemdeki satırlar, TL KDV tutarlarıyla. Satır KDV'si yoksa faturanın KDV'si, KDV'si bilinmeyen
     satırlara KDV hariç tutar oranında dağıtılır. İade satırlarında KDV de eksidir."""
     df = pd.read_sql_query(
-        "SELECT s.fatura_uuid, s.tarih, s.grup, COALESCE(s.alt_grup, '') AS alt_grup, s.mal_adi, s.miktar, "
+        "SELECT s.fatura_uuid, s.sira, s.tarih, s.grup, COALESCE(s.alt_grup, '') AS alt_grup, s.mal_adi, s.miktar, "
         "s.tl_net_tutar AS tutar, s.net_tutar, s.kdv_tutari, f.kdv AS fatura_kdv, f.kur "
         "FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid "
         "WHERE s.birim = ? AND s.analiz = 1 AND s.tarih BETWEEN ? AND ? AND s.tl_net_tutar IS NOT NULL",
@@ -360,7 +383,27 @@ BUYUME_KAYNAKLARI = {
     "tek_seferlik": "yeni kalem, gerçekleşen aylardan yalnız birinde görüldü – tek seferlik olabilir: yıla oranlanmadı (beklenen = gerçekleşen)",
     "yeni_tek": "yeni kalem: gerçekleşen yıla oranlandı – tek seferlik olabilir (henüz tek gerçekleşen ay var)",
     "yok": "ölçülemedi (geçen dönemin aynı aylarında fatura yok ya da henüz gerçekleşen ay yok); planlamada genel enflasyon kullanılır",
+    "enflasyon": "enflasyon: (ÜFE + TÜFE) / 2, geçen dönemin aynı ayı × aylık artış (kayan 12 ay)",
 }
+ENFLASYON_YOK_NOTU = "ÜFE / TÜFE güncellenince (Ayarlar › kur bölümü) kalan aylar enflasyonla hesaplanır; şimdilik kalemin kendi değişimi kullanıldı."
+GELECEK_YIL_NOTU = ("Gelecek yılın (bütçe yılı) tahmini ve öğrenci sayısının etkisi Kayıt Ücreti planlamasında hesaplanır; burada yalnız bu "
+                    "dönemin tahmini var.")
+
+
+def ay_kat(oran, yil, ay):
+    """Aylık enflasyon katı, kayan 12 ay – planlamanın `engine.js` ayKat işleviyle aynı: o ayın son 12 ayının (12 − ay)/12'si önceki
+    yılda, ay/12'si kendi yılında. oran: yıl → yıllık oran (ondalık). Tek oranda kat = 1 + oran."""
+    return (1 + oran(yil - 1)) ** ((12 - ay) / 12) * (1 + oran(yil)) ** (ay / 12)
+
+
+def enflasyon_orani(con):
+    """Programdaki son (ÜFE + TÜFE) / 2 (ufe_tufe_son, on iki aylık ortalamalara göre) ondalık olarak; yoksa None."""
+    import ufe_tufe
+    s_ = ufe_tufe.son(con)
+    try:
+        return float(s_["ortalama"]) / 100 if s_ else None
+    except (TypeError, ValueError):
+        return None
 AYNI_AY_EN_AZ_SATIR = 1       # aynı ay karşılaştırmasında kalemin iki dilimde de gerçekleşen ay başına en az bu kadar satırı olmalı
 
 
@@ -388,9 +431,14 @@ def kesim_ayi(con, birim, bugun):
     return min(_ay_ekle(str(bugun)[:7], -1), veri)
 
 
-def beklenen_gider(con, birim, yil, bugun=None, kesim=None):
+def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     """Çalışma dönemi Y (1 Eylül Y – 31 Ağustos Y+1) için hesap kodu bazında beklenen gider.
 
+    karar 19.12.2026 (17.12 planlama modeli, yeni giriş alanı yok): programda (ÜFE + TÜFE) / 2 varsa (ufe_tufe_son)
+    beklenen = gerçekleşen aylar + Σ kalan ay (geçen dönemin aynı ayı × ay_kat), ay_kat planlamanın ayKat'ıyla aynı (kayan 12 ay;
+    tek oranda 1 + oran); öğrenci etkisi / değişen pay YOK (pay = 0); buyume_kaynak 'enflasyon'. Tek seferlik / yeni kalem kuralı aynen.
+    oran: False → programdaki oran; None → oran yok sayılır (yedek yol); sayı → o oran (test).
+    Oran yoksa YEDEK YOL (eski yöntem):
     beklenen = bu dönemin gerçekleşen ayları + geçen dönemin kalan ayları × (1 + büyüme)
     büyüme = kalemin bu dönemin gerçekleşen ayları ÷ geçen dönemin aynı ayları − 1 (karar 13.12.2026
                ör. Eylül–Kasım 2026 ÷ Eylül–Kasım 2025; önceki “son 12 ay ÷ önceki 12 ay” kalktı). Kalemin iki dilimde de gerçekleşen ay başına en
@@ -417,9 +465,12 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None):
     gecen_aylar = [_ay_ekle(a, -12) for a in aylar]
     sutunlar = ["kod", "hesap_adi", "gecen_donem", "gecen_ayni", "gercek", "gecen_kalan", "buyume", "kalem_buyume",
                 "buyume_kaynak", "beklenen", "satir", "eylul_aralik_pay", "gecen_aylik", "bu_aylik"]
+    enf = enflasyon_orani(con) if oran is False else oran
     sonuc = {"tablo": pd.DataFrame(columns=sutunlar), "kesim": kesim, "gercek_aylar": gercek_aylar,
              "tahmin_aylar": aylar[n:], "kurum_buyume": None, "kurum_kalem_sayisi": 0, "pencere": None,
-             "kapsam": False, "kurum_ayni_ay": None, "ayni_pencere": None}
+             "kapsam": False, "kurum_ayni_ay": None, "ayni_pencere": None, "enflasyon": enf}
+    _yil = lambda a: int(a[:4])                     # noqa: E731
+    katlar = [ay_kat(lambda _y: enf, _yil(a), int(a[5:7])) for a in aylar] if enf is not None else None
     if not kesim:
         return sonuc
     # Enflasyon önerisi ayrı ölçüdür: kurumun düzenli giderlerinin son 12 ayı ÷ önceki 12 ay (24 aylık fatura gerekir).
@@ -433,7 +484,7 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None):
     kapsam24 = bool(ilk) and ilk[:7] <= w0[0]
     bas, son = min(gecen_aylar[0], w0[0]), max(aylar[-1], kesim)
     df = pd.read_sql_query(
-        "SELECT tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
+        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{bas}-01", f"{_ay_ekle(son, 1)}-01"])
     if df.empty:
@@ -488,6 +539,12 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None):
                 kaynak, beklenen = "tek_seferlik", gercek
             else:
                 kaynak, beklenen = "yeni", gercek * 12 / n
+        elif katlar is not None:
+            # enflasyon endeksi (planlamanın endeksIg'si, pay = 0): kalan her ay = geçen dönemin aynı ayı × ay_kat
+            _ay_g = d.groupby("ay")["tutar"].sum()
+            kalan_tah = sum(float(_ay_g.get(gecen_aylar[i], 0.0)) * katlar[i] for i in range(n, 12))
+            buyume, kaynak = enf, "enflasyon"
+            beklenen = gercek + kalan_tah
         else:
             if kalem is not None and BUYUME_ALT <= kalem <= BUYUME_UST:
                 buyume, kaynak = kalem, "kalem"

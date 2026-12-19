@@ -1636,7 +1636,7 @@ const Engine = (function () {
       const top = row ? (row.a || []).slice(0, 12).reduce((s, v) => s + N(v), 0) : 0;
       const pay = ay.map((m) => ((!row || top <= 0) ? 1 / 12 : N(row.a[m]) / top));
       const oran = !row ? kdvVars : (blank(row.kdv) ? kdvVars : N(row.kdv) / 100);
-      const grup = k.slice(0, 2) === '25' ? '25x' : k.slice(0, 3);
+      const grup = (k.slice(0, 2) === '25' || k.slice(0, 2) === '26') ? '25x' : k.slice(0, 3);   // 26x (260 haklar, 264 özel maliyet; 19.12.2026) yatırım
       const tutar = pay.map((x) => r.J * x);
       return { kod: k, grup, J: r.J, satir: di + 1, top, pay, oran, tutar, kdv: tutar.map((x) => x * oran) };
     });
@@ -3172,7 +3172,7 @@ function igOgrNotu() {
   const by = o.mevcut > 0 ? `bütçe yılı ${fmt(o.butce, 'int')} öğrenci, mevcut ${fmt(o.mevcut, 'int')} → ${pctTr(o.artisBy)}` : 'mevcut öğrenci girilmedi – bütçe yılı öğrenci etkisi 0';
   return `<p class="sub" style="margin-top:0">Öğrenci etkisi: ${bu}; ${by}.</p>`;
 }
-const BUYUME_DAYANAK = { kalem: 'Kalemin kendi değişimi (bu dönemki aylar ÷ geçen dönemin aynı ayları)', kurum: 'Kurum geneli (kalemin verisi az)', olagandisi: 'Kurum geneli', yeni: 'Yeni kalem: gerçekleşen yıla oranlandı', tek_seferlik: 'Yeni kalem, yalnız bir ayda görüldü – tek seferlik olabilir: yıla oranlanmadı', yeni_tek: 'Yeni kalem: gerçekleşen yıla oranlandı – tek seferlik olabilir (henüz tek ay var)', yok: 'Genel enflasyon (ölçülemedi)', endeks: 'Geçen yılın aynı ayları × aylık enflasyon × öğrenci etkisi' };
+const BUYUME_DAYANAK = { enflasyon: 'Enflasyon ((ÜFE + TÜFE) / 2, aylık artış)', kalem: 'Kalemin kendi değişimi (bu dönemki aylar ÷ geçen dönemin aynı ayları)', kurum: 'Kurum geneli (kalemin verisi az)', olagandisi: 'Kurum geneli', yeni: 'Yeni kalem: gerçekleşen yıla oranlandı', tek_seferlik: 'Yeni kalem, yalnız bir ayda görüldü – tek seferlik olabilir: yıla oranlanmadı', yeni_tek: 'Yeni kalem: gerçekleşen yıla oranlandı – tek seferlik olabilir (henüz tek ay var)', yok: 'Genel enflasyon (ölçülemedi)', endeks: 'Geçen yılın aynı ayları × aylık enflasyon × öğrenci etkisi' };
 function viewIgAyrinti() {
   const KAL = ['Eğitim', 'Takviye Ders', 'Yemek', 'Kitap-Kırtasiye'];
   const rows = S.ig.map((r, i) => {

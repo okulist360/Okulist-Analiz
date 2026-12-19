@@ -1453,7 +1453,7 @@ function igOgrNotu() {
   const by = o.mevcut > 0 ? `bütçe yılı ${fmt(o.butce, 'int')} öğrenci, mevcut ${fmt(o.mevcut, 'int')} → ${pctTr(o.artisBy)}` : 'mevcut öğrenci girilmedi – bütçe yılı öğrenci etkisi 0';
   return `<p class="sub" style="margin-top:0">Öğrenci etkisi: ${bu}; ${by}.</p>`;
 }
-const BUYUME_DAYANAK = { kalem: 'Kalemin kendi değişimi (bu dönemki aylar ÷ geçen dönemin aynı ayları)', kurum: 'Kurum geneli (kalemin verisi az)', olagandisi: 'Kurum geneli', yeni: 'Yeni kalem: gerçekleşen yıla oranlandı', tek_seferlik: 'Yeni kalem, yalnız bir ayda görüldü – tek seferlik olabilir: yıla oranlanmadı', yeni_tek: 'Yeni kalem: gerçekleşen yıla oranlandı – tek seferlik olabilir (henüz tek ay var)', yok: 'Genel enflasyon (ölçülemedi)', endeks: 'Geçen yılın aynı ayları × aylık enflasyon × öğrenci etkisi' };
+const BUYUME_DAYANAK = { enflasyon: 'Enflasyon ((ÜFE + TÜFE) / 2, aylık artış)', kalem: 'Kalemin kendi değişimi (bu dönemki aylar ÷ geçen dönemin aynı ayları)', kurum: 'Kurum geneli (kalemin verisi az)', olagandisi: 'Kurum geneli', yeni: 'Yeni kalem: gerçekleşen yıla oranlandı', tek_seferlik: 'Yeni kalem, yalnız bir ayda görüldü – tek seferlik olabilir: yıla oranlanmadı', yeni_tek: 'Yeni kalem: gerçekleşen yıla oranlandı – tek seferlik olabilir (henüz tek ay var)', yok: 'Genel enflasyon (ölçülemedi)', endeks: 'Geçen yılın aynı ayları × aylık enflasyon × öğrenci etkisi' };
 function viewIgAyrinti() {
   const KAL = ['Eğitim', 'Takviye Ders', 'Yemek', 'Kitap-Kırtasiye'];
   const rows = S.ig.map((r, i) => {

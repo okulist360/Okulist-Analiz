@@ -4,5 +4,36 @@
     "eklenen": [],
     "degisen": [],
     "kaldirilan": []
+  },
+  "1.1": {
+    "tarih": "2026-12-20",
+    "eklenen": [
+      "Sabit Kıymetler › Onay bekleyenler: VUK sınırını aşan Demirbaş, Tamir Bakım ve Bilişim alımları için sabit kıymet / gider / özel maliyet (kiralık binadaki tadilat, 264) kararı verirsiniz; “Bu kalemi hep böyle” ile aynı adlı sonraki alımlar da aynı kararla gelir. Karar bütçe – gerçekleşen, Luca fiş dökümü ve amortisman listesine aynı yansır; ana sayfada bekleyen karar sayısı görünür.",
+      "Amortisman süreleri Gelir İdaresi'nin VUK faydalı ömür listesinden gelir: program ürün adından listenin kalemini önerir (ör. klima 15 yıl, bilgisayar 4 yıl, mobilya 5 yıl), emin değilse siz seçersiniz. Özel maliyette kira süresi, haklarda sözleşme süresi yazılabilir; yazdığınız süre her zaman önce gelir.",
+      "Okulist Analiz: program açılınca günde en çok bir kez yeni sürüm yayımlanmış mı diye bakar (hiçbir bilgi göndermez); yeni sürüm varsa ana sayfada haber verir ve indirme bağlantısını gösterir. Ayarlar › Program güncelleme'den kapatılabilir.",
+      "Okulist Analiz: ilk açılışta lisans kabul kutusu.",
+      "Yemekhane › Mal kabul: kâğıt irsaliyenin fotoğrafı eklenince “Fotoğraftan satırları öner” ürün adı ve miktarları okuyup tabloya önerir; kaydetmeden önce kontrol edip düzeltirsiniz.",
+      "Personel › Ayarlar › Kişi → şube: tek SGK işyeriyle beyan edilen şubelerde personel kişi kişi şubelere dağıtılır; Personel ve Kayıt Ücreti planlaması şube bazında doğru görünür.",
+      "Kayıt Ücreti Planlama › Personel: liste yazarken ve yapıştırırken kendiliğinden büyür; personel listesini parolalı dosyayla insan kaynaklarına gönderip geri alabilirsiniz (aynı adlı iki kişide “Aynı kişi / Ayrı kişi” sorulur). Norm Kadro da düzenleme dosyasıyla gönderilip alınabilir.",
+      "Üst pakete geçiş (ör. Okulist Analiz'den Kayıt'a): modül anahtarı girilince yönetici hesabı penceresi açılır, Analiz şifrenizle devam edersiniz.",
+      "Fatura yüklemede .ubl uzantılı dosyalar da okunur (bazı entegratörler e-faturayı bu uzantıyla verir).",
+      "Yardım: destek hattına gelen sorulardan dört yeni yanıt (iaşe ile yemekhane personeli ayrımı, ders planını okulun programına göre girme, norm kadro açığını ücrete eklememe, Varsayımlar'daki “Tüm parametreler”)."
+    ],
+    "degisen": [
+      "Gider belgeleri: basit giriş – gider türü, KDV oranı ve ödeme şeklini seçersiniz, muhasebe fişini program yazar (“Fiş görünümü” ile hesap kodları görülüp düzeltilebilir). Kayıttan sonra form boşalır, bugün girilenler altta listelenir, açıklama zorunludur.",
+      "Gider belgeleri: kaydedilmiş belge silinmez; “Düzelt” eskisini nedeniyle iptal edip yeni kaydı ona bağlar, geçmişi görünür. Ayı kapalı ya da Luca'ya aktarılmış belgede uyarı çıkar.",
+      "Bütçe tablosu › Bu dönemin beklenen gideri: netleşen aylar + geçen yılın kalan ayları × aylık enflasyon artışı ((ÜFE + TÜFE) / 2). ÜFE / TÜFE henüz alınmadıysa kalemin kendi değişimiyle hesaplanır ve ekranda söylenir. Bütçe – Gerçekleşen dönem sonu tahmini aynı hesabı kullanır.",
+      "Kayıt Ücreti Planlama: işletme gideri tahmini aylara paylaştırılmış enflasyon ve öğrenci sayısı değişimine göre yapılır.",
+      "Kayıt Ücreti Planlama › Mizan: tek tablo – programın mizanında hücreyi düzeltirsiniz ya da kendi mizanınızı yapıştırırsınız; elle düzeltme İşletme Giderleri'ne yansır, fatura verisiyle çift sayılmaz, yeniden yüklemede düzelttiğiniz hücreler korunur.",
+      "Tablolarda Türkçe sayı ve tarih biçimi (iki kuruş haneli tutar, gg.aa.yyyy tarih); Excel çıktılarında da.",
+      "Kenar menüsünde ve ana sayfada kurulu ürünün Okulist logosu.",
+      "Ders adı her yerde kısaltılmış “D. Eğitimi” biçiminde yazılır; kayıtlı çalışmalar bir kez çevrilir, sonuçlar değişmez.",
+      "Menü ve ekranlarda bölüm adı her yerde “Muhasebe”. Şube raporu dosyası kurulum numarasıyla şifrelenir.",
+      "Sayfalar daha hızlı çizilir (her tıklamada beklenen kısa gecikme kalktı).",
+      "Kayıt Ücreti Planlama’ya veri aktaran “Fatura verisi (JSON)” düğmesinin adı “Program verisi (JSON)” oldu.",
+      "Başlatıcı Python'u daha çok yerde arar; 3.12 dışı sürümde uyarı verir. İstemci kurulumu Okulist adıyla yapılır, aynı adlı başka kısayola dokunmaz.",
+      "Öğrencinin ayrılışından sonraki bildirim ve KDV mahsup notu fatura listesinin yeni yerini (Öğrenci kaydı › Fatura listesi) gösterir."
+    ],
+    "kaldirilan": []
   }
 }

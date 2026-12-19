@@ -1786,23 +1786,85 @@ def cari_karne(con, surum, firma, yil, tum, f):
 
 
 # =========================================================== sabit kıymetler
+def sabit_onay_listesi(con, surum, f):
+    """Sabit kıymet onay listesi (19.12.2026): sınırı aşan Demirbaş / Tamir Bakım / Bilişim alımlarına karar."""
+    import vuk_omur as vo
+    bek = hesapla(surum, "demirbas", "onay_bekleyenler", f[0])
+    verilen, kurallar = demirbas.verilen_kararlar(con)
+    if bek.empty and verilen.empty:
+        return
+    st.subheader(f"Onay bekleyenler ({len(bek)})")
+    st.caption("VUK sınırını aşan Demirbaş, Tamir Bakım ve Bilişim alımları. Karar verilene dek programın önerisi geçerlidir (raporlar boş kalmaz); "
+               "karar bütçe – gerçekleşen, fiş dökümü / Luca ve aşağıdaki listeye aynı yansır. Fatura yüklemesini durdurmaz.",
+               help="Sabit kıymet: Demirbaş'ta 25x, Tamir Bakım'da 253, Bilişim'de 260. Gider: Demirbaş'ta 740.14, diğerlerinde kendi gider "
+                    "hesabı. Özel maliyet: kiralık binadaki tadilat, 264. Süreler VUK faydalı ömür listesine göredir ("
+                    f"kaynak: {vo.KAYNAK}): program ürün adından listenin kalemini önerir, emin değilse boş bırakır. Özel maliyette kira süresi "
+                    "girilirse o süre, girilmezse listedeki 5 yıl (56); haklarda sözleşme süresi, süresizse 15 yıl (55). Süre kutusu her zaman "
+                    "önce gelir.")
+    if not bek.empty:
+        tablo = pd.DataFrame({"Tarih": bek["tarih"].map(gun_ay_yil).tolist(), "Şube": bek["birim"].tolist(), "Fatura No": bek["fatura_no"].tolist(),
+                              "Firma": bek["firma"].tolist(), "Mal / Hizmet": bek["mal_adi"].tolist(), "Grup": bek["grup"].tolist(),
+                              "Birim Maliyet (TL)": bek["birim_maliyet"].tolist(), "Tutar (TL)": bek["tutar"].tolist(),
+                              "VUK Sınırı": bek["sinir"].tolist(), "Bugünkü öneri": bek["oneri"].tolist(),
+                              "Önerilen VUK kalemi": bek["kalem_oneri"].map(vo.etiket).tolist()})
+        sec = st.dataframe(tablo, hide_index=True, width="stretch", key="sk_onay", on_select="rerun", selection_mode="multi-row",
+                           column_config={c: PARA for c in ("Birim Maliyet (TL)", "Tutar (TL)", "VUK Sınırı")})
+        secili = [bek.iloc[i] for i in (sec.selection.rows if sec else [])]
+        c1, c2, c3 = st.columns([3, 1, 2])
+        karar = c1.radio("Karar", demirbas.KARARLAR, format_func=demirbas.KARAR_ADI.get, horizontal=True, key="sk_karar")
+        sure = c2.number_input("Süre (yıl)", min_value=1, max_value=50, value=None, step=1, key="sk_sure", disabled=karar == demirbas.K_GIDER,
+                               help="Boşsa seçilen kalemin listedeki süresi. Özel maliyette kira süresi (boşsa 5 yıl), haklarda sözleşme süresi "
+                                    "(süresizse 15 yıl).")
+        _oner = {x["kalem_oneri"] for x in secili}
+        _sec = [""] + list(vo.KALEMLER)
+        _vars = next(iter(_oner)) if len(_oner) == 1 and next(iter(_oner)) else ("ozel_maliyet" if karar == demirbas.K_OZEL else "")
+        kalem = st.selectbox("VUK listesi kalemi", _sec, index=_sec.index(_vars), format_func=lambda k: vo.etiket(k) if k else "— seçilmedi —",
+                             key="sk_kalem|" + "|".join(f"{x['fatura_uuid']}:{x['sira']}" for x in secili)[:200] + "|" + karar,
+                             disabled=karar == demirbas.K_GIDER,
+                             help="Program ürün adından önerir; seçilen satırların önerisi aynı değilse boş gelir, siz seçersiniz.")
+        hep = c3.checkbox("Bu kalemi hep böyle", key="sk_hep", help="Aynı gruptaki aynı adlı sonraki alımlar da bu kararla gelir, onay beklemez.")
+        if st.button(f"Kararı kaydet ({len(secili)} satır)", key="sk_kaydet", type="primary", disabled=ANALIZ_SALT_OKUNUR or not secili):
+            demirbas.karar_yaz(con, [(x["fatura_uuid"], int(x["sira"]), x["grup"], x["mal_adi"]) for x in secili], karar, sure, hep,
+                               (KULLANICI or {}).get("ad"), kalem=kalem or None)
+            st.rerun()
+    if not verilen.empty:
+        with st.expander(f"Verilen kararlar ({len(verilen)})"):
+            vt_ = pd.DataFrame({"Tarih": verilen["tarih"].map(gun_ay_yil).tolist(), "Şube": verilen["birim"].tolist(),
+                                "Mal / Hizmet": verilen["mal_adi"].tolist(), "Grup": verilen["grup"].tolist(), "Tutar (TL)": verilen["tutar"].tolist(),
+                                "Karar": verilen["karar"].map(demirbas.KARAR_ADI).tolist(),
+                                "Süre (yıl)": [int(x) if x == x and x is not None else None for x in verilen["sure"]],
+                                "VUK kalemi": [vo.etiket(x) if isinstance(x, str) else "—" for x in verilen["kalem"]]})
+            sv = st.dataframe(vt_, hide_index=True, width="stretch", key="sk_verilen", on_select="rerun", selection_mode="multi-row",
+                              column_config={"Tutar (TL)": PARA})
+            gs = [verilen.iloc[i] for i in (sv.selection.rows if sv else [])]
+            kd = st.checkbox("“Hep böyle” kuralını da kaldır", key="sk_kural_sil")
+            if st.button(f"Kararı geri al ({len(gs)} satır)", key="sk_geri", disabled=ANALIZ_SALT_OKUNUR or not gs):
+                demirbas.karar_geri_al(con, [(x["fatura_uuid"], int(x["sira"]), x["grup"], x["mal_adi"]) for x in gs], kd)
+                st.rerun()
+            if not kurallar.empty:
+                st.caption("“Hep böyle” kuralları: " + "; ".join(f"{r_.grup} · {r_.anahtar} → {demirbas.KARAR_ADI[r_.karar]}"
+                                                               for r_ in kurallar.itertuples()))
+    st.divider()
+
+
 def sayfa_sabit(con, surum, durum, f):
     st.title("Sabit Kıymetler")
     st.caption(
         "Demirbaş kalemleri, alındığı yılın VUK md. 313 sınırıyla **birim maliyet** üzerinden karşılaştırılır. Liste öneridir; nihai karar mali müşavirindir.",
         help="Sınırın yılı Ayarlar’dan seçilir: fatura tarihinin takvim yılı ya da hesap döneminin başladığı yıl. Sınırı aşanlar aktifleştirme adayıdır; "
-             "taşıtlar tutarından bağımsız aktifleştirilir. Amortisman sınıfı ve faydalı ömür alt gruptan önerilir. Amortisman normal yöntemle ve "
+             "taşıtlar tutarından bağımsız aktifleştirilir. Amortisman sınıfı ve faydalı ömür VUK faydalı ömür listesinden, alt gruptan (Tamir Bakım / Bilişim'de ürün adından) önerilir; onay listesinde seçilen kalem ve süre önce gelir. Amortisman normal yöntemle ve "
              f"hesap dönemi ({dn.aciklama(BAS_AY)}) bazında, alım döneminde tam yıl olarak hesaplanmıştır. Taşıtlarda ilk dönem kıst hesaplanır "
              "(alındığı aydan dönem sonuna kalan ay ÷ 12); bu kural binek otomobil içindir, ticari araçta tam yıl ayrılır. Binek otomobillerdeki "
              "amortisman ve gider kısıtlaması hesaba katılmamıştır."
     )
+    sabit_onay_listesi(con, surum, f)
     df = hesapla(surum, "demirbas", "liste", f, f[2])
     if df.empty:
         st.info("Bu seçimde demirbaş kalemi yok.")
         return
     k1, k2, k3 = st.columns([2, 2, 2])
-    kararlar = k1.multiselect("Karar", ["Aktifleştir", "Toplu alım – değerlendir", "Gider yazılabilir"],
-                              default=["Aktifleştir", "Toplu alım – değerlendir"], placeholder="Hepsi")
+    kararlar = k1.multiselect("Karar", ["Aktifleştir", "Toplu alım – değerlendir", demirbas.OZEL, "Gider yazılabilir"],
+                              default=["Aktifleştir", "Toplu alım – değerlendir", demirbas.OZEL], placeholder="Hepsi")
     yillar = sorted(df["yil"].unique(), reverse=True)
     yil = k2.selectbox("Alım yılı", ["Tümü"] + [str(y) for y in yillar])
     siniflar = k3.multiselect("Sınıf", sorted(df["sinif"].unique()), placeholder="Hepsi")
@@ -1834,11 +1896,11 @@ def sayfa_sabit(con, surum, durum, f):
         "tarih": "Tarih", "birim": "Şube", "fatura_no": "Fatura No", "firma": "Firma",
         "mal_adi": "Mal / Hizmet", "alt_grup": "Alt Grup", "miktar": "Miktar", "birim_adi": "Birim",
         "birim_maliyet": "Birim Maliyet (TL)", "tutar": "Tutar (TL)", "sinir": "VUK Sınırı",
-        "karar": "Karar", "sinif": "Sınıf", "liste_no": "Liste No", "omur": "Ömür",
+        "karar": "Karar", "onay": "Onay", "sinif": "Sınıf", "liste_no": "Liste No", "omur": "Ömür",
         "yillik_amortisman": "Yıllık Amortisman", "birikmis": "Birikmiş Amortisman",
         "net_deger": "Net Değer", "bugunku_deger": "Bugünkü Değer (TL)", "usd": "Tutar (USD)",
     })[["Tarih", "Şube", "Fatura No", "Firma", "Mal / Hizmet", "Alt Grup", "Miktar", "Birim",
-        "Birim Maliyet (TL)", "VUK Sınırı", "Tutar (TL)", "Tutar (USD)", "Karar", "Sınıf", "Liste No",
+        "Birim Maliyet (TL)", "VUK Sınırı", "Tutar (TL)", "Tutar (USD)", "Karar", "Onay", "Sınıf", "Liste No",
         "Ömür", "Yıllık Amortisman", "Birikmiş Amortisman", "Net Değer", "Bugünkü Değer (TL)"]]
     st.dataframe(liste, hide_index=True, width="stretch", height=500,
                  column_config={c: PARA for c in ("Birim Maliyet (TL)", "Tutar (TL)", "Tutar (USD)",
@@ -3417,9 +3479,13 @@ def beklenen_bolumu(con, birim, yil):
         return
     gercek = (f"{satis.ay_adi(bek['gercek_aylar'][0])} – {satis.ay_adi(bek['gercek_aylar'][-1])}"
               if bek["gercek_aylar"] else "henüz yok")
+    _enf = bek.get("enflasyon")
     st.caption(
-        f"Her hesap kodunda: **bu dönemin gerçekleşen ayları** ({gercek}) + **geçen dönemin kalan ayları** × (1 + büyüme).",
-        help="Büyüme, kalemin bu dönemin gerçekleşen aylarının geçen dönemin aynı aylarına göre değişimidir (ör. Eylül–Kasım ÷ geçen yılın Eylül–Kasım'ı). Kalemin verisi azsa ya da değişimi olağan dışıysa (−%50'nin altı, +%100'ün "
+        (f"Her hesap kodunda: **bu dönemin gerçekleşen ayları** ({gercek}) + **geçen dönemin kalan ayları** × aylık enflasyon artışı "
+         f"((ÜFE + TÜFE) / 2 = {yuzde(_enf * 100)}, kayan 12 ay; tek seferlik ve yeni kalem kuralı aynen). " if _enf is not None else
+         f"Her hesap kodunda: **bu dönemin gerçekleşen ayları** ({gercek}) + **geçen dönemin kalan ayları** × (1 + büyüme). "
+         + butce.ENFLASYON_YOK_NOTU + " ") + butce.GELECEK_YIL_NOTU,
+        help="Oran (ÜFE + TÜFE) / 2 Ayarlar'daki son değerdir; öğrenci sayısının etkisi burada yok (planlamada). ÜFE / TÜFE alınmadıysa yedek yol: büyüme, kalemin bu dönemin gerçekleşen aylarının geçen dönemin aynı aylarına göre değişimidir (ör. Eylül–Kasım ÷ geçen yılın Eylül–Kasım'ı). Kalemin verisi azsa ya da değişimi olağan dışıysa (−%50'nin altı, +%100'ün "
              "üstü) kurum geneli oran kullanılır. Ayın faturaları tamamlanmadıysa (son fatura ayın 20'sinden önce) o ay gerçekleşen sayılmaz. Kayıt "
              "Ücreti'ne aktarıldığında (Bütçe ve analiz › Kayıt Ücreti) bu tutarlar tek sütun olarak gider; enflasyon orada uygulanır.")
     if bek["kurum_buyume"] is not None:
@@ -3433,7 +3499,7 @@ def beklenen_bolumu(con, birim, yil):
                 "yine bu dönemin geçen ayları ÷ geçen dönemin aynı aylarından hesaplanır).")
     tablo = t.drop(columns=["gecen_aylik", "bu_aylik"], errors="ignore").assign(      # aylık diziler yalnız planlamaya gider
         buyume=t["buyume"].astype(float) * 100,
-        dayanak=[butce.BUYUME_KAYNAKLARI.get(k, "") + (f" (kalem {yuzde(kb * 100)})" if k == "olagandisi" else "")
+        dayanak=[butce.BUYUME_KAYNAKLARI.get(k, "") + (f" (kalem {yuzde(kb * 100)})" if k in ("olagandisi", "enflasyon") and kb == kb and kb is not None else "")
                  for k, kb in zip(t["buyume_kaynak"], t["kalem_buyume"])])
     toplam = {"kod": "", "hesap_adi": "TOPLAM", **{c: tablo[c].sum() for c in
               ("gecen_donem", "gercek", "gecen_kalan", "beklenen", "satir")}}
@@ -4320,6 +4386,13 @@ def sayfa_ayarlar(con, surum, durum, f):
 def guncelleme_bolumu(con):
     """Ayarlar › Program güncelleme (istek 26.11.2026): mevcut veriler bozulmadan yeni sürüme yükseltme (guncelleme.py)."""
     st.subheader("Program güncelleme")
+    if modul.etkin_durum()["duzey"] == 0:
+        import surum_haberi as _sh
+        _ac = st.checkbox("Yeni sürümü açılışta denetle", value=_sh.acik_mi(con), key="sh_acik", disabled=ANALIZ_SALT_OKUNUR,
+                          help="Program açılınca günde en çok bir kez GitHub'daki son Okulist Analiz sürümüne bakar; yeni sürüm varsa ana sayfada "
+                               "haber verir. Yalnız okur, hiçbir bilgi göndermez; bağlantı yoksa sessizce geçer.")
+        if _ac != _sh.acik_mi(con):
+            _sh.acik_yaz(con, _ac)
     st.caption(f"Kurulu sürüm: **{vt.PROGRAM_SURUMU}**. Güncelleme paketi yalnız program dosyalarını içerir; verilerinize dokunmaz.",
                help="Paket (Guncelleme_….zip) burada denetlenip hazırlanır; program kapatılıp açılırken kurulur. Önce bütün verilerin (veri klasörü) kopyası "
                     "alınır, değişen program dosyalarının eski hâli saklanır; sorun olursa program eski sürümle açılır. Veri tabanı yapısı değiştiyse yeni "
@@ -4557,6 +4630,30 @@ def _surum_notu_surumu():
     return os.environ.get("MAB_SURUM_NOTU_TESTI") or vt.PROGRAM_SURUMU
 
 
+def surum_haberi_kutusu(con):
+    """Okulist Analiz: GitHub'da yeni sürüm yayımlandıysa tek kutu (karar 19.12.2026); denetim arka planda, günde bir kez."""
+    import surum_haberi as sh
+    duzey, kurulu = modul.etkin_durum()["duzey"], _surum_notu_surumu()
+    if duzey != 0:
+        return
+    if not st.session_state.get("_surum_haberi_bakildi"):
+        st.session_state["_surum_haberi_bakildi"] = True
+        sh.arka_planda(kurulu, duzey)
+    b = sh.gosterilecek(con, kurulu, duzey)
+    if not b:
+        return
+    with st.container(border=True):
+        st.markdown(f"#### ⬆️ Okulist V.{b['surum']} yayımlandı")
+        if b.get("not"):
+            st.text("\n".join(b["not"]))
+        c1, c2, c3 = st.columns([2, 3, 1], vertical_alignment="center")
+        c1.link_button("Güncellemeyi indir", b["adres"])
+        c2.caption("İndirdiğiniz güncelleme paketi Ayarlar › Program güncelleme'den kurulur; verileriniz korunur.")
+        if c3.button("Kapat", key="surum_haberi_kapat"):
+            sh.kapat(con, b["etiket"])
+            st.rerun()
+
+
 def surum_notu_kutusu(con):
     """Güncellemeden sonraki ilk 3 açılışta “bu sürümde neler değişti” bilgisi (istek 02.12.2026). Bir oturum bir açılış sayılır."""
     import surum_notlari as sn
@@ -4692,6 +4789,7 @@ def sayfa_ana(con, surum, durum, f):
     if _ulogo:          # ana sayfanın başı: kurulu ürünün logosu (17.12.2026)
         st.image(str(_ulogo), width=260)
     surum_notu_kutusu(con)
+    surum_haberi_kutusu(con)
     saat_uyari_kutusu(con)
     if kys:             # 18.12.2026: anahtar girildi, yönetici hesabı yok – modül açılana kadar her açılışta pencere
         if kys.yonetici_penceresi_gerekli(con):
@@ -4766,6 +4864,14 @@ def sayfa_ana(con, surum, durum, f):
     elif satis_birimleri:
         kartlar.append(gorunum.kart("Öğrenci", "-", "Seçili kurumda satış faturası yok"))
     st.markdown(f'<div class="fo-kartlar">{"".join(kartlar)}</div>', unsafe_allow_html=True)
+    if "sabit" in SAYFA and durum["fatura"]:
+        _onay = len(hesapla(surum, "demirbas", "onay_bekleyenler", f[0]))
+        if _onay:
+            i1, i2 = st.columns([4, 1])
+            i1.warning(f"**{_onay} alım demirbaş sınırını aşıyor – karar bekliyor** (sabit kıymet / gider / özel maliyet). "
+                       "Karar verilene dek programın önerisi geçerlidir.")
+            if i2.button("Kararları ver", key="ana_sabit_onay", width="stretch"):
+                st.switch_page(SAYFA["sabit"])
 
     d1, d2, d3, d4, d5 = st.columns(5)
     if d1.button("Yeni fatura yükle", icon=":material/upload_file:", width="stretch", key="ana_yukle"):

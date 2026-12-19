@@ -141,7 +141,7 @@ def aylik_gider(con, birim, donem, kesim):
     """{hesap kodu: [12 ay]} – Bütçe Tablosu eşlemesiyle; kesim ayından sonraki aylar None."""
     aylar = butce.donem_aylari(donem)
     df = pd.read_sql_query(
-        "SELECT tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
+        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{aylar[0]}-01", f"{butce._ay_ekle(aylar[-1], 1)}-01"])
     sonuc = {}
@@ -279,7 +279,7 @@ def kira_cift_sayim(con, birim, donem):
     if kira.empty:
         return []
     df = pd.read_sql_query(
-        "SELECT tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar FROM satirlar "
+        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar FROM satirlar "
         "WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{aylar[0]}-01", f"{butce._ay_ekle(aylar[-1], 1)}-01"])
     if df.empty:
