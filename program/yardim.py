@@ -155,6 +155,14 @@ _e("Program nasıl güncellenir, verilerim korunur mu?",
    "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**. Üst ürüne geçerken o ürünün paketi aynı "
    "yolla kurulur (bölüm dosyaları eklenir, bölümler modül anahtarıyla açılır); kurulu üründen alt ürünün paketi kurulmaz.",
    "ayarlar", None, "urun ekleme ust urun guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum")
+_e("Okulist Analiz'den üst pakete nasıl geçerim? Yönetici hesabı nerede?",
+   "Ana sayfadaki **Üst pakete geç** bağlantısı Ayarlar › Okulist modülleri'ni açar. Kurulum numaranızı bildirip aldığınız modül anahtarını "
+   "yapıştırın. Anahtar kaydedilince **Son adım: yönetici hesabı** penceresi açılır: kullanıcı adı (hazır “yonetici”), adınız soyadınız ve "
+   "Okulist Analiz'e girerken kullandığınız **giriş şifresi** (bir kez). Şifre doğruysa yönetici şifreniz de bu olur. Giriş şifreniz yönetici "
+   "şifresi kuralını karşılamıyorsa pencere yeni şifre ister. **Modülleri aç**'a basınca bundan sonra bu kullanıcı adı ve şifreyle girersiniz. "
+   "“Şimdilik Analiz ile devam” derseniz pencere modüller açılana kadar her açılışta yeniden gelir; Ayarlar'daki **Yönetici hesabını "
+   "oluştur** düğmesi de aynı pencereyi açar.", "ayarlar", None,
+   "ust paket gec yukselt modul anahtari yonetici hesabi kullanici adi sifre modulleri ac kayit kampus tam")
 _e("Kayıt Ücreti çalışması nerede, nasıl açılır?",
    "Sol menüde **Bütçe ve analiz › Kayıt Ücreti** sayfasından indirin. **Boş çalışma** hiç veri yüklemeden indirilir; öğrenci, personel ve "
    "giderler çalışmada elle girilir. Satış (öğrenci) faturaları yüklüyse kurum ve bütçe yılını seçip **fatura verisiyle hazırlanmış "

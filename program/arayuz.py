@@ -479,10 +479,11 @@ class Sekmeler:
             acik = cls._yerel.acik = []
         return acik
 
-    def __init__(self, adlar, anahtar=None):
+    def __init__(self, adlar, anahtar=None, varsayilan=None):
         # anahtar (key): sekme kimliği sabit kalır; anahtarsız sekme, sayfadaki bir öğe değişince (ör. seçim kutusu, ileti) ilk sekmeye
         # dönebiliyordu (ekran tuzakları; Ayarlar › Kullanıcılar ve roller'de rol seçince “Genel”e dönüyordu – 28.11.2026)
-        self.sekmeler, self.simdiki = (st.tabs(adlar, key=anahtar) if anahtar else st.tabs(adlar)), None
+        self.sekmeler, self.simdiki = (st.tabs(adlar, key=anahtar, default=varsayilan if varsayilan in adlar else None) if anahtar
+                                       else st.tabs(adlar)), None
         Sekmeler._liste().append(self)
 
     def gec(self, i):

@@ -4006,7 +4006,11 @@ def sayfa_ayarlar(con, surum, durum, f):
         # Kullanıcılar ve roller yalnız Okulist modülleriyle (düzey 1+) anlamlıdır; Okulist Analiz'de sekme yok
         _AYAR_SEKMELERI = ["Genel", "Kurallar", "Döviz kurları", "Görünüm", "İşlem günlüğü"] + (["Kullanıcılar ve roller"] if kys and modul.etkin_durum()["duzey"] >= 1 else []) \
             + ["Program güncelleme", "🔒 Şifre ve yedek"]
-        sekme = arayuz.Sekmeler(_AYAR_SEKMELERI, anahtar="ayar_sekme")
+        _zorla = st.session_state.pop("ayar_sekme|zorla", None)       # başka sayfadan “şu sekmeyi aç” (ör. Üst pakete geç)
+        if _zorla:
+            st.session_state["ayar_sekme|n"] = st.session_state.get("ayar_sekme|n", 0) + 1
+        _n = st.session_state.get("ayar_sekme|n", 0)
+        sekme = arayuz.Sekmeler(_AYAR_SEKMELERI, anahtar="ayar_sekme" if not _n else f"ayar_sekme~{_n}", varsayilan=_zorla)
     st.markdown("<style>.st-key-ayar_sekmeleri [role='tablist'] { width: 100%; } "
                 ".st-key-ayar_sekmeleri [role='tablist'] > [role='tab']:last-child { margin-left: auto; padding: 0 14px; "
                 "border: 1.5px solid #d97706; border-radius: 8px 8px 0 0; background: #fff7ed; color: #9a3412; } "
@@ -4689,6 +4693,15 @@ def sayfa_ana(con, surum, durum, f):
         st.image(str(_ulogo), width=260)
     surum_notu_kutusu(con)
     saat_uyari_kutusu(con)
+    if kys:             # 18.12.2026: anahtar girildi, yönetici hesabı yok – modül açılana kadar her açılışta pencere
+        if kys.yonetici_penceresi_gerekli(con):
+            if not st.session_state.get("myp_ertele"):
+                kys.yonetici_penceresi()
+        elif modul.etkin_durum()["duzey"] == 0 and st.session_state.get("giris_tamam") and not KAYIT_ACIK:
+            if st.button("Üst pakete geç (Okulist Kayıt, Kampüs, Tam)", icon=":material/upgrade:", type="tertiary", key="ust_pakete_gec",
+                         help="Ayarlar › Okulist modülleri: kurulum numaranız ve modül anahtarı kutusu."):
+                st.session_state["ayar_sekme|zorla"] = "🔒 Şifre ve yedek"
+                st.switch_page(SAYFA["ayarlar"])
     yukleme = con.execute(
         "SELECT MAX(z) FROM (SELECT MAX(yuklenme_zamani) AS z FROM faturalar "
         "UNION ALL SELECT MAX(yuklenme_zamani) FROM satis_faturalar)").fetchone()[0]
