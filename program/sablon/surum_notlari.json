@@ -61,5 +61,28 @@
       "Muhasebe menüsündeki “Fatura kayıt kontrolü”nün adı “Fatura muhasebe dökümü” oldu (fiş dökümü, vade, tevkifat, mutabakat ve eksik fatura bu sayfada)."
     ],
     "kaldirilan": []
+  },
+  "1.1.2": {
+    "tarih": "2026-12-21",
+    "eklenen": [
+      "Gider belgeleri: sağdaki “Önceki fişten / şablondan doldur” bölümü. Satıcıyı yazınca son fişinin satırları (hesap, açıklama, KDV %, ödeme hesabı) tek tıkla tabloya gelir; tarih bugün, belge no boş, tutarlar boş (isterseniz önceki tutarlarla). Kaydedilmiş bir belgeyi “Şablon olarak sakla” ile adlandırıp sonra “Şablondan doldur” ile kullanabilirsiniz; kaydetmeden önce her şey değiştirilebilir.",
+      "Cariler › Ödeme takvimi: tedarikçilere açık borçlar vadesine göre (Gecikmiş · Bu hafta · Gelecek hafta · Bu ay · Sonrası), yaşlandırma ve Excel. Vade faturadaki vadedir; yoksa belge tarihi + tedarikçiye tanımladığınız vade günü. Yalnız listedir; ödeme talimatı ya da banka dosyası üretmez.",
+      "Taksitler: geciken taksiti olan velilerden seçtikleriniz için nazik bir ödeme hatırlatma yazısı (Word ya da yazdırılacak sayfa; birden çok veli tek dosyada, her veli ayrı sayfada). Yazının metni Kayıt ayarları › Sözleşme ve senet metni › “Veli borç hatırlatma yazısı”ndan düzenlenir.",
+      "Toplu yazdırma: Sözleşmeler, Tahsilat listesi (makbuzlar) ve Cari ekstresi listelerinin sonunda seçtiklerinizi tek dosyada alırsınız (her biri yeni sayfadan; en çok 200, ilerleme çubuğuyla).",
+      "Kenar menüde arama kutusunun altında “Son açılanlar”: son açtığınız 10 öğrenci, sözleşme ve cari kartı; tek tıkla açılır. Liste size özeldir.",
+      "Tutar kutularında ve gider fişi tablosunda işlem yazabilirsiniz: 1500+250, 1200*3, 1000-150, 900/3, 1.500,50+250; kutudan çıkınca sonuç yazılır. Yanlış yazılırsa kutunun altında ileti çıkar, değer değişmez.",
+      "Satın alma talepleri (Okulist Tam): ihtiyacı olan kişi talebini açar – müdür yardımcısı, aşçı ve destek personeli kendi menüsünün sonundan, yalnız kendi taleplerini ve durumlarını görerek; muhasebe tahmini tutarı ve bütçe kalemini yazar, yönetici onaylar ya da notla reddeder, sipariş verildi işaretlenir, gelen e-fatura ya da gider belgesiyle eşleştirilince talep kapanır. Liste durumlara göre süzülür; seçilen bütçe kaleminde yıllık bütçenin ne kadarının kullanıldığı görünür. Bu ekran para hareketi üretmez.",
+      "Sabit kıymet › Zimmet: her demirbaşın kimde, nerede olduğu ve teslim tarihi tutulur; iade ve başka kişiye devir geçmişiyle saklanır. Kişi listede yoksa adı elle yazılır. İmza satırlı zimmet / teslim tutanağı Word ya da yazdırılabilir sayfa olarak alınır; tutanakta kişinin tam adı düzeltilebilir. Personele göre zimmet listesi Excel'e alınır; kişinin zimmet dökümü ve anonimleştirmesi (KVKK) aynı yerden yapılır. Zimmet amortismanı ve muhasebe kayıtlarını etkilemez.",
+      "Eğitim › Öğrenci yoklaması: sınıf ve ders saati seçilerek yoklama alınır (var / yok / geç / izinli). Her öğrencinin devamsızlık özeti ve dönem toplamı görülür, sınıf listesi Excel'e alınır. Bu yoklama okul içi takip içindir; resmî devamsızlık kaydı e-Okul'dadır ve veliye bildirim gönderilmez.",
+      "Ayarlar › Okulist modülleri › “Anahtar iste”: istediğiniz paketi seçince kurum adı, kurulum numarası, sürüm ve tarihten oluşan istek metni hazırlanır; metni kopyalayabilir ya da e-posta taslağı açabilirsiniz (program bu bilgiyi kendisi göndermez). Deneme anahtarıyla açılan programda Ayarlar'da deneme süresinin bittiği gün yazar."
+    ],
+    "degisen": [
+      "Gider belgesi girerken Bütçe bölümünde kalemin yıllık bütçesinin ne kadarının kullanıldığı ve bu fişle kaça çıkacağı yazar (%90 üstü sarı, %100 üstü kırmızı; kaydı engellemez).",
+      "Okulist Analiz kurulumunda yalnız Analiz'in kendi dosyaları bulunur; önceki sürümde gereksiz yere gelen birkaç dosya güncellemeyle kaldırılır.",
+      "Ana sayfada onay sayıları ayrıldı: menüdeki rozet “N yetkili onayı” (Muhasebe / Yönetici onayını bekleyen taslak ve sözleşme değişiklikleri), iş listesindeki satır “Onaylanmamış N taslak sözleşme” (seçili dönemin bütün taslakları). Önceden ikisi de “onay” dediği için farklı sayılar çelişkili görünüyordu.",
+      "Gider belgeleri › Kayıtlı belgeler: belgenin fiş tablosunda sütun başlıkları Türkçe (Evrak no, Evrak tarihi, Belge türü); evrakı olmayan satırda hücre boş görünür.",
+      "Kayıt Ücreti › Senaryolar: öğrenci sayısı senaryosunda her sınıfın öğrenci sayısı tam sayıya yuvarlanır (kız / erkek ayrı sınıflarda da toplam bozulmaz); gelir, gider ve şube hesabı bu sayılarla yapılır. Önceden kesirli öğrenci (ör. 48,3) gereksiz yere yeni şube açtırıyordu. Değişim %0'ken kâr plandan farklıysa tablonun altında nedeni (birleştirme tasarrufu) yazar."
+    ],
+    "kaldirilan": []
   }
 }

@@ -91,7 +91,7 @@ setTimeout(() => {
   const ogr0 = ev('R.ogrToplam');
   ev(`S.ui.deneme.ogr = -0.1; touch();`);
   x = J('(() => { const d = denemeHesap(); return { kar: d.kar, ogr: d.ogr, sube: d.sube }; })()');
-  ok(yak(x.ogr, ogr0 * 0.9, 0.01) && x.kar < ev('R.ozet.vok'), 'öğrenci −%10 denemesi: öğrenci %10 az, kâr düşüyor (şube kuralıyla)');
+  ok(yak(x.ogr, ogr0 * 0.9, ev('R.og.length') / 2) && Number.isInteger(x.ogr) && x.kar < ev('R.ozet.vok'), 'öğrenci −%10 denemesi: öğrenci %10 az, kâr düşüyor (şube kuralıyla)');
   ev(`denemeUygula(denemeHesap());`);
   ok(ev('R.ogrToplam') === Math.round(ogr0 * 0.9) && ev('R.subeToplam') === x.sube, 'plana uygula: öğrenci ve şube sayıları Öğrenci sayfasına yazıldı');
   ev(`S.ui.deneme.ucret = -0.4; touch(); go('sonuc');`);

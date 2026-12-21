@@ -16,6 +16,9 @@ function eq(a, b) {
 for (const name of names) {
   const sc = JSON.parse(fs.readFileSync(require('path').join(__dirname, `sc_${name}.json`), 'utf8'));
   const S = sc.state, X = sc.expected;
+  // Kural değişikliği (V.1.1.2, 21.12.2026): öğrenci senaryosunda öğrenci tam sayıya yuvarlanır. Başvuru Excel'in kesirli hesabını tutar;
+  // senaryo bölümü eski kural kipinde (params.senaryoKesirli) karşılaştırılır. Yeni kural: tests/test_senaryo_tam_sayi_ui.js.
+  S.params.senaryoKesirli = 1;
   const R = E.compute(S);
   const bad = [];
   const chk = (path, exp, act) => { totalCmp++; if (!eq(exp, act)) bad.push([path, exp, act]); };

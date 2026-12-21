@@ -1354,22 +1354,43 @@ const Engine = (function () {
     };
     // kız / erkek ayrı şubede kural her cinsiyete ayrı uygulanır (birleştirme yalnız aynı cinsiyetin şubeleri arasında)
     const ikiCins = (j) => cinsSinif(j) && kizOgr[j] > 0 && ogrPlan[j] - kizOgr[j] > 0 && kizSube[j] > 0 && subePlan[j] - kizSube[j] > 0;
-    const cinsKural = (j, G) => {
-      const B = ogrPlan[j], Bk = kizOgr[j], Ck = kizSube[j], Gk = B > 0 ? G * Bk / B : 0;
+    const cinsKural = (j, G, Gk) => {
+      const B = ogrPlan[j], Bk = kizOgr[j], Ck = kizSube[j];
       const Hk = subeKural(Ck, Gk, Bk), He = subeKural(subePlan[j] - Ck, G - Gk, B - Bk);
       return { H: Hk + He, Hk };
     };
+    // Senaryoda öğrenci tam sayıdır (V.1.1.2, karar: kesirli öğrenci şube açıyordu – 46 × 1,05 = 48,3 > 2 × 24): her sınıfın sayısı
+    // şube kuralından ÖNCE olağan yuvarlamayla (0,5 yukarı) tam sayı olur; kız / erkek ayrı sınıfta önce sınıf toplamı, sonra kız yuvarlanır,
+    // erkek = toplam − kız. Gelir, değişken gider ve şube / kadro hesabı aynı tam sayıları kullanır. Değişim 0'da plan sayıları aynen kalır.
+    const ogrPlanToplam = sum(ogrPlan);
+    const netSinifPlan = og.map((o, j) => M[j].BA - M[j].BG - M[j].BH);
+    // Eski kural kipi (yalnız dondurulmuş Excel başvurusu için, test_engine.js; ekranda seçeneği yok): öğrenci kesirli, gelir / değişken gider
+    // toplamdan oranla – sc_*.json o hesabı tutar.
+    const senKesirli = N(P.senaryoKesirli) === 1;
+    const senaryoOgr = (delta) => {
+      if (senKesirli) {
+        const ogrS = ogrPlan.map((x) => xround(x * (1 + delta), 6));
+        return { ogrS, kizOgrS: ogrS.map((G, j) => (ogrPlan[j] > 0 ? G * kizOgr[j] / ogrPlan[j] : 0)) };
+      }
+      if (delta === 0) return { ogrS: ogrPlan.slice(), kizOgrS: kizOgr.slice() };
+      const ogrS = ogrPlan.map((x) => Math.max(0, xround(x * (1 + delta), 0)));
+      const kizOgrS = kizOgr.map((x, j) => Math.min(ogrS[j], Math.max(0, xround(x * (1 + delta), 0))));
+      return { ogrS, kizOgrS };
+    };
     const senaryoAt = (delta, ayrinti) => {
-      const ogrS = ogrPlan.map((x) => xround(x * (1 + delta), 6));
+      const { ogrS, kizOgrS } = senaryoOgr(delta);
       const kizS = subePlan.map((C, j) => kizSube[j]);
       const subeS = subePlan.map((C, j) => {
         if (!ikiCins(j)) return subeKural(C, ogrS[j], ogrPlan[j]);
-        const x = cinsKural(j, ogrS[j]); kizS[j] = x.Hk; return x.H;
+        const x = cinsKural(j, ogrS[j], kizOgrS[j]); kizS[j] = x.Hk; return x.H;
       });
       const need = normNeed(subeS, ogrS, kizS), tasarruf = needPlan.toplam - need.toplam;
-      const net = oz.netOgr * (1 + delta), deg = vgPlan * (1 + delta);
+      const oranS = (j) => (ogrPlan[j] > 0 ? ogrS[j] / ogrPlan[j] : 0);
+      const net = senKesirli ? oz.netOgr * (1 + delta) : (delta === 0 ? oz.netOgr : sum(netSinifPlan.map((x, j) => x * oranS(j))));
+      const deg = senKesirli ? vgPlan * (1 + delta)
+        : (delta === 0 ? vgPlan : (ogrPlanToplam === 0 ? vgPlan * (1 + delta) : vgPlan * sum(ogrS) / ogrPlanToplam));
       const kar = net + oz.diger - deg - sgPlan + tasarruf, gider = deg + sgPlan - tasarruf;
-      const out = { delta, ogr: sum(ogrS), sube: sum(subeS), net, diger: oz.diger, degisken: deg, sabit: sgPlan, tasarruf, kar, oran: gider === 0 ? 0 : kar / gider };
+      const out = { delta, ogr: sum(ogrS), sinifOgr: ogrS, kizOgr: kizOgrS, sube: sum(subeS), net, diger: oz.diger, degisken: deg, sabit: sgPlan, tasarruf, kar, oran: gider === 0 ? 0 : kar / gider };
       if (ayrinti) {
         out.need = need;
         out.sinif = og.map((o, j) => {
@@ -1388,7 +1409,7 @@ const Engine = (function () {
         // kapatma önerilen sınıf kapatılırsa kâr etkisi (yalnız web): kaybedilen katkı − o şubenin norm ihtiyacı
         out.kapatma = out.sinif.map((s, j) => {
           if (s.durum !== 'Kapatma önerilir') return null;
-          const netSinif = (M[j].BA - M[j].BG - M[j].BH) * (1 + delta), degSinif = ogrToplam === 0 ? 0 : deg * (ogrS[j] / sum(ogrS));
+          const netSinif = netSinifPlan[j] * oranS(j), degSinif = sum(ogrS) === 0 ? 0 : deg * (ogrS[j] / sum(ogrS));
           const sube2 = subeS.slice(), ogr2 = ogrS.slice(); sube2[j] = 0; ogr2[j] = 0;
           const tas2 = need.toplam - normNeed(sube2, ogr2).toplam;
           return { ad: s.ad, ogr: s.senOgr, kaybedilenKatki: netSinif - degSinif, tasarruf: tas2, etki: tas2 - (netSinif - degSinif) };
@@ -1403,6 +1424,9 @@ const Engine = (function () {
     sen.katki = katkiOgr; sen.basabas = katkiOgr <= 0 ? 0 : (sgPlan - oz.diger) / katkiOgr; sen.basabasFark = katkiOgr <= 0 ? 0 : sen.basabas - ogrToplam;
     sen.hedefOgr = katkiOgr <= 0 ? 0 : (sgPlan - oz.diger + oz.hedefVok) / katkiOgr;
     sen.needPlan = needPlan;
+    // %0 satırı plandan farklı olabilir: senaryo şube başı öğrencisi birleştirme eşiğinin altındaki şubeleri %0'da da birleştirilmiş sayar
+    // (hesap değişmez; yalnız açıklama – V.1.1.2). Fark = birleştirme tasarrufu.
+    sen.sifirFark = senaryoAt(0).kar - planKar;
     // başabaş (şube birleştirme dahil): plan kârlıysa öğrenci azaldıkça kârın sıfıra indiği nokta (yalnız web)
     sen.basabasBirlesik = null;
     if (ogrToplam > 0 && planKar > 0) {

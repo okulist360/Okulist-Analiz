@@ -19,10 +19,10 @@ const near = (a, b, t) => Math.abs(a - b) <= (t === undefined ? 1 : t);
   const uc = J('R.senaryo.uc'), p = ev('R.ogrToplam');
   ok(uc.length === 3 && uc[1].ogr === p && near(uc[1].kar, ev('R.senaryo.plan.kar')) && near(uc[0].oran, -0.1, 1e-12) && near(uc[2].oran, 0.05, 1e-12),
      `düşük / beklenen / yüksek: ${uc.map((u) => Math.round(u.ogr)).join(' / ')} öğrenci`);
-  ok(near(uc[0].ogr, p * 0.9, 0.01) && near(uc[0].kar, ev('R.senaryoAt(-0.1).kar')) && near(uc[2].kar, ev('R.senaryoAt(0.05).kar')) && uc[2].sube === ev('R.senaryoAt(0.05).sube') && uc[0].kar < uc[1].kar, 'olasılıkların kâr ve şube sayısı Senaryolar hesabıyla aynı; düşük olasılıkta kâr azalır');
+  ok(near(uc[0].ogr, p * 0.9, ev('R.og.length') / 2) && Number.isInteger(uc[0].ogr) && near(uc[0].kar, ev('R.senaryoAt(-0.1).kar')) && near(uc[2].kar, ev('R.senaryoAt(0.05).kar')) && uc[2].sube === ev('R.senaryoAt(0.05).sube') && uc[0].kar < uc[1].kar, 'olasılıkların kâr ve şube sayısı Senaryolar hesabıyla aynı; düşük olasılıkta kâr azalır');
   ok(ev(`$('#v-ozet').textContent`).indexOf('Başa baş öğrenci sayısı') >= 0, 'Sonuç ekranında olasılıklar ve başa baş');
   ev(`S.params.senDusuk = -0.2; touch();`);
-  ok(near(J('R.senaryo.uc')[0].ogr, p * 0.8, 0.01), 'düşük olasılık seçimle değişir (−%20)');
+  ok(near(J('R.senaryo.uc')[0].ogr, p * 0.8, ev('R.og.length') / 2), 'düşük olasılık seçimle değişir (−%20)');
   console.log('B) Eylül kesinleşmesi');
   ok(ev(`$('[data-act="ogr-fatura"]')`) === null, 'fatura verisi yokken oranlama düğmesi yok');
   ev(`S.fatura = { kurum: 'Deneme', satis: { ogrenci: 600, ogrenciAy: '2027-10' } }; touch(); go('ozet');`);

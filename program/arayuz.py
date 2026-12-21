@@ -296,6 +296,105 @@ class TutarHatasi(ValueError):
     pass
 
 
+# ---------------------------------------------------------------- tutar kutusunda işlem (kullanılabilirlik 2.7, 21.12.2026)
+# "1500+250", "1200*3", "1000-150", "900/3", "(1.500,50+250)×2" yazılabilir. Güvenli ayrıştırıcı: yalnız sayı (tutar kuralıyla: nokta binlik,
+# virgül kuruş), + − × ÷ (ayrıca * ve /) ve parantez. eval KULLANILMAZ; metin parçalara ayrılıp elle hesaplanır (Decimal, kuruş kaybı yok).
+_ISLEMLER = {"+": "+", "-": "-", "−": "-", "–": "-", "*": "*", "×": "*", "x": None, "/": "/", "÷": "/", ":": None}
+_ISLEM_SAYI = re.compile(r"\d[\d.]*(?:,\d+)?")
+IFADE_EN_UZUN = 120
+
+
+def ifade_mi(s):
+    """Metin bir işlem mi (baştaki eksi işareti dışında + − × ÷ * / ya da parantez içeriyor mu)?"""
+    s = str(s or "").replace(" ", "").replace("\u00a0", "")
+    govde = s[1:] if s[:1] in "-−" else s
+    return any(c in govde for c in "+-−–*×/÷()")
+
+
+def ifade_hesapla(s):
+    """'1.500,50+250' → Decimal('1750.50'). Yalnız sayı, + − × ÷ * / ve parantez; başka her şey TutarHatasi. eval yok."""
+    from decimal import Decimal, DivisionByZero, InvalidOperation, localcontext
+    metin = str(s or "").replace("\u00a0", "").replace(" ", "")
+    if len(metin) > IFADE_EN_UZUN:
+        raise TutarHatasi("İşlem çok uzun.")
+    parcalar, i = [], 0
+    while i < len(metin):
+        c = metin[i]
+        m = _ISLEM_SAYI.match(metin, i)
+        if m:
+            sayi = m.group(0)
+            t = _TUTAR_DESENI.match(sayi)
+            if not t:
+                raise TutarHatasi(f"“{sayi}” okunamadı: kuruşu virgülle, binliği noktayla yazın (ör. {TUTAR_ORNEGI}).")
+            parcalar.append(("s", Decimal(t.group(1).replace(".", "") + ("." + t.group(2) if t.group(2) else ""))))
+            i = m.end()
+        elif _ISLEMLER.get(c):
+            parcalar.append(("i", _ISLEMLER[c]))
+            i += 1
+        elif c in "()":
+            parcalar.append(("p", c))
+            i += 1
+        else:
+            raise TutarHatasi(f"“{c}” kullanılamaz: işlemde yalnız sayı, + − × ÷ ve parantez yazılır.")
+    konum = [0]
+
+    def bak():
+        return parcalar[konum[0]] if konum[0] < len(parcalar) else (None, None)
+
+    def al():
+        p = bak()
+        konum[0] += 1
+        return p
+
+    def ifade(derinlik):
+        deger = terim(derinlik)
+        while bak() in (("i", "+"), ("i", "-")):
+            _, op = al()
+            sag = terim(derinlik)
+            deger = deger + sag if op == "+" else deger - sag
+        return deger
+
+    def terim(derinlik):
+        deger = carpan(derinlik)
+        while bak() in (("i", "*"), ("i", "/")):
+            _, op = al()
+            sag = carpan(derinlik)
+            if op == "*":
+                deger = deger * sag
+            else:
+                if sag == 0:
+                    raise TutarHatasi("Sıfıra bölünemez.")
+                deger = deger / sag
+        return deger
+
+    def carpan(derinlik):
+        if derinlik > 20:
+            raise TutarHatasi("İşlemde çok fazla iç içe parantez var.")
+        tur, d = al()
+        if tur == "s":
+            return d
+        if (tur, d) == ("i", "-"):
+            return -carpan(derinlik + 1)
+        if (tur, d) == ("i", "+"):
+            return carpan(derinlik + 1)
+        if (tur, d) == ("p", "("):
+            deger = ifade(derinlik + 1)
+            if al() != ("p", ")"):
+                raise TutarHatasi("Parantez kapanmamış.")
+            return deger
+        raise TutarHatasi("İşlem eksik ya da yanlış yazılmış (ör. 1.500,50+250).")
+
+    with localcontext() as ctx:
+        ctx.prec = 34
+        try:
+            sonuc = ifade(0)
+        except (InvalidOperation, DivisionByZero):
+            raise TutarHatasi("İşlem hesaplanamadı.") from None
+    if konum[0] != len(parcalar):
+        raise TutarHatasi("İşlem eksik ya da yanlış yazılmış (ör. 1.500,50+250).")
+    return sonuc
+
+
 def tutar_coz(ham, eksi=False, ondalik=2):
     """Elle yazılan tutar → Decimal (ondalik haneye yarım yukarı yuvarlı) ya da None (boş). Okunamazsa TutarHatasi (örnekli Türkçe ileti).
     Baştaki / sondaki boşluk, “TL” ve “₺” hoş görülür; eksi yalnız eksi=True alanda."""
@@ -316,14 +415,20 @@ def tutar_coz(ham, eksi=False, ondalik=2):
         s = s.replace(" ", "")
         if not s:
             return None
-        isaret = 1
-        if s.startswith("-"):
-            isaret, s = -1, s[1:]
-        m = _TUTAR_DESENI.match(s)
-        if not m:
-            raise TutarHatasi(f"“{str(ham).strip()}” okunamadı: kuruşu virgülle, binliği noktayla yazın (ör. {TUTAR_ORNEGI}); nokta yalnız "
-                              "binlik ayıracıdır.")
-        d = isaret * Decimal(m.group(1).replace(".", "") + ("." + m.group(2) if m.group(2) else ""))
+        if ifade_mi(s):                          # 2.7: "1500+250" gibi işlem – sonucu tutar olur
+            try:
+                d = ifade_hesapla(s)
+            except TutarHatasi as e:
+                raise TutarHatasi(f"“{str(ham).strip()}” hesaplanamadı: {e}") from None
+        else:
+            isaret = 1
+            if s.startswith("-"):
+                isaret, s = -1, s[1:]
+            m = _TUTAR_DESENI.match(s)
+            if not m:
+                raise TutarHatasi(f"“{str(ham).strip()}” okunamadı: kuruşu virgülle, binliği noktayla yazın (ör. {TUTAR_ORNEGI}); nokta yalnız "
+                                  "binlik ayıracıdır.")
+            d = isaret * Decimal(m.group(1).replace(".", "") + ("." + m.group(2) if m.group(2) else ""))
     if d < 0 and not eksi:
         raise TutarHatasi(f"“{str(ham).strip()}”: bu alana eksi tutar yazılmaz.")
     d = d.quantize(Decimal(1).scaleb(-ondalik), rounding=ROUND_HALF_UP)
@@ -411,11 +516,28 @@ def tutar_tablosu_oku(df, sutunlar, eksi=(), ondalik=None):
     return g, hatalar
 
 
+def ifade_sonucunu_yaz(anahtar, ondalik=2):
+    """Tutar kutusunun on_change'i (2.7): kutuya işlem yazılmışsa (1500+250) kutudan çıkınca sonucu (1.750,00) kutuya yazar.
+    İşlem geçersizse kutu olduğu gibi kalır; ileti kutunun altında çağıranın tutar okumasından gelir."""
+    v = st.session_state.get(anahtar)
+    if isinstance(v, str) and ifade_mi(v):
+        try:
+            st.session_state[anahtar] = tutar_metni(tutar_coz(v, eksi=True, ondalik=ondalik), ondalik)
+        except TutarHatasi:
+            pass
+
+
 def tutar_kutusu(kap, etiket, deger=None, eksi=False, ondalik=2, **k):
     """Tek tutar kutusu (st.number_input yerine; telefonda da aynı kural). deger: TL. Dönen: (TL Decimal ya da None, hata metni ya da None).
     Hata varsa kutunun altında kırmızı yazılır; çağıran kaydı durdurur."""
     k.setdefault("placeholder", "0,00")
-    ham = kap.text_input(etiket, value=tutar_metni(deger, ondalik) if deger not in (None, 0, 0.0) else "", **k)
+    deger0 = tutar_metni(deger, ondalik) if deger not in (None, 0, 0.0) else ""
+    if k.get("key"):
+        k.setdefault("on_change", ifade_sonucunu_yaz)
+        k.setdefault("args", (k["key"], ondalik))
+        if k["key"] in st.session_state:        # değer kutunun durumundan gelir (işlemin sonucu yazılınca uyarı çıkmasın)
+            deger0 = ""
+    ham = kap.text_input(etiket, value=deger0, **k)
     try:
         return tutar_coz(ham, eksi=eksi, ondalik=ondalik), None
     except TutarHatasi as e:

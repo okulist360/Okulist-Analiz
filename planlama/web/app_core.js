@@ -1311,7 +1311,7 @@ document.addEventListener('change', (e) => {
   gstCoz(k); el.blur(); gstCiz();
 });
 function viewSenaryo() {
-  const cls = S.ogr.map((o, j) => `<tr><td class="l">${esc(o.ad)}</td><td class="n o">${outc(`senaryo.sinif.${j}.ogr`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.sube`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.subeBasi`, 'd1')}</td><td class="n o">${outc(`senaryo.sinif.${j}.doluluk`, 'pct0')}</td><td class="c o">${outc(`senaryo.sinif.${j}.oneri`, 'sen')}</td><td class="n o">${outc(`senaryo.sinif.${j}.senOgr`, 'd1')}</td><td class="n o">${outc(`senaryo.sinif.${j}.senSube`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.senBasi`, 'd1')}</td><td class="c o">${outc(`senaryo.sinif.${j}.durum`, 'sen')}</td></tr>`).join('');
+  const cls = S.ogr.map((o, j) => `<tr><td class="l">${esc(o.ad)}</td><td class="n o">${outc(`senaryo.sinif.${j}.ogr`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.sube`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.subeBasi`, 'd1')}</td><td class="n o">${outc(`senaryo.sinif.${j}.doluluk`, 'pct0')}</td><td class="c o">${outc(`senaryo.sinif.${j}.oneri`, 'sen')}</td><td class="n o">${outc(`senaryo.sinif.${j}.senOgr`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.senSube`, 'int')}</td><td class="n o">${outc(`senaryo.sinif.${j}.senBasi`, 'd1')}</td><td class="c o">${outc(`senaryo.sinif.${j}.durum`, 'sen')}</td></tr>`).join('');
   const rw = (lab, k, f, tot) => `<tr${tot ? ' class="tot"' : ''}><td>${lab}</td><td class="n${tot ? '' : ' o'}">${outc(`senaryo.plan.${k}`, f)}</td><td class="n${tot ? '' : ' o'}">${outc(`senaryo.${k}`, f)}</td><td class="n${tot ? '' : ' o'}">${outc(`senaryo.fark.${k}`, f === 'pct' ? 'pct' : (f === 'd1' ? 'd1' : 'neg'))}</td></tr>`;
   const tav = S.ogr.slice(1).map((o, j) => `<tr><td class="l">${esc(o.ad)}</td><td class="n o">${outc(`tavanKontrol.${j}.gecen`, 'z')}</td><td class="n o">${outc(`tavanKontrol.${j}.uygulanan`, 'z')}</td><td class="n o">${outc(`tavanKontrol.${j}.artis`, 'pct')}</td>${[0, 1, 2, 3, 4].map((p) => `<td class="c o">${outc(`tavanKontrol.${j}.donem.${p}`, 'tav')}</td>`).join('')}</tr>`).join('');
   const btn = [-0.15, -0.10, -0.05, 0, 0.05, 0.10].map((d) => `<button class="btn sm" data-act="sen:${d}">${d > 0 ? '+' : ''}${Math.round(d * 100)}%</button>`).join('');
@@ -1322,11 +1322,11 @@ function viewSenaryo() {
 <p class="sub"><b>Şube kuralı:</b> şube başı öğrenci birleştirme eşiğinin altına düşerse şubeler birleştirilir (her şubede en az eşik kadar öğrenci kalır); tek şubede öğrenci kapatma eşiğinin altına düşerse kapatma önerilir (otomatik kapatılmaz); öğrenci plandan fazlaysa ve şube başı kapasiteyi aşıyorsa yeni şube açılır.</p></div>
 <div class="card"><h2>Şube verimliliği ve senaryo (sınıf bazında)</h2>
 <div class="tw"><table><thead><tr><th>Sınıf</th><th>Plan öğrenci</th><th>Plan şube</th><th>Şube başı öğrenci</th><th>Doluluk (kapasiteye göre)</th><th>Plan için öneri</th><th>Senaryo öğrenci</th><th>Senaryo şube</th><th>Senaryo şube başı</th><th>Senaryo durumu</th></tr></thead><tbody>${cls}
-<tr class="tot"><td>TOPLAM</td><td class="n">${outc('senaryo.plan.ogr', 'int')}</td><td class="n">${outc('senaryo.plan.sube', 'int')}</td><td></td><td></td><td></td><td class="n">${outc('senaryo.ogr', 'd1')}</td><td class="n">${outc('senaryo.sube', 'int')}</td><td></td><td></td></tr></tbody></table></div></div>
+<tr class="tot"><td>TOPLAM</td><td class="n">${outc('senaryo.plan.ogr', 'int')}</td><td class="n">${outc('senaryo.plan.sube', 'int')}</td><td></td><td></td><td></td><td class="n">${outc('senaryo.ogr', 'int')}</td><td class="n">${outc('senaryo.sube', 'int')}</td><td></td><td></td></tr></tbody></table></div></div>
 <div class="grid2"><div class="card"><h2>Senaryo sonucu</h2>
 <div class="tw"><table><thead><tr><th>Kalem</th><th>Plan</th><th>Senaryo</th><th>Fark</th></tr></thead><tbody>
-${rw('Öğrenci sayısı', 'ogr', 'd1')}${rw('Şube sayısı', 'sube', 'int')}${rw('Net öğrenci geliri (KDV hariç)', 'net', 'int')}${rw('Diğer gelirler', 'diger', 'int')}${rw('Değişken giderler (öğrenciye bağlı)', 'degisken', 'int')}${rw('Sabit giderler (personel, norm açığı, sabit işletme giderleri)', 'sabit', 'int')}${rw('Şube ve kadro tasarrufu (+ tasarruf, − ek maliyet)', 'tasarruf', 'int')}${rw('VERGİ ÖNCESİ KÂR / ZARAR', 'kar', 'neg', true)}${rw('Kâr / maliyet oranı', 'oran', 'pct')}
-</tbody></table></div></div>
+${rw('Öğrenci sayısı', 'ogr', 'int')}${rw('Şube sayısı', 'sube', 'int')}${rw('Net öğrenci geliri (KDV hariç)', 'net', 'int')}${rw('Diğer gelirler', 'diger', 'int')}${rw('Değişken giderler (öğrenciye bağlı)', 'degisken', 'int')}${rw('Sabit giderler (personel, norm açığı, sabit işletme giderleri)', 'sabit', 'int')}${rw('Şube ve kadro tasarrufu (+ tasarruf, − ek maliyet)', 'tasarruf', 'int')}${rw('VERGİ ÖNCESİ KÂR / ZARAR', 'kar', 'neg', true)}${rw('Kâr / maliyet oranı', 'oran', 'pct')}
+</tbody></table></div><p class="sub" id="senSifir" style="display:none"></p></div>
 <div class="card"><h2>Başa baş noktası</h2>
 <div class="tw"><table><tbody>
 <tr><td>Öğrenci başı katkı (net gelir − değişken gider), TL</td><td class="n o">${outc('senaryo.katki', 'int')}</td></tr>
@@ -1345,9 +1345,12 @@ RENDER.ogrenci = function () {
 };
 RENDER.senaryo = function () {
   gstCiz();
-  const s = R.senaryo, bb = $('#senBB'), kp = $('#senKapat');
+  const s = R.senaryo, bb = $('#senBB'), kp = $('#senKapat'), sf = $('#senSifir');
+  // %0 satırı plandan farklıysa nedeni (V.1.1.2): yalnız değişim %0'ken ve fark varken görünür
+  if (sf) { const v = s.delta === 0 && Math.abs(s.sifirFark) >= 0.5; sf.style.display = v ? '' : 'none';
+    sf.textContent = v ? `%0 satırı, şube başı öğrenci sayısı birleştirme eşiğinin altında kalan şubeleri birleştirilmiş sayar; plan mevcut şube sayısını kullanır. Aradaki fark (${fmt(s.sifirFark, 'int')} TL) bu birleştirme tasarrufudur.` : ''; }
   if (bb) bb.textContent = s.basabasBirlesik ? `${fmt(s.basabasBirlesik.ogr, 'd1')}  (plana göre ${fmt(s.basabasBirlesik.delta, 'pct')})` : (s.plan.kar <= 0 ? 'Plan zaten zararda' : '—');
-  if (kp) kp.innerHTML = s.kapatma.length ? `<h3>Kapatma önerilen sınıflar (senaryoda)</h3><div class="tw"><table><thead><tr><th>Sınıf</th><th>Öğrenci</th><th>Kapatılırsa kaybedilen katkı</th><th>Şube ve kadro tasarrufu</th><th>Kâra etkisi</th></tr></thead><tbody>${s.kapatma.map((k) => `<tr><td class="l">${esc(k.ad)}</td><td class="n">${fmt(k.ogr, 'd1')}</td><td class="n">${fmt(k.kaybedilenKatki, 'int')}</td><td class="n">${fmt(k.tasarruf, 'int')}</td><td class="n ${k.etki < 0 ? 'redc' : 'okc'}"><b>${fmt(k.etki, 'int')}</b></td></tr>`).join('')}</tbody></table></div><p class="sub">Kâra etkisi artıysa şubeyi kapatmak finansal olarak daha iyidir; karar sizindir.</p>` : '';
+  if (kp) kp.innerHTML = s.kapatma.length ? `<h3>Kapatma önerilen sınıflar (senaryoda)</h3><div class="tw"><table><thead><tr><th>Sınıf</th><th>Öğrenci</th><th>Kapatılırsa kaybedilen katkı</th><th>Şube ve kadro tasarrufu</th><th>Kâra etkisi</th></tr></thead><tbody>${s.kapatma.map((k) => `<tr><td class="l">${esc(k.ad)}</td><td class="n">${fmt(k.ogr, 'int')}</td><td class="n">${fmt(k.kaybedilenKatki, 'int')}</td><td class="n">${fmt(k.tasarruf, 'int')}</td><td class="n ${k.etki < 0 ? 'redc' : 'okc'}"><b>${fmt(k.etki, 'int')}</b></td></tr>`).join('')}</tbody></table></div><p class="sub">Kâra etkisi artıysa şubeyi kapatmak finansal olarak daha iyidir; karar sizindir.</p>` : '';
 };
 
 // Norm Kadro ölçütü uyarısı (karar 11.12.2026

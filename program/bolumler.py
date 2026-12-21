@@ -20,12 +20,16 @@ BOLUMLER = {
               "kayit_fis.py", "kayit_fis_sayfa.py", "kayit_gider.py", "kayit_gider_sayfa.py", "gider_fis_tablo.py", "kayit_isler.py", "kayit_kvkk.py",
               "kayit_muhasebe.py", "kayit_mutabakat.py", "kayit_rapor.py", "kayit_sozlesme.py", "kayit_temizle.py",
               "kayit_yedek.py", "nakit_akisi.py", "dosya_aktar_ekran.py", "belge_okuma.py", "belge_kamera.py", "fis_ayir.py", "tutar_okuyucu.py",
-              "onnx_okuyucu.py", "hesap_plani.py", "yedek_sifre.py", "ag.py", "yardim_kayit.py", "kayit_menu.py"),
+              "onnx_okuyucu.py", "hesap_plani.py", "yedek_sifre.py", "ag.py", "yardim_kayit.py", "kayit_menu.py",
+              "genel_arama.py", "gider_sablon.py", "hatirlatma.py", "odeme_takvimi.py", "son_acilanlar.py", "toplu_belge.py"),   # kullanılabilirlik turu 
     "defter": ("kayit_defter.py", "kayit_defter_sayfa.py"),
     "egitim": ("egitim.py", "egitim_sayfa.py", "egitim_planla.py", "asc_oku.py", "tatil.py"),
     "stok": ("stok.py", "stok_sayfa.py", "urun_onay.py"),
-    "yemekhane": ("yemekhane.py", "yemekhane_sayfa.py", "maliyet.py", "irsaliye_parser.py"),
+    "yemekhane": ("yemekhane.py", "yemekhane_sayfa.py", "maliyet.py", "irsaliye_parser.py", "irsaliye_okuma.py"),
     "muhasebe": ("muhasebe.py", "muhasebe_sayfa.py"),       # Fatura muhasebe dökümü (düzey 3; 15.12.2026)
+    "satinalma": ("satinalma.py", "satinalma_sayfa.py"),    # Satın alma talebi → onay → sipariş (düzey 3; kullanılabilirlik 3.2)
+    "zimmet": ("zimmet.py", "zimmet_sayfa.py"),             # Sabit kıymet › Zimmet (düzey 1; kullanılabilirlik 3.1)
+    "yoklama": ("yoklama.py", "yoklama_sayfa.py"),          # Eğitim › Öğrenci yoklaması (düzey 2; kullanılabilirlik 3.4)
 }
 # Bölüme ait veri / şablon / klasörler (program klasörüne göre; açık kopyaya girmez). Yokluğu bölümü kapatmaz.
 BOLUM_VERILERI = {
@@ -39,9 +43,14 @@ _MODUL_BOLUMU = {d[:-3]: b for kayit in (BOLUMLER, BOLUM_VERILERI) for b, dosyal
 # Ürün paketi bir bölümü, dosyalarının modül yüklenirken (üst düzeyde) içe aktardığı bölümlerle birlikte taşır (`urun_bolumleri`):
 # dosya kurulumda bulunur ama sayfaları modül anahtarının düzeyi yetmedikçe açılmaz.
 BOLUM_DUZEYI = {"kayit": 1, "egitim": 2, "stok": 2, "yemekhane": 2, "defter": 3, "muhasebe": 3}
+BOLUM_DUZEYI["satinalma"] = 3          # kullanılabilirlik 3.2 (21.12.2026)
+BOLUM_DUZEYI["zimmet"] = 1             # kullanılabilirlik 3.1 (21.12.2026)
+BOLUM_DUZEYI["yoklama"] = 2            # kullanılabilirlik 3.4 (21.12.2026)
 # Ürün logoları (17.12.2026, araclar\okulist_logo_al.py): düzeyin logosu yalnız o ürünün ve üst ürünlerin kurulumuna girer – alt ürün
 # paketinde üst ürünün markası bulunmaz (Analiz paketinde yalnız Analiz logosu). Sloganlı ana logo ve Analiz logosu her pakette.
-URUN_LOGOLARI = {d: tuple(f"gorsel/okulist_{ad}_{z}.png" for z in ("acik", "koyu")) for d, ad in ((1, "kayit"), (2, "kampus"), (3, "tam"))}
+URUN_LOGOLARI = {d: tuple(f"gorsel/okulist_{ad}_{z}.png" for z in ("acik", "koyu")) + tuple(f"simge_okulist_{d}.{u}" for u in ("ico", "png"))
+                    + (("simge_360.ico", "simge_360.png") if d == 3 else ())       # ürün simgesi de (21.12.2026; simge_360 = Tam'ın eski adı)
+                 for d, ad in ((1, "kayit"), (2, "kampus"), (3, "tam"))}
 
 
 def ust_duzey_aktarimlar(bolum, klasor=None):

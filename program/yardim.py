@@ -208,6 +208,13 @@ _e("Okulist Analiz'den üst pakete nasıl geçerim? Yönetici hesabı nerede?",
    "“Şimdilik Analiz ile devam” derseniz pencere modüller açılana kadar her açılışta yeniden gelir; Ayarlar'daki **Yönetici hesabını "
    "oluştur** düğmesi de aynı pencereyi açar.", "ayarlar", None,
    "ust paket gec yukselt modul anahtari yonetici hesabi kullanici adi sifre modulleri ac kayit kampus tam")
+_e("Modül anahtarını nasıl isterim? Deneme anahtarı ne demek?",
+   "**Ayarlar › Okulist modülleri**'nde **Anahtar iste**'ye basın, istediğiniz paketi seçin. Hazır metinde yalnız kurum adı, kurulum "
+   "numarası, program sürümü, paket ve tarih vardır. Metni kopyalayıp iletin ya da **E-posta taslağı aç** ile e-posta programınızda "
+   "taslak açın; program bu bilgiyi kendisi göndermez. Gelen anahtarın tamamını (OKL1. ile başlar) aynı sayfadaki **Modül anahtarı** "
+   "kutusuna yapıştırıp **Anahtarı kaydet**'e basın. Deneme anahtarı belirli bir güne kadar geçerlidir; sayfada “Deneme sürümü – … "
+   "gününe kadar” yazar, süre bitince satın alınan anahtar aynı yolla istenir.", "ayarlar", None,
+   "anahtar iste istek kurulum numarasi e-posta eposta mail deneme surumu deneme anahtari modul anahtari yapistir")
 _e("Kayıt Ücreti çalışması nerede, nasıl açılır?",
    "Sol menüde **Bütçe ve analiz › Kayıt Ücreti** sayfasından indirin. **Boş çalışma** hiç veri yüklemeden indirilir; öğrenci, personel ve "
    "giderler çalışmada elle girilir. Satış (öğrenci) faturaları yüklüyse kurum ve bütçe yılını seçip **fatura verisiyle hazırlanmış "
@@ -281,6 +288,17 @@ _e("Sabit kıymetin amortisman süresi nereden geliyor? Listede olmayan bir şey
    "**Özel maliyet**te (264) kira süresi yazılırsa o süre, yazılmazsa listedeki 5 yıl; **haklar**da (260) sözleşme süresi, süresizse 15 yıl. "
    "**Süre** kutusuna yazdığınız süre her zaman önce gelir ve sonradan ezilmez.",
    "sabit", "analiz_kipi", "amortisman suresi faydali omur vuk listesi kalem sira no 333 teblig klima bilgisayar mobilya ozel maliyet haklar kira")
+
+# ---------------------------------------------------------------- kullanılabilirlik turu  (21.12.2026)
+_e("Son açtığım öğrenciye ya da cariye hızlıca nasıl dönerim?",
+   "Sol menüde arama kutusunun altındaki **Son açılanlar** bölümünü açın: son açtığınız 10 öğrenci kartı, sözleşme ve cari ekstresi listelenir; birine "
+   "tıklayınca açılır. Liste size özeldir ve yalnız yetkili olduğunuz kayıtları gösterir.",
+   None, None, "son acilanlar son baktigim gecmis kisayol en son")
+_e("Tutar kutusuna işlem yazabilir miyim (1500+250 gibi)?",
+   "Evet. Tutar kutularına ve gider fişi tablosunun Borç / Alacak hücrelerine **toplama, çıkarma, çarpma ve bölme** yazabilirsiniz: 1500+250, 1200*3, "
+   "1000-150, 900/3, 1.500,50+250; parantez de olur. Kutudan çıkınca sonucu yazılır. Yanlış yazılan işlemde kutunun altında ileti çıkar ve değer "
+   "değişmez.", None, None, "hesap makinesi islem toplama carpma bolme tutar kutusu formul")
+
 
 def norm(metin):
     return re.sub(r"[^a-z0-9 ]", " ", str(metin or "").translate(_TR).lower())

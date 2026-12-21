@@ -13,6 +13,11 @@ anahtar gerekir.
 Süre (1–5 tam yıl, araçta seçilir): bitişe 30 gün kala ana sayfada uyarı; bitişten sonra 15 günlük EK SÜRE (tam kullanım, her açılışta
 kırmızı uyarı – okul yılının ortasında tahsilat bir günde durmasın); sonra salt okunur. KVKK işlemleri ve dışa alma her zaman açık.
 Bilinen sınır: kod açık Python olduğundan kodu değiştiren biri denetimi atlatabilir.
+
+Deneme anahtarı (karar 21.12.2026, V.1.1.2): yükte isteğe bağlı "tur": "deneme" (yoksa satış – önceki anahtarlar aynen geçerli).
+Düzen aynıdır (kuruluma bağlı, imzalı, aynı süreler); bitiş belirli bir gün olabilir (tam yıl şart değil). Program “Deneme sürümü” gösterir,
+iletiler “deneme anahtarının …” der. Anahtar isteği metni (anahtar_istegi_metni) yalnız kurum adı, kurulum numarası, sürüm, paket ve tarihi
+taşır; program kendisi göndermez, ağa çıkmaz.
 """
 import base64
 import datetime as dt
@@ -39,6 +44,11 @@ PAKET_ICERIKLERI = {0: "harcama analizi ve bütçe takibi (e-fatura / e-Arşiv o
                     2: "ders programı ve öğretmen takibi, ürün stok ve satış, yemekhane.",
                     3: "muhasebe (kasa ve banka, cari hesaplar, çek / senet, gider belgeleri, mizan ve defterler, ay kapanışı)."}
 PAKET_TABANI = {1: "Okulist Analiz", 2: "Kayıt paketi", 3: "Kampüs paketi"}
+TURLER = ("satis", "deneme")            # yükteki isteğe bağlı "tur"; yoksa satış
+DENEME_SONU = " Kullanmaya devam etmek için Ayarlar'dan anahtar isteyin."
+# Anahtar isteğinin alıcısı: programla gelen lisans metnindeki iletişim adresi (sablon\lisans_analiz.txt; test aynı adresi denetler)
+ISTEK_ADRESI = "okulist360@gmail.com"
+GONDERMEZ = "Program bu bilgiyi kendisi göndermez; metni siz iletirsiniz."
 
 
 def paket_satirlari():
@@ -128,6 +138,7 @@ def coz(metin, anahtarlar=None):
         except ValueError:                                   # 29 Şubat başlangıç
             _sinir = bas.replace(year=bas.year + EN_COK_YIL, day=28)
         assert bit < _sinir
+        assert yuk.get("tur", "satis") in TURLER
     except (ValueError, KeyError, AssertionError, TypeError, UnicodeDecodeError):
         raise AnahtarHatasi("Anahtarın içeriği geçersiz.") from None
     return yuk
@@ -146,11 +157,13 @@ def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
       evre         – 'yok' | 'gecerli' | 'uyari' (bitişe ≤ 30 gün) | 'ek_sure' (bitişten sonraki 15 gün) | 'bitti' |
                      'baska_bilgisayar' | 'bozuk',
       salt_okunur  – True: bölümler görünür ama değiştirilemez (süre bitti / başka bilgisayar),
-      urun, kurum, bitis, kalan_gun (bitişe; geçtiyse eksi), ek_sure_bitis, no, kurulum (bu bilgisayar), ileti (kullanıcıya)."""
+      urun, kurum, bitis, kalan_gun (bitişe; geçtiyse eksi), ek_sure_bitis, no, kurulum (bu bilgisayar), ileti (kullanıcıya),
+      deneme       – True: deneme anahtarı (yükte "tur": "deneme"); urun_etiket – durum satırı için ad (“Okulist Kayıt (deneme)”)."""
     bugun = bugun or dt.date.today()
     kurulum = kurulum_no() if kurulum is _HESAPLA else kurulum
     d = {"duzey": 0, "evre": "yok", "salt_okunur": False, "urun": URUN_ADLARI[0], "kurum": None, "bitis": None,
-         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None}
+         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None, "deneme": False,
+         "urun_etiket": URUN_ADLARI[0]}
     if not (metin or "").strip():
         return d
     try:
@@ -160,8 +173,15 @@ def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
         return d
     bit = dt.date.fromisoformat(yuk["bitis"])
     ek = bit + dt.timedelta(days=EK_SURE_GUN)
+    deneme = yuk.get("tur") == "deneme"
     d.update(duzey=yuk["duzey"], urun=URUN_ADLARI[yuk["duzey"]], kurum=yuk["kurum"], bitis=bit, no=yuk["no"],
-             kalan_gun=(bit - bugun).days, ek_sure_bitis=ek)
+             kalan_gun=(bit - bugun).days, ek_sure_bitis=ek, deneme=deneme,
+             urun_etiket=URUN_ADLARI[yuk["duzey"]] + (" (deneme)" if deneme else ""))
+    # deneme anahtarında: “… deneme anahtarının …”; yenileme cümlesi yerine anahtar isteği yolu (süreler aynı)
+    ad = f"{d['urun']} deneme" if deneme else d["urun"]
+
+    def son(yenile):
+        return DENEME_SONU if deneme else yenile
     if not kurulum or yuk["kurulum"] != kurulum:
         d.update(evre="baska_bilgisayar", salt_okunur=True,
                  ileti=("Modül anahtarı bu bilgisayara ait değil (program başka bilgisayara taşınmış olabilir). Veriler görülür ve dışa "
@@ -169,22 +189,49 @@ def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
                         if kurulum else KURULUM_NO_YOK))
     elif bugun <= bit:
         if d["kalan_gun"] <= UYARI_GUN:
-            d.update(evre="uyari", ileti=f"{d['urun']} anahtarının süresi {_tarih(bit)} günü bitiyor ({d['kalan_gun']} gün kaldı). "
-                                         "Yenilemek için bize başvurun.")
+            d.update(evre="uyari", ileti=f"{ad} anahtarının süresi {_tarih(bit)} günü bitiyor ({d['kalan_gun']} gün kaldı)."
+                                         + son(" Yenilemek için bize başvurun."))
         else:
             d["evre"] = "gecerli"
     elif bugun <= ek:
-        d.update(evre="ek_sure", ileti=f"{d['urun']} anahtarının süresi {_tarih(bit)} günü BİTTİ. Ek süre {_tarih(ek)} günü sona "
-                                       "eriyor; sonra program salt okunur açılır (kayıtlar görülür, yeni kayıt girilmez). Anahtarı yenileyin.")
+        d.update(evre="ek_sure", ileti=f"{ad} anahtarının süresi {_tarih(bit)} günü BİTTİ. Ek süre {_tarih(ek)} günü sona "
+                                       "eriyor; sonra program salt okunur açılır (kayıtlar görülür, yeni kayıt girilmez)."
+                                       + son(" Anahtarı yenileyin."))
     else:
         d.update(evre="bitti", salt_okunur=True,
-                 ileti=f"{d['urun']} anahtarının süresi ve ek süre bitti ({_tarih(ek)}). Program salt okunur: kayıtlar görülür ve dışa "
-                       "alınabilir, KVKK işlemleri yapılabilir; yeni kayıt girilmez. Anahtarı yenileyin.")
+                 ileti=f"{ad} anahtarının süresi ve ek süre bitti ({_tarih(ek)}). Program salt okunur: kayıtlar görülür ve dışa "
+                       "alınabilir, KVKK işlemleri yapılabilir; yeni kayıt girilmez." + son(" Anahtarı yenileyin."))
     return d
 
 
 def _tarih(g):
     return g.strftime("%d.%m.%Y")
+
+
+def deneme_satiri(md):
+    """Ayarlar'da deneme anahtarının satırı; deneme değilse None."""
+    return f"Deneme sürümü – {_tarih(md['bitis'])} gününe kadar" if md.get("deneme") and md.get("bitis") else None
+
+
+def anahtar_istegi_metni(kurum, kurulum, surum, istenen, bugun=None):
+    """Kurumun anahtar isteği metni (karar 21.12.2026): YALNIZ kurum adı, kurulum numarası, program sürümü, istenen paket ve
+    tarih. Kişi adı, telefon, öğrenci / veli verisi, klasör yolu, kullanıcı adı girmez. Program metni göndermez (GONDERMEZ)."""
+    return ("Okulist modül anahtarı isteği\n"
+            f"Kurum: {(kurum or '').strip() or '-'}\n"
+            f"Kurulum numarası: {kurulum}\n"
+            f"Program sürümü: {surum}\n"
+            f"İstenen paket: {URUN_ADLARI[istenen]}\n"
+            f"Tarih: {_tarih(bugun or dt.date.today())}\n")
+
+
+def anahtar_istegi_konusu(kurum):
+    return f"Okulist anahtar isteği – {(kurum or '').strip() or 'kurum'}"
+
+
+def anahtar_istegi_baglantisi(kurum, metin):
+    """E-posta taslağı (mailto) bağlantısı: alıcı ISTEK_ADRESI, konu ve gövde. Program göndermez; e-posta programı taslağı açar."""
+    from urllib.parse import quote
+    return f"mailto:{ISTEK_ADRESI}?subject={quote(anahtar_istegi_konusu(kurum))}&body={quote(metin)}"
 
 
 def anahtar_metni(ana_con):
@@ -296,9 +343,12 @@ def logo_yolu(urun=None, koyu=False):
 
 def simge_yolu(urun, uzanti="ico"):
     """Ürünün simge dosyası (onay 14.12.2026; araclar\\simge_okulist.py üretir): halkanın dolu parça sayısı düzeyi gösterir.
-    urun: düzey (0–3) ya da ürün adı (URUN_ADLARI; tanınmayan ad → Analiz). Dosya yoksa eski adlı simgeye döner."""
+    urun: düzey (0–3) ya da ürün adı (URUN_ADLARI; tanınmayan ad → Analiz). Dosya yoksa alt ürünün, o da yoksa eski adlı simgeye döner."""
     from pathlib import Path
     klasor = Path(__file__).resolve().parent
     d = urun if isinstance(urun, int) else {v: k for k, v in URUN_ADLARI.items()}.get(urun, 0)
-    yol = klasor / f"simge_okulist_{d}.{uzanti}"
-    return yol if yol.exists() else klasor / (f"simge_360.{uzanti}" if d >= 1 else f"simge.{uzanti}")
+    for k in range(d, -1, -1):       # ürün simgesi her ürünün kendi paketinde (bolumler.URUN_LOGOLARI): yoksa kurulumdaki en yakın alt ürününki
+        yol = klasor / f"simge_okulist_{k}.{uzanti}"
+        if yol.exists():
+            return yol
+    return klasor / (f"simge_360.{uzanti}" if d >= 1 and (klasor / f"simge_360.{uzanti}").exists() else f"simge.{uzanti}")

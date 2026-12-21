@@ -220,8 +220,27 @@ def kalem_durumu(con, birim, ay, ek=None, gercek=None):
             durum = "uygun"
         sonuc["satirlar"].append({"kod": kod, "ad": adlar.get(kod) or butce.KOD_ADI.get(kod, kod), "plan_ay": plan_ay,
                                   "gercek_ay": gercek_ay, "yeni": yeni, "sonra_ay": sonra_ay, "plan_ytd": plan_ytd,
-                                  "gercek_ytd": gercek_ytd, "sonra_ytd": sonra_ytd, "plan_yil": sum(pa), "durum": durum})
+                                  "gercek_ytd": gercek_ytd, "sonra_ytd": sonra_ytd, "plan_yil": sum(pa), "durum": durum,
+                                  # 2.6 (21.12.2026): yıllık bütçenin kullanılan payı – dönemin bütün aylarının gerçekleşeni (bu fiş hariç / dahil)
+                                  "gercek_yil": sum(ga), "sonra_yil": sum(ga) + yeni})
     return sonuc
+
+
+def yillik_kullanim(s):
+    """2.6: kalem_durumu satırı → (seviye, metin) ya da None (yıllık bütçe yoksa). Seviye: 'error' (%100 üstü), 'warning' (%90 üstü), 'info'.
+    Yalnız bilgidir; kaydı engellemez."""
+    if not s.get("plan_yil") or s["plan_yil"] <= 0:
+        return None
+    x = s["gercek_yil"] / s["plan_yil"] * 100
+    y = s["sonra_yil"] / s["plan_yil"] * 100
+    seviye = "error" if y > 100 + 1e-9 else "warning" if y > 90 + 1e-9 else "info"
+    metin = (f"**{s['kod']} {s['ad']}**: bu kalemde yıllık bütçenin %{_yuzde(x)}'i kullanıldı; bu fişle %{_yuzde(y)} olur "
+             f"({_tl(s['sonra_yil'])} / {_tl(s['plan_yil'])} TL).")
+    return seviye, metin
+
+
+def _yuzde(v):
+    return f"{v:.1f}".replace(".", ",") if v < 10 else f"{v:.0f}"
 
 
 AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]

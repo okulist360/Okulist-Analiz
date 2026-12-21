@@ -126,6 +126,7 @@ import guncelleme as gn
 kme = bolumler.yukle("kayit_menu")           # ücretli menü iskeleti ve rol adları
 ykt = bolumler.yukle("yardim_kayit")         # kayıt / eğitim / ürün kılavuz metinleri
 mhs = bolumler.yukle("muhasebe_sayfa")       # Fatura muhasebe dökümü (muhasebe bölümü; 15.12.2026)
+zms = bolumler.yukle("zimmet_sayfa")         # Sabit kıymet › Zimmet (zimmet bölümü, Kayıt ve üstü; kullanılabilirlik 3.1)
 import muhtasar
 import kurlar
 import satis
@@ -1942,6 +1943,8 @@ def sayfa_sabit(con, surum, durum, f):
     df = hesapla(surum, "demirbas", "liste", f, f[2])
     if df.empty:
         st.info("Bu seçimde demirbaş kalemi yok.")
+        if zms and KAYIT_ACIK:      # 3.1: gider belgesinden gelen demirbaşın zimmeti yine yapılabilsin
+            zms.bolum(df)
         return
     k1, k2, k3 = st.columns([2, 2, 2])
     kararlar = k1.multiselect("Karar", ["Aktifleştir", "Toplu alım – değerlendir", demirbas.OZEL, "Gider yazılabilir"],
@@ -1988,6 +1991,8 @@ def sayfa_sabit(con, surum, durum, f):
                                                   "Yıllık Amortisman", "Birikmiş Amortisman",
                                                   "Net Değer", "Bugünkü Değer (TL)", "VUK Sınırı")})
     excel_dugmesi({"Sabit Kıymet Listesi": liste, "Sınıf Özeti": ozet}, "sabit_kiymetler", "sabit_excel")
+    if zms and KAYIT_ACIK:          # 3.1 Zimmet: sayfanın EN ALTINDA (var olan düzen değişmez); girişle açılan Kayıt ve üstü kipte
+        zms.bolum(df)
 
 
 # ==================================================================== ikazlar
@@ -5553,6 +5558,8 @@ with st.sidebar:
                                     if KAYIT_ACIK else "🔍 Fatura no, firma ya da kalem ara")
     else:
         genel_arama = ""
+    if KAYIT_ACIK and KULLANICI and kys is not None:      # kullanılabilirlik 2.5: kapalı açılır bölüm, menünün sırası değişmez
+        kys.son_acilanlar_bolumu()
     if ANALIZ_YETKISI:
         secili_birimler = st.multiselect("Kurum / şube", tum_birimler, placeholder="Kurum / şube: hepsi",
                                          key="birim_secimi", label_visibility="collapsed")
