@@ -133,7 +133,7 @@ def karar_ver(alt_grup, tutar, miktar, sinir):
 #  tasarımı. Sınırı aşan Demirbaş / Tamir Bakım / Bilişim satırı “onay bekler”;
 # karar verilene dek bugünkü öneri geçerlidir (Demirbaş → 25x, diğerleri → kendi gider hesabı). Karar satıra yazılır
 # (`sabit_karar`), “bu kalemi hep böyle” aynı gruptaki aynı adlı alımlara (`sabit_kural`). Karar bütçe, fiş dökümü / Luca ve bu
-# listeye `butce._kod_ve_ad` üzerinden aynı yansır. Süreler (264 kira süresi, 260 / 253 süreleri) MÜŞAVİR TEYİDİ BEKLİYOR.
+# listeye `butce._kod_ve_ad` üzerinden aynı yansır. Süreler VUK faydalı ömür listesinden (karar 19.12.2026, vuk_omur.py); 264'te kira süresi yazılabilir.
 ONAY_GRUPLARI = (g.DEMIRBAS, g.TAMIR, g.BILISIM)
 K_SABIT, K_GIDER, K_OZEL = "sabit", "gider", "ozel"
 KARARLAR = (K_SABIT, K_GIDER, K_OZEL)

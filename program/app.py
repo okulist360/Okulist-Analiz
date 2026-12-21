@@ -5278,7 +5278,11 @@ MENU = [  # (bölüm başlığı, [(anahtar, menü adı, simge, sayfa fonksiyonu
 if mhs:                 # Fatura kayıt kontrolü (muhasebe bölümü): menüdeki yeri Veri ile Ayarlar arası (önceki sıra)
     mhs.bagla(ONERI_UYARISI=ONERI_UYARISI, SAG_TIK_IPUCU=SAG_TIK_IPUCU, acik_ikazlar=acik_ikazlar, excel_dugmesi=excel_dugmesi)
     MENU.insert(len(MENU) - 1, ("Muhasebe", [("muhasebe", "Fatura kayıt kontrolü", ":material/menu_book:",
-                                              lambda con, surum, durum, f: mhs.sayfa_muhasebe(con, surum, durum, f, kayit_acik=KAYIT_ACIK), "muhasebe")]))
+                                              lambda con, surum, durum, f: mhs.sayfa_muhasebe(con, surum, durum, f, kayit_acik=KAYIT_ACIK), "muhasebe"),
+                                             # ay kapatmanın TEK yeri, menüde kendi adıyla (20.12.2026)
+                                             ("aykapanis", "Ay kapanışı", ":material/event_available:",
+                                              lambda con, surum, durum, f: mhs.sayfa_ay_kapanisi(con, surum, durum, f, kayit_acik=KAYIT_ACIK),
+                                              "ay-kapanisi")]))
 # Analiz sayfaları: modül açıkken “İzleyici” bunlarda yalnız görür (düğmeler, yükleme, düzenleme pasif – arayuz.salt_okunur_yamasi)
 ANALIZ_ANAHTARLARI = {a for _, ogeler in MENU for a, *_ in ogeler} - {"ana"}
 ANALIZ_SALT_OKUNUR = bool((KAYIT_ACIK and KULLANICI and not kv.izin(KULLANICI, "analiz_yaz")) or SIFRESIZ_ANALIZ)
@@ -5330,6 +5334,7 @@ except Exception:
 # program içi yardım (“Soru sor”) – her kipte ve her rolde menünün sonunda
 MENU = MENU + [("Yardım", [("yardim", "Yardım – soru sor", ":material/help:", yds.sayfa_yardim, "yardim")])]
 VERISIZ_ACILAN.add("yardim")
+VERISIZ_ACILAN.add("aykapanis")  # Muhasebe › Ay kapanışı (20.12.2026): faturası olmayan kurum da ayını kapatır
 # Rolün açılış sayfası (Destek → Ürün satışı, Aşçı → Bugün; kayit_menu.varsayilan_sayfa); ana sayfa menüden açılabilir
 VARSAYILAN_SAYFA = kme.varsayilan_sayfa(KULLANICI, MENU) if kme else "ana"
 

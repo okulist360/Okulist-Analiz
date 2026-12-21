@@ -17,7 +17,7 @@ KLASOR = Path(__file__).resolve().parent
 # (15.12.2026: biri eksilince bütün ücretli menü sessizce kayboluyordu) – BOLUM_VERILERI'ndedir.
 BOLUMLER = {
     "kayit": ("kayit_vt.py", "kayit_sayfalar.py", "kayit_acilis.py", "kayit_acilis_sayfa.py", "kayit_aktarim.py", "kayit_belge.py",
-              "kayit_fis.py", "kayit_fis_sayfa.py", "kayit_gider.py", "kayit_gider_sayfa.py", "kayit_isler.py", "kayit_kvkk.py",
+              "kayit_fis.py", "kayit_fis_sayfa.py", "kayit_gider.py", "kayit_gider_sayfa.py", "gider_fis_tablo.py", "kayit_isler.py", "kayit_kvkk.py",
               "kayit_muhasebe.py", "kayit_mutabakat.py", "kayit_rapor.py", "kayit_sozlesme.py", "kayit_temizle.py",
               "kayit_yedek.py", "nakit_akisi.py", "dosya_aktar_ekran.py", "belge_okuma.py", "belge_kamera.py", "fis_ayir.py", "tutar_okuyucu.py",
               "onnx_okuyucu.py", "hesap_plani.py", "yedek_sifre.py", "ag.py", "yardim_kayit.py", "kayit_menu.py"),

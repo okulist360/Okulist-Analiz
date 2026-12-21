@@ -17,10 +17,13 @@
       "Kayıt Ücreti Planlama › Personel: liste yazarken ve yapıştırırken kendiliğinden büyür; personel listesini parolalı dosyayla insan kaynaklarına gönderip geri alabilirsiniz (aynı adlı iki kişide “Aynı kişi / Ayrı kişi” sorulur). Norm Kadro da düzenleme dosyasıyla gönderilip alınabilir.",
       "Üst pakete geçiş (ör. Okulist Analiz'den Kayıt'a): modül anahtarı girilince yönetici hesabı penceresi açılır, Analiz şifrenizle devam edersiniz.",
       "Fatura yüklemede .ubl uzantılı dosyalar da okunur (bazı entegratörler e-faturayı bu uzantıyla verir).",
-      "Yardım: destek hattına gelen sorulardan dört yeni yanıt (iaşe ile yemekhane personeli ayrımı, ders planını okulun programına göre girme, norm kadro açığını ücrete eklememe, Varsayımlar'daki “Tüm parametreler”)."
+      "Yardım: destek hattına gelen sorulardan dört yeni yanıt (iaşe ile yemekhane personeli ayrımı, ders planını okulun programına göre girme, norm kadro açığını ücrete eklememe, Varsayımlar'daki “Tüm parametreler”).",
+      "Gider belgeleri: bölünmüş ödeme – bir belgenin bir kısmı kasadan, bir kısmı bankadan ya da bir cari karttan ödenebilir; her ödeme satırı kendi kasa / banka / cari hareketini yazar, Luca'ya tek fiş olarak gider.",
+      "Ayarlar › Okulist modülleri: dört paket basamaklı listede görünür (Okulist Analiz, Kayıt, Kampüs, Tam); kullandığınız paket işaretlidir.",
+      "Yemekhane › Mal kabul: fotoğraftan okunan her irsaliye satırı “İrsaliyeyle karşılaştırdım” işaretlenmeden stoğa alınmaz; onaylayan ve zaman kaydedilir. Fotoğraftan güvenle eşleşen malzeme “📷 öneri” etiketiyle gelir."
     ],
     "degisen": [
-      "Gider belgeleri: basit giriş – gider türü, KDV oranı ve ödeme şeklini seçersiniz, muhasebe fişini program yazar (“Fiş görünümü” ile hesap kodları görülüp düzeltilebilir). Kayıttan sonra form boşalır, bugün girilenler altta listelenir, açıklama zorunludur.",
+      "Gider belgeleri: belge tek bir borç / alacak fiş tablosuna yazılır (Luca işlem fişi gibi). Hızlı doldurmada belge toplamını, gider türünü, KDV oranını ve ödeme şeklini seçince tablo kendiliğinden dolar; gider satırına KDV oranı yazılınca 191 satırı kendiliğinden gelir. Tablonun altında borç, alacak ve fark görünür; fark sıfır değilken kaydedilmez. Evrak no, tarih ve belge türü başlıktan gelir, satırda değiştirilebilir. Kayıttan sonra form boşalır.",
       "Gider belgeleri: kaydedilmiş belge silinmez; “Düzelt” eskisini nedeniyle iptal edip yeni kaydı ona bağlar, geçmişi görünür. Ayı kapalı ya da Luca'ya aktarılmış belgede uyarı çıkar.",
       "Bütçe tablosu › Bu dönemin beklenen gideri: netleşen aylar + geçen yılın kalan ayları × aylık enflasyon artışı ((ÜFE + TÜFE) / 2). ÜFE / TÜFE henüz alınmadıysa kalemin kendi değişimiyle hesaplanır ve ekranda söylenir. Bütçe – Gerçekleşen dönem sonu tahmini aynı hesabı kullanır.",
       "Kayıt Ücreti Planlama: işletme gideri tahmini aylara paylaştırılmış enflasyon ve öğrenci sayısı değişimine göre yapılır.",
@@ -32,7 +35,10 @@
       "Sayfalar daha hızlı çizilir (her tıklamada beklenen kısa gecikme kalktı).",
       "Kayıt Ücreti Planlama’ya veri aktaran “Fatura verisi (JSON)” düğmesinin adı “Program verisi (JSON)” oldu.",
       "Başlatıcı Python'u daha çok yerde arar; 3.12 dışı sürümde uyarı verir. İstemci kurulumu Okulist adıyla yapılır, aynı adlı başka kısayola dokunmaz.",
-      "Öğrencinin ayrılışından sonraki bildirim ve KDV mahsup notu fatura listesinin yeni yerini (Öğrenci kaydı › Fatura listesi) gösterir."
+      "Öğrencinin ayrılışından sonraki bildirim ve KDV mahsup notu fatura listesinin yeni yerini (Öğrenci kaydı › Fatura listesi) gösterir.",
+      "Öğrenci sözleşmesi: Genel Hususlar MEB'in düzelttiği metinle (okul adlı ilk cümle, “Kurum” dili, 16 madde).",
+      "Ay kapanışı kendi sayfasında (Muhasebe › Ay kapanışı): en üstte uyarılar sayısıyla, ardından ay seçimi ve tek “ayını kapat” düğmesi, altta ay tablosu.",
+      "Gider belgeleri › Düzelt: kayıtlı belge aynı fiş tablosunda açılır, satırların evrak bilgisi korunur."
     ],
     "kaldirilan": []
   }

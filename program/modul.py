@@ -32,6 +32,20 @@ URUN_ADLARI = {0: "Okulist Analiz", 1: "Okulist Kayıt", 2: "Okulist Kampüs", 3
 DUZEY_ACIKLAMASI = {0: "Harcama analizi ve bütçe takibi", 1: "Kayıt, sözleşme ve tahsilat",
                     2: "Kayıt, sözleşme, tahsilat; eğitim, ürün stok ve satış, yemekhane",
                     3: "Bütün modüller (muhasebe dahil)"}
+# Paket içerikleri – TEK KAYNAK (karar 15.12.2026 onayladı; 20.12.2026): Ayarlar › Okulist modülleri listesi ve açık kopya README'si
+# buradan okur. Basamaklı: her paket bir alttakini içerir.
+PAKET_ICERIKLERI = {0: "harcama analizi ve bütçe takibi (e-fatura / e-Arşiv okuma, gider grupları, bütçe – gerçekleşen) ve Kayıt Ücreti Planlama.",
+                    1: "öğrenci kaydı, sözleşme, ödeme planı ve tahsilat.",
+                    2: "ders programı ve öğretmen takibi, ürün stok ve satış, yemekhane.",
+                    3: "muhasebe (kasa ve banka, cari hesaplar, çek / senet, gider belgeleri, mizan ve defterler, ay kapanışı)."}
+PAKET_TABANI = {1: "Okulist Analiz", 2: "Kayıt paketi", 3: "Kampüs paketi"}
+
+
+def paket_satirlari():
+    """[(düzey, ürün adı, içerik metni)] – içerik basamaklı."""
+    return [(d, URUN_ADLARI[d], (f"{PAKET_TABANI[d]} + " if d in PAKET_TABANI else "") + PAKET_ICERIKLERI[d]) for d in range(4)]
+
+
 KURULUM_NO_YOK = ("Bu bilgisayarın kimliği okunamadı (Windows kayıt defterindeki MachineGuid). Modül anahtarı bu bilgisayara "
                   "bağlanamıyor; programı kuran kişiye ya da bize bildirin.")
 # Şube raporu iletisi önce rapordan söz eder (not 15.12.2026)
