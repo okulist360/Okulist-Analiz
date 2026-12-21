@@ -25,7 +25,7 @@ BOLUMLER = {
     "egitim": ("egitim.py", "egitim_sayfa.py", "egitim_planla.py", "asc_oku.py", "tatil.py"),
     "stok": ("stok.py", "stok_sayfa.py", "urun_onay.py"),
     "yemekhane": ("yemekhane.py", "yemekhane_sayfa.py", "maliyet.py", "irsaliye_parser.py"),
-    "muhasebe": ("muhasebe.py", "muhasebe_sayfa.py"),       # Fatura kayıt kontrolü (düzey 3; 15.12.2026)
+    "muhasebe": ("muhasebe.py", "muhasebe_sayfa.py"),       # Fatura muhasebe dökümü (düzey 3; 15.12.2026)
 }
 # Bölüme ait veri / şablon / klasörler (program klasörüne göre; açık kopyaya girmez). Yokluğu bölümü kapatmaz.
 BOLUM_VERILERI = {

@@ -41,5 +41,25 @@
       "Gider belgeleri › Düzelt: kayıtlı belge aynı fiş tablosunda açılır, satırların evrak bilgisi korunur."
     ],
     "kaldirilan": []
+  },
+  "1.1.1": {
+    "tarih": "2026-12-21",
+    "eklenen": [
+      "Arama: öğrenci ve faturaların yanında gider belgesi, cari kartı, çek, senet, kasa-banka hareketi ve ürün de aranır; her biri kendi sekmesinde, başlıkta sonuç sayısıyla. Sonucu olan ilk sekme açık gelir; satıra tıklayınca ilgili ekran açılır. Sonuç yoksa “Sonuç bulunamadı” yazar.",
+      "Tarih aralığı olan ekranlarda (Kasa ve banka, Mizan ve defterler, Aktarımlar, Raporlar, Cari ekstresi, Gider belgeleri) hızlı seçim: Bu ay · Geçen ay · Dönem başından · Bu yıl · Elle.",
+      "Gider belgesinde satıcı, cari kartlarından ve önceki belgelerden seçilebilir (unvan ya da vergi no yazarak); okunan vergi no kayıtlıysa program kayıtlı unvanı önerir.",
+      "Ay kapanışında her uyarının yanında “Aç” düğmesi: ilgili ekran tek tıkla açılır.",
+      "Klavye kısayolları: “/” arama kutusu, Alt + N yeni kayıt, Ctrl + Enter formu kaydet (Yardım › Klavye kısayolları)."
+    ],
+    "degisen": [
+      "Okulist Kayıt, Kampüs ve Tam açılışta doğrudan giriş ekranıyla gelir; şifresiz görüntüleme “Şifresiz Okulist Analiz'e dön” ile açılır.",
+      "Ana sayfadaki “Bu dönem harcama” ile Harcama analizi aynı tutarı gösterir: “Harcama analizi” düğmesi aynı dönemi seçili açar.",
+      "Fatura yükleme sonucunun altında “Harcama analizine git” ve (açık ikaz varsa) “İkazları incele (sayı)” düğmeleri; “imza yok” notu oturumda bir kez ayrıntılı, sonra tek satır.",
+      "Öğrenci kaydı sekmeleri: Yeni kayıt · Sözleşmeler · Öğrenci kartı · Kayıt yenileme · Fatura listesi · Diğer (Görüşmeler, İndirim raporu, İçe aktarma).",
+      "Ayarlar sayfasının başında “Ayar bölümleri” kartları (Kurum bilgileri, Kayıt, Stok, Yemekhane, Personel ayarları); öbür ayar sayfalarının başında “← Ayarlar”.",
+      "Tarayıcı sekmesinin adı açılırken de programın adıyla gelir.",
+      "Muhasebe menüsündeki “Fatura kayıt kontrolü”nün adı “Fatura muhasebe dökümü” oldu (fiş dökümü, vade, tevkifat, mutabakat ve eksik fatura bu sayfada)."
+    ],
+    "kaldirilan": []
   }
 }

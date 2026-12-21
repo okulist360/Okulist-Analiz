@@ -84,21 +84,40 @@ def sutun_kipi(anahtar, sutunlar, dar, orta=(), sirayla=False, bilgisayarda="Gen
     return [s for s in (dar + orta + kalan if sirayla else sutunlar) if s in secili]
 
 
+# kullanılabilirlik 1.10 (21.12.2026): Ayarlar sayfasının başında “Ayar bölümleri” kartları; öbür ayar sayfalarının başında “← Ayarlar”.
+# (sayfa, ad, sekme, izin, tek cümle). Menüde olmayan (yetkisi / modülü olmayan) sayfanın kartı görünmez.
+AYAR_KARTLARI = (
+    ("ayarlar", "Genel ayarlar", None, None, "Şifre ve yedek, kurallar, döviz kurları, görünüm, işlem günlüğü ve kullanıcılar (bu sayfa, aşağıda)."),
+    ("kurum", "Kurum bilgileri", None, None, "Kurumların dönem dönem sınıf, öğrenci ve personel sayıları ile şubeleri."),
+    ("kayit_ayar", "Kayıt ayarları", None, "yonetim", "Ücretler, indirimler, parametreler, sözleşme ve senet metni, aktarım sütunları."),
+    ("stok", "Stok ayarları", "Ayarlar", "yonetim", "Ürün satışının maliyet yöntemi, KDV varsayılanı ve kategorileri."),
+    ("ymayar", "Yemekhane malzeme ve ayarları", None, None, "Malzeme kartları, depolar ve yemekhane hesap kodları."),
+    ("personel", "Personel ayarları", "Ayarlar", None, "Meslek kodundan grup ve görev / branş eşlemesi."),
+)
+
+
+def _ayar_kartlari():
+    return [k for k in AYAR_KARTLARI if gidilebilir(k[0]) and (k[3] is None or _kv().izin(K(), k[3]))]
+
+
 def modul_ayar_baglantilari(anahtar="mab"):
-    """Ayar sayfaları arası bağlantılar (12.12.2026): modül ayarları kendi modülünde kalır; Ayarlar'dan ve Kayıt
-    ayarları'ndan tek tıkla gidilir. Yalnız kullanıcının menüsünde olan (yetkisi bulunan) sayfalar gösterilir."""
-    on, son = (_km.AYAR_BAGLANTILARI_ON, _km.AYAR_BAGLANTILARI_SON) if _km else ((), ())
-    hedefler = [(s_, ad, sekme) for s_, ad, sekme, izin in (
-        (("ayarlar", "⚙️ Ayarlar (şifre, yedek, kullanıcılar)", None, None),) + tuple(on)
-        + (("kurum", "Kurum bilgileri", None, None), ("personel", "Personel › Ayarlar", None, None)) + tuple(son))
-        if s_ != anahtar and gidilebilir(s_) and (izin is None or _kv().izin(K(), izin))]
-    if not hedefler:
+    """Ayarlar sayfasında (anahtar 'ayarlar') başta “Ayar bölümleri” kartları; öbür ayar sayfalarında başta “← Ayarlar” dönüş bağlantısı.
+    (Önceki “Öbür ayar sayfaları” açılır kutusu 1.10 ile kalktı.)"""
+    if anahtar != "ayarlar":
+        if gidilebilir("ayarlar") and st.button("← Ayarlar", key=f"mab_don|{anahtar}", type="tertiary",
+                                                 help="Ayar bölümlerinin hepsi Ayarlar sayfasının başındadır."):
+            git("ayarlar", None)
         return
-    with st.expander("Öbür ayar sayfaları"):
-        st.caption("Her modülün ayarı kendi sayfasındadır.")
-        c = st.columns(3)
-        for i, (s_, ad, sekme) in enumerate(hedefler):
-            if c[i % 3].button(ad, key=f"mab|{anahtar}|{s_}", width="stretch"):
+    kartlar = _ayar_kartlari()
+    if len(kartlar) < 2:
+        return
+    st.markdown("**Ayar bölümleri**")
+    c = st.columns(3)
+    for i, (s_, ad, sekme, _, cumle) in enumerate(kartlar):
+        with c[i % 3].container(border=True, key=f"ayar_kart_{s_}"):
+            st.markdown(f"**{ad}**")
+            st.caption(cumle)
+            if s_ != "ayarlar" and st.button("Aç", key=f"mab|{anahtar}|{s_}", width="stretch"):
                 git(s_, sekme)
 
 

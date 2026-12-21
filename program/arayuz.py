@@ -559,3 +559,70 @@ def salt_okunur_yamasi():
         if hasattr(st, ad):                      # st.button gibi kısayollar ana alana önceden bağlanmıştır; yeniden bağlanır
             setattr(st, ad, getattr(st._main, ad))
     DeltaGenerator._salt_okunur_yamali = True
+
+
+# ---------------------------------------------------------------- hızlı tarih seçici (kullanılabilirlik 1.7, 21.12.2026)
+HIZLI_TARIH = ["Bu ay", "Geçen ay", "Dönem başından", "Bu yıl", "Elle"]
+TUMU = "Tüm hareketler"
+
+
+def hizli_aralik(secim, bugun=None):
+    """Hızlı seçimin (başlangıç, bitiş) günleri; 'Elle' için None, 'Tüm hareketler' için (None, None). Dönem 1 Eylül'de başlar."""
+    from datetime import date, timedelta
+    b = bugun or date.today()
+    if secim == "Bu ay":
+        return b.replace(day=1), b
+    if secim == "Geçen ay":
+        son = b.replace(day=1) - timedelta(days=1)
+        return son.replace(day=1), son
+    if secim == "Dönem başından":
+        return date(b.year if b.month >= 9 else b.year - 1, 9, 1), b
+    if secim == "Bu yıl":
+        return date(b.year, 1, 1), b
+    if secim == TUMU:
+        return None, None
+    return None
+
+
+def _hizli_uygula(kb, kt):
+    a = hizli_aralik(st.session_state.get(kb + "|hizli"))
+    if a and a[0]:
+        st.session_state[kb], st.session_state[kt] = a
+
+
+def _elle_yap(kb):
+    st.session_state[kb + "|hizli"] = "Elle"
+
+
+def tarih_araligi(kb, kt, bas0, bit0=None, *, tumu=False, ek=0, kap=None, **k):
+    """Başlangıç / bitiş kutuları + üstünde hızlı seçim (Bu ay · Geçen ay · Dönem başından · Bu yıl · Elle). kb / kt kutuların
+    anahtarıdır (başka sayfadan `git(..., ks_bas=…)` ile gelen değer korunur). Gün elle değişince seçim 'Elle' olur.
+    tumu: başa 'Tüm hareketler' seçeneği (varsayılan; bu seçimde (None, None) döner). ek: yanına eklenecek boş sütun sayısı
+    (dönüşe eklenir). k: date_input'a geçer (max_value vb.)."""
+    from datetime import date
+    kap = kap or st
+    bit0 = bit0 or date.today()
+    secenekler = ([TUMU] if tumu else []) + HIZLI_TARIH
+    kh = kb + "|hizli"
+    if kh not in st.session_state:
+        if kb in st.session_state or kt in st.session_state:      # başka sayfadan belirli günlerle gelindi
+            simdi = (st.session_state.get(kb, bas0), st.session_state.get(kt, bit0))
+        else:
+            simdi = None if tumu else (bas0, bit0)
+        st.session_state[kh] = next((s for s in secenekler if hizli_aralik(s) == (simdi or (None, None))), "Elle")
+    secim = kap.radio("Tarih aralığı", secenekler, horizontal=True, key=kh, on_change=_hizli_uygula, args=(kb, kt),
+                      label_visibility="collapsed")
+    if secim == TUMU and not ek:
+        return None, None
+    c = kap.columns([1, 1] + [1] * ek) if ek else kap.columns(2)
+    if secim == TUMU:
+        return (None, None, *c[2:])
+    a = hizli_aralik(secim)
+    if a and kb not in st.session_state:
+        bas0, bit0 = a
+    bas = c[0].date_input("Başlangıç", value=None if kb in st.session_state else bas0, format="DD.MM.YYYY", key=kb,
+                          on_change=_elle_yap, args=(kb,), **k)
+    bit = c[1].date_input("Bitiş", value=None if kt in st.session_state else bit0, format="DD.MM.YYYY", key=kt,
+                          on_change=_elle_yap, args=(kb,), **k)
+    bas, bit = bas or bas0, bit or bit0
+    return (bas, bit, *c[2:]) if ek else (bas, bit)

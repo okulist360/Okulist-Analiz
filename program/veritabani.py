@@ -301,7 +301,7 @@ GOCLER = [(4, "okunan dosya yolları özete çevrilir (kişisel veri)", _goc_4_o
 SURUM = goc.son_surum(GOCLER, 3)
 try:      # ekranda görünen sürüm: dağıtım / paket araçları surum.txt'yi yazar (geliştirme klasöründe yoktur)
     PROGRAM_SURUMU = (KLASOR / "surum.txt").read_text(encoding="utf-8").strip() or "geliştirme"
-    if PROGRAM_SURUMU[:1].isdigit() and len(PROGRAM_SURUMU.split(".")) == 2:
+    if PROGRAM_SURUMU[:1].isdigit() and len(PROGRAM_SURUMU.split(".")) in (2, 3):   # 3: küçük düzeltme (V.1.1.1, 21.12.2026)
         PROGRAM_SURUMU = "V." + PROGRAM_SURUMU          # ekranda V.1.0 biçimi (karar 27.11.2026)
 except OSError:
     PROGRAM_SURUMU = "geliştirme"

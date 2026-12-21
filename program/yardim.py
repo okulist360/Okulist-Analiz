@@ -38,6 +38,13 @@ _e("Menüde aradığım sayfayı bulamıyorum; sık kullandığım sayfayı nas�
    "düğmesine basın; sayfa menünün en üstündeki **Sık kullanılanlar** bölümüne sabitlenir (en çok 6 sayfa, yalnız sizin hesabınızda). "
    "Çıkarmak için aynı yerde **★ Sık kullanılanlardan çıkar**. Bir sayfayı adıyla bulmak için bu Yardım sayfasında sorabilirsiniz.",
    kelimeler="menu sayfa bulamiyorum kayboldu sik kullanilan favori sabitle bolum kapali acilir")
+_e("Klavye kısayolları",
+   "- **/** (bölü): üstteki **arama kutusuna** geçer.\n"
+   "- **Alt + N**: sayfanın **yeni kayıt** işini açar (➕ ile başlayan ilk düğme ya da “Yeni …” sekmesi).\n"
+   "- **Ctrl + Enter**: açık formu **kaydeder** (imleç bir formdaysa onun düğmesi; formsuz sayfada yalnız tek kaydetme düğmesi varsa).\n\n"
+   "Bir yazı kutusunun içindeyken **/** ve **Alt + N** yazıya karışmasın diye çalışmaz. Ctrl + Enter, sayfada birden çok kaydetme düğmesi "
+   "varsa yanlış düğmeye basmamak için hiçbir şey yapmaz; o durumda düğmeye tıklayın. Telefonda kısayol yoktur.",
+   kelimeler="klavye kisayol kisa yol tus tusu alt n ctrl enter bolu arama hizli kaydet")
 _e("Tablonun üstündeki indirme (CSV) düğmesi neden yok, tabloyu nasıl indiririm?",
    "Tabloların sağ üstünde arama ve tam ekran düğmeleri vardır; “CSV olarak indir” düğmesi güvenlik nedeniyle kaldırıldı (bir hücredeki “=…” ile "
    "başlayan yazı Excel'de formül olarak açılabiliyordu). Tabloyu indirmek için sayfadaki **Excel olarak indir** düğmesini kullanın; o dosyada "

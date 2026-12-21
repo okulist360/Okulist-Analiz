@@ -309,7 +309,15 @@ def simge(uzanti="ico"):
         return KLASOR / f"simge.{uzanti}"
 
 
-def acilis_basligi(python):
+def _simge_ad(ad, uzanti):
+    try:
+        import modul
+        return modul.simge_yolu(ad, uzanti)
+    except Exception:
+        return KLASOR / f"simge.{uzanti}"
+
+
+def acilis_basligi(python, ad=None):
     """Program yüklenirken pencere başlığında altyapının adı (“Streamlit”) ve simgesi görünmesin (istek 26.11.2026):
     Streamlit'in açılış sayfasındaki (index.html) başlık programın adıyla, sekme simgesi (favicon.png) programın simgesiyle değiştirilir.
     Her açılışta denetlenir; kitaplık güncellenir ya da Okulist modülleri açılıp kapanırsa yeniden yazılır. Hata programı durdurmaz."""
@@ -323,13 +331,13 @@ def acilis_basligi(python):
     else:
         return False
     try:
-        ad = program_adi()
+        ad = ad or program_adi()          # ad: çalışan programın bildiği ad (app.py, kullanılabilirlik 1.13)
         sayfa = statik / "index.html"
         eski = sayfa.read_text(encoding="utf-8")
         yeni = re.sub(r"<title>.*?</title>", f"<title>{html.escape(ad)}</title>", eski, count=1, flags=re.S)
         if yeni != eski:
             sayfa.write_text(yeni, encoding="utf-8")
-        png = simge("png")
+        png = _simge_ad(ad, "png")
         hedef = statik / "favicon.png"
         if png.exists() and (not hedef.exists() or hedef.read_bytes() != png.read_bytes()):
             hedef.write_bytes(png.read_bytes())
