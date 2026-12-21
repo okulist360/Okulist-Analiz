@@ -84,5 +84,14 @@
       "Kayıt Ücreti › Senaryolar: öğrenci sayısı senaryosunda her sınıfın öğrenci sayısı tam sayıya yuvarlanır (kız / erkek ayrı sınıflarda da toplam bozulmaz); gelir, gider ve şube hesabı bu sayılarla yapılır. Önceden kesirli öğrenci (ör. 48,3) gereksiz yere yeni şube açtırıyordu. Değişim %0'ken kâr plandan farklıysa tablonun altında nedeni (birleştirme tasarrufu) yazar."
     ],
     "kaldirilan": []
+  },
+  "1.1.3": {
+    "tarih": "2026-12-21",
+    "eklenen": [],
+    "degisen": [
+      "Ay kapanışı ve ana sayfa: “Luca’ya aktarılmamış” sayısı yalnız Luca fiş dosyasına girecek hareketleri sayar. Açılış bakiyesi (Luca’da zaten vardır), alacağın taksite mahsubu ve fişi olmayan hareketler artık sayılmaz; yalnız açılış bakiyesi olan ay 0 gösterir.",
+      "Birkaç ekran yazısı ve OKUBENİ düzeltildi; anlatım videoları https://okulist360.github.io/Okulist-Analiz/ adresindedir."
+    ],
+    "kaldirilan": []
   }
 }

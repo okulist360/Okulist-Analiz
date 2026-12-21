@@ -4020,7 +4020,7 @@ def sayfa_satis(con, surum, durum, f):
 
     if "kayitucreti" in SAYFA:
         st.subheader("Kayıt Ücreti’ne aktar")
-        st.page_link(SAYFA["kayitucreti"], label="Kayıt Ücreti çalışması artık sol menüde: Bütçe ve analiz › Kayıt Ücreti", icon=":material/calculate:")
+        st.page_link(SAYFA["kayitucreti"], label="Kayıt Ücreti çalışması sol menüdedir: Bütçe ve analiz › Kayıt Ücreti", icon=":material/calculate:")
 
 
 def sayfa_kayit_ucreti(con, surum, durum, f):

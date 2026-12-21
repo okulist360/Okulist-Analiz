@@ -60,7 +60,7 @@ def onceki_ayrim_notu(con):
         return False
     st.info("Faturaları önceki sürümde şubelere ayrılmış kurum: " +
             "; ".join(f"{arayuz.md_kacis(ad or 'Kurum')} ({n} fatura)" for _, ad, n in eksik) +
-            ". Şube ayrımı artık sizin tanımladığınız şubelerle yapılır: **Veri ve ayarlar › Kurum bilgileri › Şubeler**'de şubelerinizin adlarını "
+            ". Şube ayrımı sizin tanımladığınız şubelerle yapılır: **Veri ve ayarlar › Kurum bilgileri › Şubeler**'de şubelerinizin adlarını "
             "yazın ve **Şubelere ayır**'a basın. Siz ayırana kadar faturalar bugünkü şubelerinde kalır. Ayırmadan önce fatura klasörünüzü "
             "**Fatura yükle › Klasörden oku** ile bir kez daha okutursanız (kayıtlı faturalar yeniden eklenmez) satış faturaları da en iyi "
             "biçimde ayrılır.")
