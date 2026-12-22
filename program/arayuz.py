@@ -527,12 +527,23 @@ def ifade_sonucunu_yaz(anahtar, ondalik=2):
             pass
 
 
+def form_icinde(kap):
+    """Kutu bir st.form'un içine mi çiziliyor? (Streamlit formda on_change'e izin vermez.)"""
+    try:
+        from streamlit.elements.lib.form_utils import is_in_form
+        return is_in_form(kap if isinstance(kap, DeltaGenerator) else st._main)
+    except Exception:
+        return False
+
+
 def tutar_kutusu(kap, etiket, deger=None, eksi=False, ondalik=2, **k):
     """Tek tutar kutusu (st.number_input yerine; telefonda da aynı kural). deger: TL. Dönen: (TL Decimal ya da None, hata metni ya da None).
     Hata varsa kutunun altında kırmızı yazılır; çağıran kaydı durdurur."""
     k.setdefault("placeholder", "0,00")
     deger0 = tutar_metni(deger, ondalik) if deger not in (None, 0, 0.0) else ""
-    if k.get("key"):
+    # st.form içinde yalnız gönder düğmesi on_change alabilir (V.1.1.4, Personel sayfası çöküyordu); formda tutar kuralı gönderilince
+    # aşağıdaki tutar_coz ile uygulanır, yalnız "1500+250" sonucunu kutuya yazma adımı olmaz
+    if k.get("key") and not form_icinde(kap):
         k.setdefault("on_change", ifade_sonucunu_yaz)
         k.setdefault("args", (k["key"], ondalik))
         if k["key"] in st.session_state:        # değer kutunun durumundan gelir (işlemin sonucu yazılınca uyarı çıkmasın)
@@ -545,12 +556,21 @@ def tutar_kutusu(kap, etiket, deger=None, eksi=False, ondalik=2, **k):
         return None, str(e)
 
 
+HATA_ILETISI = ("Bu sayfa açılırken beklenmeyen bir hata oluştu. Verileriniz etkilenmedi. Sayfayı yenileyin ya da başka bir sayfaya geçip "
+                "geri dönün. Sorun sürerse program klasöründeki Sistem\\veri\\program.log dosyasıyla destek hattına bildirin.")
+
+
 def kur():
     """st.dataframe ve st.caption'a ortak kuralları uygular. Yama bir kez yapılır."""
     global _kuruldu
     if _kuruldu:
         return
     _kuruldu = True
+    try:        # kullanıcıya hata dökümü / dosya yolu gösterilmez (başlatıcı --client.showErrorDetails none verir); ileti Türkçe
+        import streamlit.elements.exception as _se
+        _se._GENERIC_UNCAUGHT_EXCEPTION_TEXT = HATA_ILETISI
+    except Exception:
+        pass
     tablo, yazi = DeltaGenerator.dataframe, DeltaGenerator.caption
 
     def dataframe(self, data=None, *a, **k):

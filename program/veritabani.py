@@ -288,6 +288,17 @@ def _goc_11_sabit_kalem(con):
             con.execute(f"ALTER TABLE {t} ADD COLUMN kalem TEXT")
 
 
+def _goc_12_kural_kapsami(con):
+    """“Bu kalemi hep böyle” kapsamı (V.1.1.4, sınama F-30): kural tablosuna yalnız boş bırakılabilir `bas_tarih` (kuralın konduğu
+    satırın fatura tarihi; kural yalnız SONRAKİ alımlara) ve `birim` (özel maliyette aynı şube) sütunları eklenir. Eski kurallarda ikisi
+    de boş kalır: bugünkü gibi çalışırlar; hiçbir karar ya da kural değişmez, silinmez."""
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sabit_kural'").fetchone():
+        var = [r[1] for r in con.execute("PRAGMA table_info(sabit_kural)")]
+        for sutun in ("bas_tarih", "birim"):
+            if sutun not in var:
+                con.execute(f"ALTER TABLE sabit_kural ADD COLUMN {sutun} TEXT")
+
+
 GOCLER = [(4, "okunan dosya yolları özete çevrilir (kişisel veri)", _goc_4_okunan_dosya_ozeti),
           (5, "fatura satırı metinlerinden kimlik numarası ve öğrenci adı çıkarılır (kişisel veri)", _goc_5_satir_metinleri),
           (6, "beyanname dosya adı güvenli etikete çevrilir (kişisel veri); meslek kodu → görev tablosu", _goc_6_muhtasar_dosya_ve_gorev),
@@ -297,7 +308,8 @@ GOCLER = [(4, "okunan dosya yolları özete çevrilir (kişisel veri)", _goc_4_o
            _goc_8_sube_tanimlari),
           (9, "kişi bazında personel şube ataması tablosu (tek SGK işyeriyle beyan edilen şubeler)", _goc_9_kisi_sube),
           (10, "sabit kıymet onay listesi: satır kararı ve “bu kalemi hep böyle” kural tabloları", _goc_10_sabit_karar),
-          (11, "sabit kıymet kararına VUK faydalı ömür listesi kalemi", _goc_11_sabit_kalem)]
+          (11, "sabit kıymet kararına VUK faydalı ömür listesi kalemi", _goc_11_sabit_kalem),
+          (12, "“bu kalemi hep böyle” kuralına başlangıç tarihi ve şube (yalnız boş sütun; eski kurallar aynen çalışır)", _goc_12_kural_kapsami)]
 SURUM = goc.son_surum(GOCLER, 3)
 try:      # ekranda görünen sürüm: dağıtım / paket araçları surum.txt'yi yazar (geliştirme klasöründe yoktur)
     PROGRAM_SURUMU = (KLASOR / "surum.txt").read_text(encoding="utf-8").strip() or "geliştirme"
@@ -461,7 +473,7 @@ CREATE TABLE IF NOT EXISTS satir_grup (
 CREATE TABLE IF NOT EXISTS sabit_karar (fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, karar TEXT NOT NULL, sure INTEGER,
     kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (fatura_uuid, sira));
 CREATE TABLE IF NOT EXISTS sabit_kural (grup TEXT NOT NULL, anahtar TEXT NOT NULL, karar TEXT NOT NULL, sure INTEGER,
-    kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (grup, anahtar));
+    kim TEXT, zaman TEXT, kalem TEXT, bas_tarih TEXT, birim TEXT, PRIMARY KEY (grup, anahtar));
 CREATE TABLE IF NOT EXISTS satir_haric (
     fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, aciklama TEXT, zaman TEXT, PRIMARY KEY (fatura_uuid, sira));
 -- Kullanıcının kendi ikaz kuralları (tur: tutar, irsaliyeli, yuvarlak, firma, kalem)
@@ -779,6 +791,24 @@ def sifre_ozetini_kopyadan_sil(kopya):
     except sqlite3.OperationalError:
         pass                                 # ayar tablosu yok: silinecek özet de yok
 SIFRE_EN_AZ = 6
+# Yaygın / tahmin edilir şifreler (önce kayit_vt'de; V.1.1.4, sınama T3-09: Okulist Analiz şifresinde de denetlenir – tek liste burada)
+YAYGIN_SIFRELER = frozenset("""123456 1234567 12345678 123456789 1234567890 987654321 111111 1111111111 000000 0000000000 123123 123123123 112233 121212 654321 666666 777777 888888 999999 1q2w3e 1q2w3e4r 1q2w3e4r5t q1w2e3r4 qwerty qwertyui qwertyuiop asdfgh asdfghjkl zxcvbnm zxcvbn password password1 password123 passw0rd parola parola123 sifre sifre123 şifre şifre123 sifrem şifrem admin admin123 administrator yonetici yönetici root letmein welcome iloveyou abc123 abcdef qazwsx trustno1 dragon monkey football baseball superman batman master sunshine princess shadow michael jordan23 galatasaray fenerbahce besiktas trabzonspor istanbul ankara izmir turkiye türkiye turkey kocaeli okul okul123 ogrenci öğrenci ogretmen öğretmen muhasebe muhasebe123 kayit kayıt kayit123 deneme deneme123 test test123 test1234 changeme mustafa mehmet ahmet ali ayse ayşe fatma zeynep emine hatice elif yusuf murat ibrahim hasan huseyin hüseyin 1903 1905 1907 1923 19051905 19071907 19031903 asd123 asdasd asdasdasd qweqwe qweasd zxc123 aaaaaa password1! qwerty123 qwerty1234 123qwe 123abc 12qwaszx 1qaz2wsx zaq12wsx""".split()) | {
+    # açık kopyanın sızıntı denetimi on haneli sayıyı / harf+rakam öbeğini numara / commit sanmasın diye parçalanarak yazılır
+    "".join(map(str, range(10))), "".join(map(str, range(9, -1, -1))), "abcd" + "1234", "aa" + "123456", "a" + "123456",
+    "abc" + "12345", "abc" + "123456"}
+
+
+def kolay_sifre_iletisi(sifre):
+    """Analiz giriş şifresi kuralı (uzunluk dışında): yaygın, tek-iki harfli ya da ardışık rakamlı şifre → Türkçe ileti; uygunsa None.
+    kayit_vt.sifre_denetle ile aynı kural (kullanıcı adı denetimi Analiz şifresinde yoktur: kullanıcı adı yok)."""
+    s = sifre or ""
+    kucuk = s.lower().replace("İ", "i").replace("I", "ı")
+    sade = "".join(ch for ch in kucuk if ch.isalnum())
+    if kucuk in YAYGIN_SIFRELER or sade in YAYGIN_SIFRELER or len(set(s)) <= 2:
+        return "Bu şifre çok kolay tahmin edilir. Harf, rakam ve işaret karışık, size özel bir şifre seçin."
+    if sade.isdigit() and (sade in "01234567890123456789" or sade in "98765432109876543210"):
+        return "Ardışık rakamlardan oluşan şifre kullanılamaz."
+    return None
 SIFRE_TUR = 200_000
 SIFRE_SIFIRLAMA_DOSYASI = "sifre_sifirla.txt"
 
@@ -1453,6 +1483,10 @@ def kisa_kurum_adi(unvan):
     """Kurumun programdaki kısa adı: unvanın ilk üç kelimesi. Kuruma özel ad kodda tutulmaz; kullanıcı Kurum bilgileri ›
     “Kurumun adını değiştir” ile verir (kurum_adlari tablosu)."""
     kelimeler = (unvan or "Bilinmeyen kurum").split()
+    # V.1.1.4 (sınama T3-17): Türkçe harfsiz (ASCII) büyük harfle yazılmış unvanda “I” noktalı i'dir: “EGITIM” → “Egitim” (önce “Egıtım”).
+    # Kayıtlı kurum adları değişmez (kurum_adlari / faturalar.birim önce gelir); yalnız yeni kurumun adı bu kuralla üretilir.
+    if not any(h in (unvan or "") for h in "ÇĞİÖŞÜçğıöşü"):
+        return " ".join(k[:1] + k[1:].lower() for k in kelimeler[:3])
     return " ".join(_tr_baslik(k) for k in kelimeler[:3])
 
 
@@ -1588,6 +1622,17 @@ def kesin_kurum_vknleri(con):
     if kv_:
         kesin |= kv_.sirket_vknleri(VERI_KLASORU / "kayit.db")
     return {str(v).strip() for v in kesin if str(v).strip()}
+
+
+def kayit_kapali_aylari():
+    """Kayıt modülünde kapatılmış aylar {(bütçe birimi, 'YYYY-AA'): kapanış zamanı}; kayıt bölümü / dosyası yoksa boş (yalnız okur)."""
+    kv_ = _kayit_vt()
+    if not kv_:
+        return {}
+    try:
+        return kv_.kapali_birim_aylari(VERI_KLASORU / "kayit.db")
+    except Exception:  # noqa: BLE001 – okunamayan kayıt dosyası kararı engellemez
+        return {}
 
 
 def kurum_onaylari(con):

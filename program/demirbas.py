@@ -14,7 +14,7 @@ Sınırın yılı: varsayılan fatura tarihinin takvim yılı; Ayarlar'dan "hesa
 (özel hesap dönemindeki uygulama mali müşavirle teyit edilmelidir).
 """
 
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalarına gerek kalmasın)
@@ -151,13 +151,63 @@ KARAR_TABLOLARI = (
 
 
 def kararlar(con):
-    """({(uuid, sıra): (karar, süre, kalem)}, {(grup, ad anahtarı): (karar, süre, kalem)}); tablolar yoksa boş."""
+    """({(uuid, sıra): (karar, süre, kalem)}, {(grup, ad anahtarı): (karar, süre, kalem)}, {(grup, ad anahtarı): (başlangıç tarihi,
+    şube)}, {kilitli fatura uuid}); tablolar yoksa boş. Kapsam (V.1.1.4, sınama F-30): kural yalnız başlangıç tarihinden SONRAKİ
+    alımlara, şube doluysa yalnız o şubeye uygulanır; eski kurallarda ikisi boştur (bugünkü gibi). Kilitli faturalara (Luca'ya aktarılmış
+    ya da kapalı ayda, sınama F-31) kural uygulanmaz; satır kararı olduğu gibi kalır."""
     try:
         satir = {(u, int(i)): (k, s, m) for u, i, k, s, m in con.execute("SELECT fatura_uuid, sira, karar, sure, kalem FROM sabit_karar")}
         kural = {(gr, a): (k, s, m) for gr, a, k, s, m in con.execute("SELECT grup, anahtar, karar, sure, kalem FROM sabit_kural")}
     except Exception:
         return {}, {}
-    return satir, kural
+    try:
+        kapsam = {(gr, a): (b or None, br or None, z or "") for gr, a, b, br, z in
+                  con.execute("SELECT grup, anahtar, bas_tarih, birim, zaman FROM sabit_kural")}
+    except Exception:           # sütunlar henüz yok (yükseltilmemiş veri tabanı): eski davranış
+        kapsam = {}
+    return satir, kural, kapsam, ({u: z for u, (_, z) in kilitli_faturalar(con).items()} if kural else {})
+
+
+LUCA_KILIDI = ("Bu fatura Luca'ya aktarıldı ({ay}). Kararı değiştirmek için önce faturanın 'kaydedildi' işaretini kaldırın; "
+               "Luca'daki fişi de düzeltmeniz gerekir.")
+AY_KILIDI = ("Bu fatura kapatılmış aya ({ay}) düşüyor. Kararı değiştirmek için önce Muhasebe › Ay kapanışı'ndan ayın kilidini açın; "
+             "Luca'ya aktardıysanız oradaki fişi de düzeltmeniz gerekir.")
+
+
+def _kapali_birim_aylari(con):
+    """Kayıt modülünde kapatılmış aylar: {(şube birimi, 'YYYY-AA'): kapanış zamanı}; modül / dosya yoksa boş (yalnız okur)."""
+    import veritabani as vt_
+    return vt_.kayit_kapali_aylari()
+
+
+def kilitli_faturalar(con):
+    """Fiş dökümü kullanıcı görmeden değişmemesi gereken faturalar (V.1.1.4, sınama F-31): {uuid: (ileti, kilit zamanı)}. “Luca'ya
+    kaydedildi” işaretli faturalar ile ayı (kayıt ayı, yoksa fatura ayı) Kayıt modülünde kapatılmış faturalar."""
+    sonuc = {}
+    try:
+        for u, ay, z in con.execute("SELECT k.uuid, COALESCE(NULLIF(k.kayit_ay, ''), substr(f.tarih, 1, 7)), k.zaman FROM fatura_kayit k "
+                                    "LEFT JOIN faturalar f ON f.uuid = k.uuid WHERE k.kaydedildi = 1"):
+            sonuc[u] = (LUCA_KILIDI.format(ay=f"{ay[5:7]}.{ay[:4]}" if ay else ""), z or "")
+    except Exception:
+        pass
+    kapali = _kapali_birim_aylari(con)
+    if kapali:
+        for u, birim, ay in con.execute("SELECT f.uuid, f.birim, COALESCE(NULLIF(k.kayit_ay, ''), substr(f.tarih, 1, 7)) FROM faturalar f "
+                                        "LEFT JOIN fatura_kayit k ON k.uuid = f.uuid"):
+            if u not in sonuc and (birim, ay) in kapali:
+                sonuc[u] = (AY_KILIDI.format(ay=f"{ay[5:7]}.{ay[:4]}"), kapali[(birim, ay)])
+    return sonuc
+
+
+def _kural_tutar_mi(r, kapsam, kilit=None):
+    """Kural bu satıra uygulanır mı: başlangıç tarihinden sonra (aynı gün değil), şube doluysa aynı şube; fatura kilitliyse yalnız
+    kilitten önce konmuş kural (Luca'ya giden fiş o kuralla üretildi; sonradan konan kural o fişi değiştirmez)."""
+    bas, birim, zaman = kapsam or (None, None, "")
+    if kilit is not None and not (zaman and zaman <= kilit):
+        return False
+    if bas and not str(getattr(r, "tarih", "") or "")[:10] > bas:
+        return False
+    return not birim or getattr(r, "birim", None) == birim
 
 
 def onay_adayi(r, sinir_tablosu):
@@ -175,10 +225,13 @@ def satir_karari(r, kar, sinir_tablosu):
     """Satıra verilmiş karar (karar, süre) ya da None. Kural yalnız onay adayı satıra uygulanır."""
     if not kar or r.grup not in ONAY_GRUPLARI:
         return None
-    satir, kural = kar
+    satir, kural = kar[0], kar[1]
+    kapsam, kilitli = (kar[2], kar[3]) if len(kar) > 3 else ({}, {})
     k = satir.get((getattr(r, "fatura_uuid", None), getattr(r, "sira", None)))
     if k is None and kural and onay_adayi(r, sinir_tablosu):
-        k = kural.get((r.grup, g.anahtar(r.mal_adi or "")))
+        a = (r.grup, g.anahtar(r.mal_adi or ""))
+        if a in kural and _kural_tutar_mi(r, kapsam.get(a), kilitli.get(getattr(r, "fatura_uuid", None))):
+            k = kural[a]
     return k
 
 
@@ -203,11 +256,16 @@ def onay_bekleyenler(con, birimler=None):
     df["sinir"] = df["tarih"].map(lambda t: tarih_siniri(tablo, t))
     df["oneri"] = df["grup"].map(lambda x: KARAR_ADI[K_SABIT] if x == g.DEMIRBAS else KARAR_ADI[K_GIDER])
     df["kalem_oneri"] = df["mal_adi"].map(vo.kalem_oner)      # emin olunmazsa boş: kullanıcı seçer
+    # sınama F-31: Luca'ya aktarılmış / kapalı aydaki faturanın satırı listede kalır ama karar verilemez (önce işaret / kilit kaldırılır)
+    kilit = kilitli_faturalar(con)
+    df["kilit"] = df["fatura_uuid"].map(lambda u: kilit[u][0] if u in kilit else "")
     return df.reset_index(drop=True)
 
 
 def onay_sayisi(con, birimler=None):
-    return len(onay_bekleyenler(con, birimler))
+    """Karar verilebilir bekleyen satır sayısı (Luca'ya aktarılmış / kapalı aydaki faturaların satırları sayılmaz)."""
+    df = onay_bekleyenler(con, birimler)
+    return int((df["kilit"] == "").sum()) if not df.empty else 0
 
 
 def karar_yaz(con, satirlar, karar, sure=None, hep=False, kim=None, kalem=None):
@@ -225,20 +283,108 @@ def karar_yaz(con, satirlar, karar, sure=None, hep=False, kim=None, kalem=None):
     if karar == K_GIDER:
         sure = kalem = None
     zaman = date.today().isoformat()
+    bilgi = _satir_bilgileri(con, satirlar)
+    tablo, kilit = sinirlar(con), kilitli_faturalar(con)
     for u, i, gr, ad in satirlar:
         if gr not in ONAY_GRUPLARI:
             raise ValueError("Yalnız Demirbaş, Tamir Bakım ve Bilişim satırlarına karar verilir.")
+        r = bilgi.get((u, int(i)))
+        if r is None or not onay_adayi(r, tablo):        # sınama F-32: yalnız onay listesine giren satır
+            raise ValueError("Bu satır onay beklemiyor (sınırı aşmıyor ya da gider grubunda değil); karar yalnız onay listesindeki satırlara verilir.")
+        if u in kilit:                                    # sınama F-31
+            raise ValueError(kilit[u][0])
+    kurallar = _kural_kapsamlari(bilgi, satirlar, karar) if hep else {}
+    engel = _kilitli_kural_kullanimi(con, list(kurallar))
+    if engel:
+        raise ValueError(engel)
+    for u, i, gr, ad in satirlar:
         con.execute("INSERT OR REPLACE INTO sabit_karar (fatura_uuid, sira, karar, sure, kim, zaman, kalem) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     [u, int(i), karar, sure, kim, zaman, kalem])
-        if hep and (ad or "").strip():
-            con.execute("INSERT OR REPLACE INTO sabit_kural (grup, anahtar, karar, sure, kim, zaman, kalem) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        [gr, g.anahtar(ad), karar, sure, kim, zaman, kalem])
+    simdi = datetime.now().isoformat(timespec="seconds")      # kilitli faturayla karşılaştırılır (saniyeli)
+    for (gr, a), (bas, birim) in kurallar.items():
+        con.execute("INSERT OR REPLACE INTO sabit_kural (grup, anahtar, karar, sure, kim, zaman, kalem, bas_tarih, birim) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [gr, a, karar, sure, kim, simdi, kalem, bas, birim])
     vt.veri_degisti(con)
 
 
+def _satir_bilgileri(con, satirlar):
+    """{(uuid, sıra): satır} – onay adaylığı ve kural kapsamı için (grup, alt grup, tutar, miktar, tarih, şube, ad)."""
+    sonuc = {}
+    for u, i, *_ in satirlar:
+        df = pd.read_sql_query("SELECT fatura_uuid, sira, grup, COALESCE(alt_grup, '') AS alt_grup, miktar, tl_net_tutar AS tutar, tarih, "
+                               "birim, mal_adi FROM satirlar WHERE fatura_uuid = ? AND sira = ?", con, params=[u, int(i)])
+        if not df.empty:
+            sonuc[(u, int(i))] = next(df.itertuples())
+    return sonuc
+
+
+def _kural_kapsamlari(bilgi, satirlar, karar):
+    """“Hep böyle” kuralları: {(grup, ad anahtarı): (başlangıç tarihi, şube)}. Başlangıç: kuralın konduğu satırların en geç fatura
+    tarihi (kural yalnız SONRAKİ alımlara); özel maliyette şube o satırların şubesi (kira süresi bir binaya aittir)."""
+    sonuc = {}
+    for u, i, gr, ad in satirlar:
+        if not (ad or "").strip():
+            continue
+        r = bilgi[(u, int(i))]
+        a = (gr, g.anahtar(ad))
+        bas, birim = sonuc.get(a, (None, None))
+        t = str(r.tarih or "")[:10]
+        if karar == K_OZEL and birim is not None and birim != r.birim:
+            raise ValueError("Özel maliyette “hep böyle” tek şubenin satırlarıyla kurulur (kira süresi bir binaya aittir). "
+                             "Şubeleri ayrı ayrı kaydedin.")
+        sonuc[a] = (max(bas or t, t), r.birim if karar == K_OZEL else None)
+    return sonuc
+
+
+def _kilitli_kural_kullanimi(con, anahtarlar):
+    """Kuralı değiştirmek / kaldırmak Luca'ya aktarılmış ya da kapalı aydaki bir faturanın fişini değiştirecekse o faturanın iletisi."""
+    if not anahtarlar:
+        return None
+    kar, kilit = kararlar(con), kilitli_faturalar(con)
+    if len(kar) < 4 or not kilit or not kar[1]:
+        return None
+    tablo = sinirlar(con)
+    for u, (ileti, _) in kilit.items():
+        df = pd.read_sql_query("SELECT fatura_uuid, sira, grup, COALESCE(alt_grup, '') AS alt_grup, miktar, tl_net_tutar AS tutar, tarih, "
+                               "birim, mal_adi FROM satirlar WHERE fatura_uuid = ?", con, params=[u])
+        for r in df.itertuples():
+            a = (r.grup, g.anahtar(r.mal_adi or ""))
+            if a in anahtarlar and (u, int(r.sira)) not in kar[0] and satir_karari(r, kar, tablo) is not None:
+                return ileti
+    return None
+
+
+def kural_onizleme(con, satirlar, karar):
+    """“Hep böyle” kaydedilmeden önce: kuralın ŞU AN alacağı, onay bekleyen öbür satırlar (tarih, şube, tutar) – sınama F-30."""
+    bilgi = _satir_bilgileri(con, satirlar)
+    if len(bilgi) != len(satirlar):
+        return pd.DataFrame(columns=["tarih", "birim", "mal_adi", "tutar"])
+    kapsam = _kural_kapsamlari(bilgi, satirlar, karar)
+    bek = onay_bekleyenler(con)
+    if bek.empty or not kapsam:
+        return pd.DataFrame(columns=["tarih", "birim", "mal_adi", "tutar"])
+    secili = {(u, int(i)) for u, i, *_ in satirlar}
+    kilit = kilitli_faturalar(con)
+    tut = []
+    for r in bek.itertuples():
+        a = (r.grup, g.anahtar(r.mal_adi or ""))
+        tut.append(a in kapsam and (r.fatura_uuid, int(r.sira)) not in secili and r.fatura_uuid not in kilit
+                   and _kural_tutar_mi(r, (*kapsam[a], "")))
+    return bek[tut][["tarih", "birim", "mal_adi", "tutar"]].reset_index(drop=True)
+
+
 def karar_geri_al(con, satirlar, kural_da=False):
-    """Kararı siler: satır yeniden onay bekler (kural_da: aynı adlı alımların “hep böyle” kuralı da kalkar)."""
+    """Kararı siler: satır yeniden onay bekler (kural_da: aynı adlı alımların “hep böyle” kuralı da kalkar). Luca'ya aktarılmış ya da
+    kapalı aydaki faturanın satırında (ya da kuralı böyle bir faturada kullanılıyorsa) geri alınmaz (sınama F-31)."""
     import veritabani as vt
+    kilit = kilitli_faturalar(con)
+    for u, i, gr, ad in satirlar:
+        if u in kilit:
+            raise ValueError(kilit[u][0])
+    if kural_da:
+        engel = _kilitli_kural_kullanimi(con, [(gr, g.anahtar(ad or "")) for _, _, gr, ad in satirlar])
+        if engel:
+            raise ValueError(engel)
     for u, i, gr, ad in satirlar:
         con.execute("DELETE FROM sabit_karar WHERE fatura_uuid = ? AND sira = ?", [u, int(i)])
         if kural_da:

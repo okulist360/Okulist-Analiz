@@ -13,6 +13,7 @@ import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalar
 
 import bolumler
 import butce
+from arayuz_ortak import yuzde_iyelik
 import demirbas
 import veritabani as vt
 
@@ -141,7 +142,7 @@ def aylik_gider(con, birim, donem, kesim):
     """{hesap kodu: [12 ay]} – Bütçe Tablosu eşlemesiyle; kesim ayından sonraki aylar None."""
     aylar = butce.donem_aylari(donem)
     df = pd.read_sql_query(
-        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
+        "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{aylar[0]}-01", f"{butce._ay_ekle(aylar[-1], 1)}-01"])
     sonuc = {}
@@ -234,13 +235,20 @@ def yillik_kullanim(s):
     x = s["gercek_yil"] / s["plan_yil"] * 100
     y = s["sonra_yil"] / s["plan_yil"] * 100
     seviye = "error" if y > 100 + 1e-9 else "warning" if y > 90 + 1e-9 else "info"
-    metin = (f"**{s['kod']} {s['ad']}**: bu kalemde yıllık bütçenin %{_yuzde(x)}'i kullanıldı; bu fişle %{_yuzde(y)} olur "
+    metin = (f"**{s['kod']} {s['ad']}**: bu kalemde yıllık bütçenin {_yuzde_ekli(x)} kullanıldı; bu fişle %{_yuzde(y)} olur "
              f"({_tl(s['sonra_yil'])} / {_tl(s['plan_yil'])} TL).")
     return seviye, metin
 
 
 def _yuzde(v):
     return f"{v:.1f}".replace(".", ",") if v < 10 else f"{v:.0f}"
+
+
+def _yuzde_ekli(v):
+    """“%96'sı”, “%5,5'i”, “%3,2'si” (V.1.1.4, sınama F-12 eki): kesirli sayıda ek son okunan rakama (virgülden sonraki) göre."""
+    s = _yuzde(v)
+    ek = yuzde_iyelik(int(s[-1]) if "," in s else int(s)).split("'")[1]
+    return f"%{s}'{ek}"
 
 
 AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
@@ -264,7 +272,7 @@ def uyari_metni(s, ay, yeni_var=True):
         return (f"**{ad}**: {ay_adi} bütçesi içinde, ancak dönem başından bu aya kadarki bütçe aşılıyor "
                 f"(bütçe {_tl(s['plan_ytd'])} TL, gerçekleşen {ile}{_tl(s['sonra_ytd'])} TL).")
     if s["durum"] == "yaklasti":
-        return (f"**{ad}**: {ay_adi} bütçesinin %{s['sonra_ay'] / s['plan_ay'] * 100:.0f}'i kullanıldı "
+        return (f"**{ad}**: {ay_adi} bütçesinin {yuzde_iyelik(s['sonra_ay'] / s['plan_ay'] * 100)} kullanıldı "
                 f"({_tl(s['sonra_ay'])} / {_tl(s['plan_ay'])} TL).")
     if s["durum"] == "plansiz" and (s["sonra_ay"] or s["yeni"]):
         return f"**{ad}** kalemi bütçe planında yok (ya da sıfır); bu ay {_tl(s['sonra_ay'])} TL gider yazılıyor."
@@ -298,7 +306,7 @@ def kira_cift_sayim(con, birim, donem):
     if kira.empty:
         return []
     df = pd.read_sql_query(
-        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar FROM satirlar "
+        "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar FROM satirlar "
         "WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{aylar[0]}-01", f"{butce._ay_ekle(aylar[-1], 1)}-01"])
     if df.empty:

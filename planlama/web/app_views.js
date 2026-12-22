@@ -84,7 +84,7 @@ RENDER.baslangic = function () {
   const fg = S.fatura && S.fatura.gider;
   // Ana akış: beş adım. Diğer ekranlar "Ayrıntılar"da; gerektiğinde açılır.
   const st = [
-    ['Giriş', 'Program verisi', 'baslangic', S.fatura ? ['ok', `${S.fatura.kurum || 'Kurum'} · ${fmtDate(S.fatura.yuklenme)} tarihinde yüklendi${fg ? ` · gider tahmini ${fg.kalemler.length} hesap kodu` : ''}`] : ['no', 'Okulist Analiz programının verisini yükleyin (yoksa giderleri Ayrıntılar › İşletme Giderleri’ne girin)'], 'Okulist Analiz programının “Bütçe › Kayıt Ücreti” sayfümünden indirilen dosya. Giderler (bu yılın beklenen gideri), aylık dağılım, diğer gelirler ve satış faturalarından öğrenci, ücret, KDV bilgisi tek seferde gelir; elle girdikleriniz korunur. <a class="lnk" data-act="fatura-yukle">Program verisini yükle ▸</a>'],
+    ['Giriş', 'Program verisi', 'baslangic', S.fatura ? ['ok', `${S.fatura.kurum || 'Kurum'} · ${fmtDate(S.fatura.yuklenme)} tarihinde yüklendi${fg ? ` · gider tahmini ${fg.kalemler.length} hesap kodu` : ''}`] : ['no', 'Okulist Analiz programının verisini yükleyin (yoksa giderleri Ayrıntılar › İşletme Giderleri’ne girin)'], 'Okulist Analiz programının “Bütçe › Kayıt Ücreti” sayfasından indirilen dosya. Giderler (bu yılın beklenen gideri), aylık dağılım, diğer gelirler ve satış faturalarından öğrenci, ücret, KDV bilgisi tek seferde gelir; elle girdikleriniz korunur. <a class="lnk" data-act="fatura-yukle">Program verisini yükle ▸</a>'],
     ['1', 'Varsayımlar', 'varsayim', S.meta.okul === 'Örnek Okul' || E.blank(S.meta.okul) ? ['no', 'Okul adını girin ve parametreleri gözden geçirin'] : ['ok', 'Okul adı girildi (parametreleri yılda bir gözden geçirin)'], 'Ekonomik göstergeler (enflasyon, asgari ücret, (ÜFE + TÜFE) / 2), kayıt dönemleri ve indirim oranları, KDV, SGK ve vergi.'],
     ['2', 'Öğrenci', 'ogrenci', R.ogrToplam > 0 ? ['ok', `${nOg} / 9 sınıfta öğrenci var`] : ['no', 'Sınıf bazında öğrenci sayılarını girin'], 'Mevcut öğrenci, yenileme ve yeni kayıt, şube, indirimli ve muaf öğrenci sayıları.'],
     ['3', 'Norm Kadro', 'norm', R.plan.toplam.every((t) => Math.round(t * 1e6) / 1e6 === 40) ? ['ok', 'Tüm sınıflarda ders planı 40 saat'] : ['bad', 'Bazı sınıflarda ders planı 40 saat değil'], 'Okula özgü ders planı, okutan atamaları ve görev ölçütleri.'],
@@ -595,7 +595,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   const ms = [];
   // gerçek veri aktarımı (17.12.2026): örnek veriden kalan İşletme Giderleri deneme tutarları temizlenir (birebir eşleşme), şerit kalkar
   const nOi = ornekIgTemizle(S);
-  if (nOi) ms.push(`örnek veriden kalan ${nOi} gider satırının deneme tutarı temizlendi (satırlar artık fatura / mizan verisini kullanıyor)`);
+  if (nOi) ms.push(`örnek veriden kalan ${nOi} gider satırının deneme tutarı temizlendi (satırlar fatura / mizan verisini kullanıyor)`);
   const nOm = ornekMizanTemizle(S);       // örnek verinin mizan satırları kendi mizanınız sayılmasın (programın mizanını engellemesin)
   if (nOm) {      // örnek veri mizan kipini 'kendi' yapmıştı: kalan satır yoksa programın mizanı tabloya gelebilsin
     ms.push(`örnek veriden kalan ${nOm} mizan satırı kaldırıldı`);

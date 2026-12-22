@@ -54,7 +54,7 @@ const F = {
   ok(c.ev('S.ui.mizanKip') === 'program' && c.ev(`S.mizan.slice(0, 4).every((m) => m.orj && m.orj.e === m.e)`), 'dokunulmamış kayıt → program kipi, satırlar program satırı (orj = bugünkü değer)');
   ok(JSON.stringify(simdi(c)) === JSON.stringify(canliSonuc(c)), 'dokunulmamış kayıt: bütün işletme gideri rakamları canlıyla birebir');
   const not_ = c.w.document.getElementById('mizanKipMsg');
-  ok(not_ && /düzeltmeler artık İşletme Giderleri’ne yansır/.test(not_.textContent) && !/dön/.test(not_.textContent), 'Başlangıç’ta bir kerelik bilgi notu (düğmeye yönlendirmez)');
+  ok(not_ && /düzeltmeler İşletme Giderleri’ne yansır/.test(not_.textContent) && !/dön/.test(not_.textContent), 'Başlangıç’ta bir kerelik bilgi notu (düğmeye yönlendirmez)');
   const F2c = JSON.parse(JSON.stringify(F)); F2c.kimlik = F.kimlik + '-aralik'; F2c.mizan[0].e = 1300000; F2c.gider.kalemler[0].gercek = 1300000;
   c.ev(`faturaDosyasi(${JSON.stringify(F2c)})`);
   ok(c.ev('S.mizan[0].e') === 1300000 && c.ev('S.mizan[0].orj.e') === 1300000 && !c.J(`R.ig.rows[${idx('740.03')}].mizanElle`) && !/korundu/.test(c.ev('JSON.stringify(FATURA_MSG)')),

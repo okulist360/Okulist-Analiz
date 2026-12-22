@@ -344,7 +344,32 @@ TEMA_CSS = f"""
     margin: .4rem 0 1rem 0; }}   /* 150px: beş kart dizüstünde de tek sırada (tek kalan kart dengesiz duruyordu) */
 /* Ana sayfa kısayol düğmeleri dar pencerede kesilmesin, iki satıra insin */
 [class*="st-key-ana_"] button {{ height: auto; min-height: 2.6rem; }}
-[class*="st-key-ana_"] button p {{ white-space: normal; line-height: 1.2; overflow: visible; text-overflow: clip; }}
+[class*="st-key-ana_"] button p {{ white-space: normal; line-height: 1.2; overflow: visible; text-overflow: clip;
+    word-break: normal !important; overflow-wrap: normal !important; hyphens: none; }}   /* V.1.1.4 (sınama T3-22): heceden bölünmez */
+/* V.1.1.4 (sınama T3-22): özet kartlarında 8 haneli tutar kesilmez (“…” yok) – yazı dar pencerede küçülür, gerekirse “TL” alt satıra iner */
+[data-testid="stMain"] [data-testid="stMetricValue"], [data-testid="stMain"] [data-testid="stMetricValue"] * {{ white-space: normal !important;
+    overflow: visible !important; text-overflow: clip !important; word-break: keep-all; overflow-wrap: normal; }}
+[data-testid="stMain"] [data-testid="stMetric"] {{ container-type: inline-size; }}   /* yazı boyu kartın kendi genişliğine göre */
+[data-testid="stMain"] [data-testid="stMetricValue"] {{ font-size: clamp(.95rem, 14cqi, 2.25rem) !important; line-height: 1.2 !important; }}
+.fo-kart {{ container-type: inline-size; }}
+.fo-kart .deger {{ font-size: clamp(.95rem, 14cqi, 1.55rem); white-space: normal; word-break: keep-all; overflow-wrap: normal; }}
+/* düğme yazısı dar sütunda “…” ile kesilmez, heceden bölünmez; gerekirse iki satıra iner (“⬇ Tabloya yaz”, “Kasa ve banka”, “Yönetim özeti”) */
+[data-testid="stMain"] .stButton button, [data-testid="stMain"] .stDownloadButton button, [data-testid="stMain"] .stFormSubmitButton button {{ height: auto; }}
+[data-testid="stMain"] .stButton button p, [data-testid="stMain"] .stDownloadButton button p, [data-testid="stMain"] .stFormSubmitButton button p,
+[data-testid="stMain"] .stButton button [data-testid="stMarkdownContainer"], [data-testid="stMain"] .stDownloadButton button [data-testid="stMarkdownContainer"] {{
+    white-space: normal !important; overflow: visible !important; text-overflow: clip !important; word-break: normal !important;
+    overflow-wrap: normal !important; line-height: 1.2; }}
+@media (max-width: 1240px) {{   /* yalnız özet kartlarından oluşan satır dar pencerede iki sıraya iner (kart en az 150 px: tutar okunur) */
+    [data-testid="stMain"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has(input, textarea, .stButton, .stDownloadButton)) {{
+        flex-wrap: wrap !important; row-gap: .6rem !important; }}
+    [data-testid="stMain"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has(input, textarea, .stButton, .stDownloadButton)) > [data-testid="stColumn"] {{
+        min-width: 150px !important; flex: 1 1 150px !important; }}
+}}
+@media (max-width: 1180px) {{
+    [class*="st-key-ana_"] button p {{ font-size: .8rem; }}
+    [class*="st-key-ana_"] button {{ padding-left: .4rem !important; padding-right: .4rem !important; gap: .25rem; }}
+    [class*="st-key-gb_hizli_yaz"] button p {{ font-size: .82rem; }}
+}}
 .fo-kart {{ background: #ffffff; border: 1px solid #dde3ea; border-radius: 10px; padding: .85rem 1rem;
     box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }}
 .fo-kart .etiket {{ font-size: .8rem; color: #5b6470; margin-bottom: .25rem; }}

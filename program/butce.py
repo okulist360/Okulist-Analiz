@@ -171,7 +171,7 @@ def _satirlar(con, birim, yil):
     bas = donemler(yil)["da"][0]
     son = donemler(yil)["e"][1]
     return pd.read_sql_query(
-        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
+        "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih BETWEEN ? AND ? "
         "AND tl_net_tutar IS NOT NULL", con, params=[birim, bas, son])
 
@@ -295,7 +295,7 @@ def _kdvli_satirlar(con, birim, bas, son):
     """Dönemdeki satırlar, TL KDV tutarlarıyla. Satır KDV'si yoksa faturanın KDV'si, KDV'si bilinmeyen
     satırlara KDV hariç tutar oranında dağıtılır. İade satırlarında KDV de eksidir."""
     df = pd.read_sql_query(
-        "SELECT s.fatura_uuid, s.sira, s.tarih, s.grup, COALESCE(s.alt_grup, '') AS alt_grup, s.mal_adi, s.miktar, "
+        "SELECT s.fatura_uuid, s.sira, s.tarih, s.birim, s.grup, COALESCE(s.alt_grup, '') AS alt_grup, s.mal_adi, s.miktar, "
         "s.tl_net_tutar AS tutar, s.net_tutar, s.kdv_tutari, f.kdv AS fatura_kdv, f.kur "
         "FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid "
         "WHERE s.birim = ? AND s.analiz = 1 AND s.tarih BETWEEN ? AND ? AND s.tl_net_tutar IS NOT NULL",
@@ -484,7 +484,7 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     kapsam24 = bool(ilk) and ilk[:7] <= w0[0]
     bas, son = min(gecen_aylar[0], w0[0]), max(aylar[-1], kesim)
     df = pd.read_sql_query(
-        "SELECT fatura_uuid, sira, tarih, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
+        "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{bas}-01", f"{_ay_ekle(son, 1)}-01"])
     if df.empty:
@@ -591,7 +591,7 @@ def beklenen_dokumu(con, birim, yil, kod, bugun=None):
         return pd.DataFrame(columns=sutunlar)
     df = pd.read_sql_query(
         "SELECT s.fatura_uuid, s.sira, s.tarih, f.fatura_no, COALESCE(sa.unvan, f.satici_unvan) AS firma, s.mal_adi, "
-        "s.grup, COALESCE(s.alt_grup, '') AS alt_grup, s.grup_kaynak, s.miktar, s.tl_net_tutar AS tutar "
+        "s.grup, COALESCE(s.alt_grup, '') AS alt_grup, s.grup_kaynak, s.miktar, s.tl_net_tutar AS tutar, s.birim "
         "FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid LEFT JOIN saticilar sa ON sa.vkn = s.satici_vkn "
         "WHERE s.birim = ? AND s.analiz = 1 AND s.tarih >= ? AND s.tarih < ? AND s.tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{min(secili)}-01", f"{_ay_ekle(max(secili), 1)}-01"])

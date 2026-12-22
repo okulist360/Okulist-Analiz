@@ -23,7 +23,7 @@ function ingGecisVar(x) {
   return !!(nv && !nv.ikiSatir && Array.isArray(nv.saat) && nv.saat.some((v) => E.N(v) > 0));
 }
 function ingMsgHtml() {
-  return ING_MSG ? '<div class="msg i" id="ingMsg"><b>İngilizce artık iki ayrı satırda.</b> Norm Kadro’daki ders planında “İngilizce – Türk öğretmen” ve “İngilizce – Native öğretmen” saatleri ayrı yazılır; altındaki “İngilizce toplam” ikisinin toplamıdır (bilgi). Bu çalışmadaki saatler taşındı: Türk öğretmen saati = İngilizce toplamı − Native saati. Ders planı, norm kadro ve maliyet değişmedi.</div>' : '';
+  return ING_MSG ? '<div class="msg i" id="ingMsg"><b>İngilizce iki ayrı satırda.</b> Norm Kadro’daki ders planında “İngilizce – Türk öğretmen” ve “İngilizce – Native öğretmen” saatleri ayrı yazılır; altındaki “İngilizce toplam” ikisinin toplamıdır (bilgi). Bu çalışmadaki saatler taşındı: Türk öğretmen saati = İngilizce toplamı − Native saati. Ders planı, norm kadro ve maliyet değişmedi.</div>' : '';
 }
 function ingRender() {
   const okR = R.plan && R.norm && R.norm.cizelge;

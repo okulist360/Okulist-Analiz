@@ -19,6 +19,16 @@ TCMB_ADRES = "https://www.tcmb.gov.tr/kurlar/{yyyymm}/{ggaayyyy}.xml"
 TCMB_BUGUN = "https://www.tcmb.gov.tr/kurlar/today.xml"
 
 
+BAGLANTI_SINAMA_SN = 8
+ULASILAMADI = "TCMB'ye ulaşılamadı. İnternet bağlantınızı denetleyip yeniden deneyin."
+
+
+def _gunluge(metin):
+    """Ham bağlantı hatası ekrana değil program günlüğüne (sunucu çıktısı veri\\program.log'a yazılır)."""
+    import sys
+    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} Kurlar: {metin}", file=sys.stderr, flush=True)
+
+
 def _cek(adres, zaman_asimi=15):
     istek = urllib.request.Request(adres, headers={"User-Agent": "Mozilla/5.0 (fatura-okuyucu)"})
     with urllib.request.urlopen(istek, timeout=zaman_asimi) as yanit:
@@ -88,6 +98,14 @@ def guncelle(con, ilerleme=None, ilk=None):
         e0, s0 = date.fromisoformat(en_eski), date.fromisoformat(son)
         gunler += [g for g in (e0 + timedelta(days=i) for i in range((s0 - e0).days)) if g.isoformat() not in kayitli]
     gunler = sorted({g for g in gunler if g.weekday() < 5})
+    if gunler:                  # V.1.1.4 (sınama T3-27): bağlantı yoksa ~80 sn yüzlerce deneme yerine en çok ~10 sn bekleyip kısa ileti
+        try:
+            _cek(TCMB_BUGUN, zaman_asimi=BAGLANTI_SINAMA_SN)
+        except urllib.error.HTTPError:
+            pass                # sunucuya ulaşıldı (bugünün kuru henüz ilan edilmemiş olabilir): indirme sürer
+        except Exception as e:  # noqa: BLE001 – internet yok, ad çözülemedi, zaman aşımı
+            _gunluge(f"TCMB bağlantı denemesi: {e!r}")
+            return 0, ULASILAMADI
     def gun_cek(g):
         """(kayıt ya da None, hata ya da None). Resmi tatilde (404) kur ilan edilmez."""
         adres = TCMB_BUGUN if g == bugun else TCMB_ADRES.format(
@@ -99,8 +117,9 @@ def guncelle(con, ilerleme=None, ilk=None):
                 if e.code == 404:          # resmî tatil: boş satırla işaretlenir (bugünün kuru henüz ilan edilmemiş olabilir – işaretlenmez)
                     return ((g.isoformat(), None, None, None) if g != bugun else None), None
                 hata = f"TCMB'ye ulaşılamadı ({e.code})."
-            except Exception as e:  # internet yok, zaman aşımı vb.
-                hata = f"TCMB'ye ulaşılamadı: {e}"
+            except Exception as e:  # internet yok, zaman aşımı vb. – ham ileti yalnız günlüğe (sınama T3-27)
+                _gunluge(f"TCMB {g.isoformat()}: {e!r}")
+                hata = ULASILAMADI
         return None, hata
 
     eklenen, hata, ardisik_hata = 0, None, 0

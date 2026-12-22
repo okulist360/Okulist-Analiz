@@ -82,13 +82,18 @@ setTimeout(() => {
 
   console.log('E) ekran');
   ev(`go('personel')`);
-  const th = Array.from(w.document.querySelectorAll('#tblpers thead tr:first-child th')).map((x) => x.textContent);
+  // V.1.1.4 (sınama B11): iki ücret sütununun üstündeki “Mevcut tutarlar (program enflasyonla artırır)” ibaresi başlık adından ayrı sayılır
+  const thEl = Array.from(w.document.querySelectorAll('#tblpers thead tr:first-child th'));
+  const th = thEl.map((x) => { const u = x.querySelector('.thust'); return u ? x.textContent.replace(u.textContent, '') : x.textContent; });
   const iM = th.indexOf('Maaşa dahil ders saati (Haftalık)');
   ok(iM > 0 && th[iM + 1] === 'Ek ders saati (Haftalık)' && th[iM + 2] === 'Nöbet (Haftalık)' && th[iM + 3] === 'Takviye ders saati (Haftalık)' && th[iM + 4] === 'Toplam ders saati (Haftalık)' && th[iM + 5].indexOf('Ek ders saati (Haftalık') === 0,
      'sütunlar: Maaşa dahil – Ek ders – Nöbet – Takviye | Toplam – Ek ders (Haftalık)');
   const iU = th.indexOf('Ücretli: ders saati net ücreti');
   ok(iU > 0 && th[iU + 1] === 'Kişiye özel ek ders ücreti (Merkezi Zümre vb.)' && th[iU + 2] === 'Diğer aylık ek ödeme' && th[iU + 3] === 'YILLIK İŞVEREN MALİYETİ',
      'ücret sütunları: Ücretli saat ücreti – Kişiye özel ek ders (Merkezi Zümre vb.) – Diğer aylık ek ödeme – Yıllık maliyet');
+  const ust = (i) => { const u = thEl[i] && thEl[i].querySelector('.thust'); return u ? u.textContent : ''; };
+  ok(ust(iU) === 'Mevcut tutarlar (program enflasyonla artırır)' && ust(iU + 1) === 'Mevcut tutarlar (program enflasyonla artırır)' && ust(iU + 2) === '' && ust(iU + 3) === '',
+     'B11: “Mevcut tutarlar (program enflasyonla artırır)” yalnız ücretli saat ücreti ve kişiye özel ek ders sütununda (Diğer aylık ek ödeme artırılmaz)');
   ok(q(`#tblpers tbody tr:first-child td:nth-child(${iU + 1}) [data-path$=".ucretliSaat"]`) && q(`#tblpers tbody tr:first-child td:nth-child(${iU + 2}) [data-path$=".ozelEkDers"]`), 'satır hücreleri başlıkla aynı sırada');
   ok(th.every((x) => !/branş ders saati/i.test(x)) && !/branş ders saati/i.test(q('#v-personel').textContent), 'ekranda “branş ders saati” adı kalmadı');
   const td = Array.from(q('#tblpers tbody tr').children);

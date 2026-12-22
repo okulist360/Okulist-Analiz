@@ -45,7 +45,7 @@ PAKET_ICERIKLERI = {0: "harcama analizi ve bütçe takibi (e-fatura / e-Arşiv o
                     3: "muhasebe (kasa ve banka, cari hesaplar, çek / senet, gider belgeleri, mizan ve defterler, ay kapanışı)."}
 PAKET_TABANI = {1: "Okulist Analiz", 2: "Kayıt paketi", 3: "Kampüs paketi"}
 TURLER = ("satis", "deneme")            # yükteki isteğe bağlı "tur"; yoksa satış
-DENEME_SONU = " Kullanmaya devam etmek için Ayarlar'dan anahtar isteyin."
+DENEME_SONU = " Kullanmaya devam etmek için anahtar isteyin (Ayarlar › Okulist modülleri › Anahtar iste)."     # V.1.1.4 (K-10)
 # Anahtar isteğinin alıcısı: programla gelen lisans metnindeki iletişim adresi (sablon\lisans_analiz.txt; test aynı adresi denetler)
 ISTEK_ADRESI = "okulist360@gmail.com"
 GONDERMEZ = "Program bu bilgiyi kendisi göndermez; metni siz iletirsiniz."

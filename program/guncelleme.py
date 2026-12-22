@@ -221,10 +221,31 @@ def dogrula(zip_dosyasi, kurulu=None, kurulu_duzeyi=None):
         raise GuncellemeHatasi(BOZUK_PAKET_ILETISI) from None
 
 
+def _zip_ile_basliyor(zip_dosyasi):
+    """Dosyanın ilk baytları ZIP yerel dosya başlığı mı (PK\\x03\\x04)? Yol ya da dosya benzeri nesne; okunamazsa False."""
+    try:
+        if hasattr(zip_dosyasi, "read"):
+            yer = zip_dosyasi.tell()
+            try:
+                zip_dosyasi.seek(0)
+                bas = zip_dosyasi.read(4)
+            finally:
+                zip_dosyasi.seek(yer)
+        else:
+            with open(zip_dosyasi, "rb") as d:
+                bas = d.read(4)
+        return bas == b"PK\x03\x04"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def _dogrula(zip_dosyasi, kurulu, kurulu_duzeyi):
     try:
         z = zipfile.ZipFile(zip_dosyasi)
     except (zipfile.BadZipFile, OSError):
+        # V.1.1.4 (sınama K-11): ZIP imzasıyla başlayan ama açılamayan dosya çoğunlukla yarım inmiştir – yanlış dosya sanılmasın
+        if _zip_ile_basliyor(zip_dosyasi):
+            raise GuncellemeHatasi(BOZUK_PAKET_ILETISI) from None
         raise GuncellemeHatasi("Dosya bir güncelleme paketi değil (ZIP açılamadı).")
     with z:
         try:
@@ -631,7 +652,23 @@ def geri_al_durumu(kurulum=KURULUM, veri=None):
     if degisen:
         return (False, "Güncellemeden sonra veri tabanı yapısı yükseltildi; önceki sürüm bu veriyi açamaz. Önceki sürüme dönülmez "
                        "(veri korunur). Sorun varsa düzeltilmiş yeni bir güncelleme kurun.", bilgi.get("surum"))
+    urun_ = _onceki_urun(kurulum, bilgi)
+    if urun_:      # V.1.1.4 (sınama K-12): aynı sürümde bölüm eklemeden sonra geri dönüş, bölümleri kaldırıp önceki ürüne döner
+        return (True, f"Önceki kurulum: {surum_goster(bilgi.get('surum'))} {urun_} – bölüm eklemeden önceki hâl. Dönüşte eklenen bölümlerin "
+                      "dosyaları kaldırılır (veri yapısı değişmedi; veri kaybı olmaz).", bilgi.get("surum"))
     return True, f"Önceki sürüm: {surum_goster(bilgi.get('surum')) if bilgi.get('surum') else '?'} (veri yapısı değişmedi; dönüşte veri kaybı olmaz).", bilgi.get("surum")
+
+
+def _onceki_urun(kurulum, bilgi):
+    """Önceki kurulum aynı sürümün alt ürünüyse (bölüm ekleme) onun adı, değilse None. Önceki ürün, saklanan urun.txt'den okunur;
+    yoksa (ürün dosyasından önceki kurulum) bilinmez ve None döner."""
+    if not bilgi.get("surum") or bilgi.get("surum") != bilgi.get("yeni"):
+        return None
+    try:
+        d = int((Path(kurulum) / ONCEKI / "dosyalar" / URUN_DOSYASI).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+    return URUN_ADLARI.get(d) if d != kurulu_duzey(kurulum) else None
 
 
 def geri_al_iste(kurulum=KURULUM, veri=None):
@@ -646,6 +683,7 @@ def _geri_al(kurulum, veri, gunluk):
     (kurulum / GERI_AL_ISARETI).unlink(missing_ok=True)
     tamam, aciklama, eski = geri_al_durumu(kurulum, veri)
     yeni = kurulu_surum(kurulum)
+    urun_ = _onceki_urun(kurulum, _liste_oku(kurulum / ONCEKI / "bilgi.json") or {})
     if not tamam:
         _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=aciklama)
         return
@@ -656,7 +694,9 @@ def _geri_al(kurulum, veri, gunluk):
         _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=f"Önceki sürüme dönülemedi: {e}")
         return
     shutil.rmtree(kurulum / ONCEKI, ignore_errors=True)
-    _sonuc_yaz(veri, durum="tamam", eski=yeni, yeni=eski, mesaj=f"Önceki sürüme ({eski or '?'}) dönüldü. Veriler korundu.")
+    _sonuc_yaz(veri, durum="tamam", eski=yeni, yeni=eski,
+               mesaj=(f"Bölüm eklemeden önceki hâle ({surum_goster(eski)} {urun_}) dönüldü; eklenen bölümlerin dosyaları kaldırıldı. Veriler korundu."
+                      if urun_ else f"Önceki sürüme ({eski or '?'}) dönüldü. Veriler korundu."))
     gunluk(f"Önceki sürüme dönüldü: {eski}")
 
 

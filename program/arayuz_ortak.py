@@ -8,6 +8,27 @@ import streamlit as st
 import bolumler
 
 
+_BIRLER_EKI = {1: "i", 2: "si", 3: "ü", 4: "ü", 5: "i", 6: "sı", 7: "si", 8: "i", 9: "u"}
+_ONLAR_EKI = {1: "u", 2: "si", 3: "u", 4: "ı", 5: "si", 6: "ı", 7: "i", 8: "i", 9: "ı"}
+
+
+def yuzde_iyelik(oran):
+    """“%96'sı”, “%100'ü”, “%50'si”, “%0'ı” – kayit_vt.yuzde_iyelik ile aynı kural (analiz tarafı kayıt bölümünü yüklemez; iki yazımın
+    aynı sonucu verdiği duzeltme_v114_testler'de denetlenir). V.1.1.4, sınama F-12: ek hep 'i' idi."""
+    n = int(abs(oran) + 0.5)
+    if n == 0:
+        ek = "ı"
+    elif n % 10:
+        ek = _BIRLER_EKI[n % 10]
+    elif n % 100:
+        ek = _ONLAR_EKI[n % 100 // 10]
+    elif n % 1000:
+        ek = "ü"
+    else:
+        ek = "i"
+    return f"%{'-' if oran < 0 and n else ''}{n}'{ek}"
+
+
 def K():
     return st.session_state.get("kullanici")
 

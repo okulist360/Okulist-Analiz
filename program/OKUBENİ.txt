@@ -22,7 +22,12 @@ GEREKSİNİMLER
 -------------
 - Windows 10 ya da 11 (64 bit)
 - Microsoft Edge (Windows ile birlikte gelir). Edge yoksa program varsayılan tarayıcıda açılır.
-- İnternet yalnızca döviz kurlarını güncellemek için gerekir (TCMB).
+- İnternet gerekmez. Yalnız düğmeye basınca okumak için bağlanılır: döviz kurları (TCMB) ve ÜFE / TÜFE (BTSO). Okulist Analiz
+  açılışta günde en çok bir kez yeni sürüm yayımlanmış mı diye bakar (hiçbir bilgi göndermez; Ayarlar > Program güncelleme'den
+  kapatılır).
+- Okulist Kayıt, Kampüs ve Tam için: verilerin durduğu disk BitLocker ile şifrelenmiş OLMALIDIR. Şifresiz diskte öğrenci, veli,
+  tahsilat ve muhasebe girişi kapalı kalır, günlük yedek alınmaz. BitLocker Windows 10 / 11 Pro, Enterprise ve Education
+  sürümlerinde vardır; Windows Home'da YOKTUR. Okulist Analiz için gerekmez.
 
 
 MENÜ
@@ -32,15 +37,17 @@ Ana sayfa       : Bu dönemin harcaması (hesap dönemi 1 Eylül – 31 Ağustos
 Bütçe ve analiz : Bütçe – Gerçekleşen, Personel, Bütçe tablosu, Kayıt Ücreti, Harcama, Firma, Satış ve öğrenci,
                   Sabit kıymet, Faturalar, Kalemler, İkazlar.
 Veri ve ayarlar : Fatura yükle, Kurum bilgileri, Şube raporu, Gruplar, Ayarlar (hesap dönemi, kapasite kuralları,
-                  VUK sınırları, satış kalemleri, kurlar, yedekleme, giriş şifresi, görünüm).
+                  VUK sınırları, satış kalemleri, kurlar, şifre ve yedek, görünüm, program güncelleme).
 Yardım          : Yardım – soru sor.
-Menünün altındaki kurum ve tutar seçimi bütün sayfalarda geçerlidir.
+Menünün altındaki kurum ve tutar seçimi bütün sayfalarda geçerlidir. Sık kullandığınız sayfadayken menünün altındaki
+"☆ Bu sayfayı sık kullanılanlara ekle" düğmesiyle sayfayı menünün en üstündeki "Sık kullanılanlar" bölümüne sabitleyin
+(en çok 6 sayfa). Okulist Kayıt, Kampüs ve Tam'da menüye kendi bölümleri eklenir.
 
 
 YILIN AKIŞI
 -----------
-Kasım–Aralık  1. Faturaları yükleyin (Veri ve ayarlar › Fatura yükle).
-              2. Bütçe ve analiz › Kayıt Ücreti sayfasından hazır Kayıt Ücreti Planlama dosyasını (HTML) indirip açın
+Kasım–Aralık  1. Faturaları yükleyin (Veri ve ayarlar > Fatura yükle).
+              2. Bütçe ve analiz > Kayıt Ücreti sayfasından hazır Kayıt Ücreti Planlama dosyasını (HTML) indirip açın
                  (hiç veri yüklemeden "Boş çalışma" da indirilebilir). Giderler (bu dönemin beklenen gideri, tek rakam), aylık dağılım,
                  diğer gelirler, öğrenci ve son beyanname ayının kadrosu (kısaltılmış adlarla) kendiliğinden gelir.
               3. Planlamada beş adımı izleyin: Başlangıç / Fatura → Öğrenci → Personel → Fiyat Politikası → Sonuç.
@@ -49,7 +56,7 @@ Kayıt dönemi  Bütçe – Gerçekleşen > Kayıt takibi: ayda bir "bugüne kad
               plana göre beklenen sayıyı, dönem başındaki öğrenci tahminini ve gelire etkisini gösterir.
 Eylül         Yeni fatura verisiyle planlamada "Sınıf sayılarını bu toplama göre oranla" ve kesinleşen kadroyu
               kontrol edin; planı "Eylül kesinleşen" adıyla yeniden yükleyin. İki sürüm yan yana karşılaştırılır.
-Her ay        Faturaları ve muhtasar beyannamesini (Bütçe ve analiz › Personel) yükleyin. Bütçe – Gerçekleşen sayfası
+Her ay        Faturaları ve muhtasar beyannamesini (Bütçe ve analiz > Personel) yükleyin. Bütçe – Gerçekleşen sayfası
               gider, gelir ve personeli plana göre gösterir; farkın nedenlerini (öğrenci sayısı / öğrenci başı
               gelir; kişi sayısı / kişi başı maliyet) ayırır.
 
@@ -90,8 +97,9 @@ PERSONEL (MUHTASAR VE PRİM HİZMET BEYANNAMESİ)
 - Uzun sayfalar sekmelere ayrılmıştır (Harcama, Bütçe tablosu, Bütçe – Gerçekleşen, Ayarlar). Uzun açıklamaların
   ilk cümlesi görünür; "devamı…" yazısına tıklayınca tamamı açılır.
 - Grup düzeltme ve analiz dışı bırakmadan sonra "geri al" düğmesi çıkar.
-- Önceki sürümden geçiyorsanız: Veri ve ayarlar › Fatura yükle sayfasındaki "Eksik bilgileri şimdi tamamla" düğmesine basın.
+- Önceki sürümden geçiyorsanız: Veri ve ayarlar > Fatura yükle sayfasındaki "Eksik bilgileri şimdi tamamla" düğmesine basın.
   Kayıtlı faturalar yeniden eklenmez; yalnız dosya yeri, irsaliye, ÖİV, vade ve tevkifat bilgisi tamamlanır.
+- Anlatım videoları: https://okulist360.github.io/Okulist-Analiz/ adresindedir.
 
 
 SATIŞ FATURALARI
@@ -112,15 +120,15 @@ VERİLERİNİZ NEREDE
 - Bütün veriler "program\veri" klasöründedir.
 - Elle girdiğiniz bilgiler (kurum bilgileri, grup düzeltmeleri, ikaz notları, planlar, kayıt takibi, oranlar,
   eşlemeler) her değişiklikte "veri\yedek" klasörüne yedeklenir.
-- Başka bir bilgisayara taşımak için: Ayarlar > Yedekleme > "Yedeği indir", diğer bilgisayarda "Yedekten geri
+- Başka bir bilgisayara taşımak için: Ayarlar > Şifre ve yedek > "Yedeği indir", diğer bilgisayarda "Yedekten geri
   yükle". Faturalar ve beyannameler XML dosyalarından yeniden okunur.
 - Programı kaldırmak için klasörü silmeniz yeterlidir.
 
 
-GİRİŞ ŞİFRESİ (ZORUNLU)
------------------------
+GİRİŞ ŞİFRESİ
+-------------
 - İlk açılışta bir giriş şifresi belirlemeniz istenir (zorunludur, kaldırılamaz); program her açılışta
-  şifre sorar. Şifreyi Ayarlar > Giriş şifresi bölümünden değiştirebilirsiniz.
+  şifre sorar. Şifreyi Ayarlar > Şifre ve yedek sekmesinden değiştirebilirsiniz.
 - Şifre programın ekranını korur. Veri tabanı dosyası şifrelenmez: bilgisayarın kendisi de parolayla korunmalıdır.
 - Şifreyi unutursanız: "program\veri" klasörüne "sifre_sifirla.txt" adlı boş bir dosya koyup programı yeniden açın;
   eski şifre kaldırılır ve yeni şifre belirlemeniz istenir. Verileriniz silinmez.
@@ -142,6 +150,35 @@ GÜVENLİK
 - Analizleri değiştiren elle işlemler (reddedildi / iptal, şube ve grup değişikliği, analiz dışı bırakma, ikaz durumu,
   yedekten geri yükleme vb.) Ayarlar > İşlem günlüğü'nde tarih ve Windows kullanıcı adıyla kayıtlıdır.
 - Excel dökümlerinde "=" ile başlayan metinler formül olarak değil düz metin olarak yazılır.
+
+
+PROGRAM GÜNCELLEME (yeni sürüm geldiğinde; verileriniz korunur)
+-------------------------------------------------------------
+1. Size gönderilen güncelleme dosyasını bilgisayara kaydedin (açmanız gerekmez). Her ürünün ayrı güncelleme paketi vardır;
+  adı ürünü söyler: "Okulist_<Ürün>_Guncelleme_V<sürüm>.zip" (ör. Okulist_Analiz_Guncelleme_V1.1.zip). Kurulu ürününüzün
+  paketini kurun.
+2. Ayarlar > Program güncelleme > dosyayı seçin > "Paketi denetle ve kuruluma hazırla". Program paketin bozulmadığını,
+  yalnız program dosyası içerdiğini ve kurulu sürümden yeni olduğunu denetler.
+3. Programı kapatıp yeniden açın (ağdan kullanımda önce herkes çıkar). Açılırken önce bütün verilerin kopyası alınır (veri\surum_yedekleri, son 3 kopya), değişen program dosyalarının eski hâli saklanır
+  (onceki_surum), sonra yeni sürüm kurulur. Bir sorun olursa program eski sürümle açılır; sonuç Ayarlar'da yazar.
+4. Veri tabanı yapısı değiştiyse yeni sürüm ilk açılışta veriyi adım adım yükseltir; bir adım tamamlanamazsa o adımın hiçbir
+  değişikliği kalmaz ve program açılmaz (veri önceki hâlinde). Eski bir sürümle yeni veri açılmaz.
+5. Sorun çıkarsa Ayarlar > Program güncelleme > "Önceki sürüme dön" (veri yapısı değişmediyse).
+Üst ürüne geçiş (ör. Okulist Analiz kurulu, Okulist Kayıt alındı): o ürünün güncelleme paketi aynı yolla kurulur; yeni
+bölümlerin dosyaları eklenir, veriler değişmez. Bölümler, modül anahtarı Ayarlar > Şifre ve yedek > Okulist modülleri'nden girilince açılır.
+Kurulu üründen daha alt bir ürünün paketi kurulmaz.
+Sürüm, kenar menünün altında yazar (V.1.0, V.1.1 …: her güncelleme ve hata düzeltmesi son rakamı, yeni bir modül ya da
+köklü değişiklik ilk rakamı artırır). Tam kurulum paketini (python klasörü olan) eski klasörün üzerine açmayın; yalnız
+"python" klasörü değişen büyük sürümlerde bu size ayrıca söylenir.
+
+
+YARDIM – SORU SOR
+-----------------
+Sol menünün sonundaki "Yardım – soru sor" sayfasında sorunuzu kendi cümlenizle yazın (örn. "yanlış girilen tahsilatı nasıl
+düzeltirim?"); program hazır yanıtlardan en yakın olanları gösterir ve ilgili sayfaya götüren düğmeyi verir. Yanıtlar rolünüze
+göre süzülür. Arama bu bilgisayarda yapılır; internet ve yapay zekâ kullanılmaz, hiçbir bilgi dışarı gönderilmez. Ekran görüntüsü
+okunmaz. Sorulan sorular (kullanıcı adı olmadan, yalnız rolle) kaydedilir; Yönetici aynı sayfanın altında hangi soruların
+sorulduğunu ve hangilerine yanıt bulunamadığını görür.
 
 
 SORUMLULUK
