@@ -270,5 +270,37 @@
       }
     ],
     "kaldirilan": []
+  },
+  "1.1.5": {
+    "tarih": "2026-12-22",
+    "eklenen": [
+      {
+        "metin": "Gider belgesi girişinde isteğe bağlı “Vade” kutusu: yazılırsa Ödeme takvimi o tarihi kullanır; boş bırakılırsa vade e-Fatura vadesinden, tedarikçinin vade gününden ya da belge tarihinden gelir.",
+        "duzey": 3
+      },
+      "Yardım sayfasında anlatım videolarının adresi: https://okulist360.github.io/Okulist-Analiz/"
+    ],
+    "degisen": [
+      "Giriş ekranından sonra, girişten önce açılmak istenen sayfaya gidilir (yetkiniz varsa; yoksa ana sayfa).",
+      "Şifreyle açılan Okulist Analiz'de de bir süre işlem yapılmazsa oturum kapanır; kapanmadan bir dakika önce uyarı ve “Devam et” düğmesi çıkar.",
+      "Ekran kitaplığının İngilizce yazıları (“Choose an option” gibi) sayfa açılırken bir an bile görünmez, baştan Türkçe gelir.",
+      {
+        "metin": "Tahsilat kaydedildikten sonra öğrenci seçimi ekranda da boşalır; “Sıradaki tahsilat için öğrenciyi seçin.” yazar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Bölüm eklendikten sonra “Önceki sürüme dön”, bölüm eklemeden önceki gerçek kuruluma döner ve ne yapıldığını söyler (“… bölümleri kaldırıldı, Okulist Analiz'e dönüldü”); hedefi kalmayan “Sunucu Başlat” kısayolu silinir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Gider belgeleri: “KDV indirilecek (191)” kutusu dar ekranlarda da tam okunur.",
+        "duzey": 3
+      },
+      {
+        "metin": "Nakil: öğrenci başka şubeye geçince şube raporlarında (ana sayfa, Tahsilat › Rapor, İndirim maliyeti, Bütçe – Gerçekleşen) nakilden önceki tahsilatlar ve geçmiş ayların tutarı önceki şubede kalır; sonraki aylar ve kalan alacak yeni şubede görünür. Öğrenci bugünkü şubesinde sayılır, eski şubede “Nakil giden” olarak ayrı görünür. Nakil onaylandığı gün geçerlidir; onay ekranında tarih yazar.",
+        "duzey": 1
+      }
+    ],
+    "kaldirilan": []
   }
 }

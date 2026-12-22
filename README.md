@@ -23,6 +23,8 @@ Aşağıdaki adımlar kaynak koddan çalıştırmak içindir.
 
 Kullanım kılavuzu: [program/OKUBENİ.txt](program/OKUBENİ.txt).
 
+Anlatım videoları: https://okulist360.github.io/Okulist-Analiz/
+
 ## Derleme ve testler
 
 ```

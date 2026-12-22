@@ -10,6 +10,7 @@ import yardim
 # Soru günlüğü kayit.db'de: kayıt bölümü yoksa (Okulist Analiz açık kopyası) günlük tutulmaz, arama ve yanıtlar aynen çalışır.
 kys = bolumler.yukle("kayit_sayfalar")
 kv = bolumler.kayit_vt()
+VIDEO_SITESI = "https://okulist360.github.io/Okulist-Analiz/"       # V.1.1.5: anlatım videoları (tek adres; tek tek video adresi yazılmaz)
 
 
 def _duzey():
@@ -112,6 +113,7 @@ def sayfa_yardim(ana, surum, durum, f):
             with st.expander(y["soru"]):
                 _yanit_goster(y, f"s{n}")
     st.caption("Ayrıntılı kılavuz: program klasöründeki OKUBENİ.txt. Sol menünün altındaki “Nasıl kullanılır, terimler” kutusunda kısa özet vardır.")
+    st.caption(f"Anlatım videoları: [{VIDEO_SITESI}]({VIDEO_SITESI})")      # yalnız tıklanabilir bağlantı; program ağa çıkmaz
     if acik and kys and izin_var("yonetim"):
         st.divider()
         _yonetici(ana)

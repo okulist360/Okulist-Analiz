@@ -50,6 +50,11 @@ ESKI_URUN_ILETISI = ("Bu paket programın eski adlı sürümüne (Gider Analizi 
 KURULU_LISTE = "kurulu_dosyalar.json"
 BEKLEYEN = "guncelleme_bekleyen"
 ONCEKI = "onceki_surum"
+# V.1.1.5 (sınama K-12): aynı sürümde bölüm eklenince ondan önceki geri dönüş bilgisi silinmez, yeni onceki_surum içinde bu adla saklanır;
+# bölüm ekleme geri alınınca yerine konur (asıl önceki sürüme dönüş imkânı korunur). TASINAN: taşıma sırasındaki geçici ad.
+ALT_ONCEKI = "onceki_kurulum"
+YONELME = {"Okulist Analiz": "'e", "Okulist Kayıt": "'a", "Okulist Kampüs": "'e", "Okulist Tam": "'a"}   # yönelme eki
+TASINAN = "onceki_surum_tasinan"
 GERI_AL_ISARETI = "geri_al_bekleyen"
 KURULUM_SURUYOR = "kurulum_suruyor"     # dosyalar değiştirilirken var; süreç ölürse açılışta önce onceki_surum geri konur
 SONUC = "guncelleme_sonucu.json"
@@ -62,7 +67,7 @@ YEDEK_EN_COK_GUN = 90         # güncelleme öncesi kopyalar en çok 90 gün (KV
 VERI_DOSYALARI = ("tutar_ornekleri.json",)
 SIFRE_AYARI = "giris_sifresi"          # veritabani.SIFRE_AYARI ile aynı (bu modül başlatıcıda tek başına çalışır; test eşitliği denetler)
 # Pakette olamayacak yerler: kullanıcı verisi, Python çalışma ortamı, güncellemenin kendi çalışma klasörleri
-YASAK_KOKLER = {"veri", "python", ".venv", BEKLEYEN, ONCEKI, "__pycache__", ".git"}
+YASAK_KOKLER = {"veri", "python", ".venv", BEKLEYEN, ONCEKI, TASINAN, "__pycache__", ".git"}
 IZINLI_UZANTILAR = {".py", ".ps1", ".bat", ".txt", ".json", ".csv", ".html", ".js", ".css", ".png", ".ico", ".jpg", ".jpeg", ".svg",
                     ".toml", ".onnx", ".md", ".mp4", ".wav", ".pdf", ".ttf", ".woff2", ".lnk", ""}
 EN_COK_DOSYA = 5000
@@ -568,6 +573,9 @@ def _yarim_kurulumu_geri_al(kurulum, veri, gunluk):
     Geri koyma da başarısız olursa işaret kalır (onceki_surum silinmez) ve istisna yukarı gider."""
     gunluk("Güncelleme: önceki kurulum yarıda kalmış – eski sürüm dosyaları geri konuyor")
     _onceki_geri_koy(kurulum, kurulum / ONCEKI)
+    if (kurulum / TASINAN).is_dir():        # bölüm ekleme yarıda kaldı: saklanan önceki geri dönüş bilgisi yerine konur (K-12)
+        shutil.rmtree(kurulum / ONCEKI, ignore_errors=True)
+        (kurulum / TASINAN).rename(kurulum / ONCEKI)
     (kurulum / KURULUM_SURUYOR).unlink(missing_ok=True)
     _sonuc_yaz(veri, durum="hata", eski=kurulu_surum(kurulum), yeni=None,
                mesaj="Önceki güncelleme yarıda kalmıştı (program kurulum sırasında kapandı); eski sürüm dosyaları geri kondu. Veriler korundu.")
@@ -617,7 +625,20 @@ def _bekleyeni_uygula(kurulum, veri, gunluk):
         onceki = kurulum / ONCEKI
         eski_liste = _liste_oku(kurulum / KURULU_LISTE)
         yeni_liste = {y: o for y, o in manifest["dosyalar"].items()}
-        _dosyalari_degistir(kurulum, kaynak, yeni_liste, eski_liste, onceki)
+        tasinan = kurulum / TASINAN
+        sakla = ekleme and (onceki / "bilgi.json").is_file() and (onceki / "vardi.json").is_file()
+        if sakla:          # bölüm ekleme: önceki sürüme dönüş bilgisi korunur (K-12)
+            shutil.rmtree(tasinan, ignore_errors=True)
+            onceki.rename(tasinan)
+        try:
+            _dosyalari_degistir(kurulum, kaynak, yeni_liste, eski_liste, onceki)
+        except Exception:
+            if sakla and tasinan.is_dir():
+                shutil.rmtree(onceki, ignore_errors=True)
+                tasinan.rename(onceki)
+            raise
+        if sakla:
+            tasinan.rename(onceki / ALT_ONCEKI)
         (onceki / "bilgi.json").write_text(json.dumps({"surum": eski, "yeni": manifest["surum"], "yapi": veri_yapilari(veri),
                                                        "zaman": datetime.now().isoformat(timespec="seconds")},
                                                       ensure_ascii=False), encoding="utf-8")
@@ -654,8 +675,9 @@ def geri_al_durumu(kurulum=KURULUM, veri=None):
                        "(veri korunur). Sorun varsa düzeltilmiş yeni bir güncelleme kurun.", bilgi.get("surum"))
     urun_ = _onceki_urun(kurulum, bilgi)
     if urun_:      # V.1.1.4 (sınama K-12): aynı sürümde bölüm eklemeden sonra geri dönüş, bölümleri kaldırıp önceki ürüne döner
-        return (True, f"Önceki kurulum: {surum_goster(bilgi.get('surum'))} {urun_} – bölüm eklemeden önceki hâl. Dönüşte eklenen bölümlerin "
-                      "dosyaları kaldırılır (veri yapısı değişmedi; veri kaybı olmaz).", bilgi.get("surum"))
+        return (True, f"Önceki kurulum: {surum_goster(bilgi.get('surum'))} {urun_} – bölüm eklemeden önceki hâl. Dönüşte "
+                      f"{URUN_ADLARI.get(kurulu_duzey(kurulum), 'eklenen')} bölümlerinin dosyaları kaldırılır, {urun_}{YONELME.get(urun_, '')} "
+                      "dönülür (veri yapısı değişmedi; veri kaybı olmaz).", bilgi.get("surum"))
     return True, f"Önceki sürüm: {surum_goster(bilgi.get('surum')) if bilgi.get('surum') else '?'} (veri yapısı değişmedi; dönüşte veri kaybı olmaz).", bilgi.get("surum")
 
 
@@ -684,6 +706,7 @@ def _geri_al(kurulum, veri, gunluk):
     tamam, aciklama, eski = geri_al_durumu(kurulum, veri)
     yeni = kurulu_surum(kurulum)
     urun_ = _onceki_urun(kurulum, _liste_oku(kurulum / ONCEKI / "bilgi.json") or {})
+    kaldirilan = URUN_ADLARI.get(kurulu_duzey(kurulum), "Eklenen")
     if not tamam:
         _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=aciklama)
         return
@@ -693,10 +716,18 @@ def _geri_al(kurulum, veri, gunluk):
     except Exception as e:
         _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=f"Önceki sürüme dönülemedi: {e}")
         return
-    shutil.rmtree(kurulum / ONCEKI, ignore_errors=True)
+    alt = kurulum / ONCEKI / ALT_ONCEKI
+    if alt.is_dir():          # bölüm eklemeden önceki geri dönüş bilgisi yerine konur (K-12)
+        tasinan = kurulum / TASINAN
+        shutil.rmtree(tasinan, ignore_errors=True)
+        alt.rename(tasinan)
+        shutil.rmtree(kurulum / ONCEKI, ignore_errors=True)
+        tasinan.rename(kurulum / ONCEKI)
+    else:
+        shutil.rmtree(kurulum / ONCEKI, ignore_errors=True)
     _sonuc_yaz(veri, durum="tamam", eski=yeni, yeni=eski,
-               mesaj=(f"Bölüm eklemeden önceki hâle ({surum_goster(eski)} {urun_}) dönüldü; eklenen bölümlerin dosyaları kaldırıldı. Veriler korundu."
-                      if urun_ else f"Önceki sürüme ({eski or '?'}) dönüldü. Veriler korundu."))
+               mesaj=(f"{kaldirilan} bölümleri kaldırıldı, {urun_}{YONELME.get(urun_, '')} dönüldü ({surum_goster(eski)}). Veriler korundu."
+                      if urun_ else f"Önceki sürüme ({surum_goster(eski) if eski else '?'}) dönüldü. Veriler korundu."))
     gunluk(f"Önceki sürüme dönüldü: {eski}")
 
 

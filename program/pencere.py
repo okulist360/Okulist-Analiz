@@ -10,6 +10,7 @@ yoksa program varsayılan tarayıcıda açılır.
 """
 
 import os
+import re
 import subprocess
 import sys
 import time
@@ -317,6 +318,16 @@ def _simge_ad(ad, uzanti):
         return KLASOR / f"simge.{uzanti}"
 
 
+def ceviri_betigini_koy(metin):
+    """V.1.1.5 (sınama T3-26): açılış sayfasının <head>'ine Türkçe çeviri betiği (ceviri.INDEX_JS) – İngilizce yazılar ilk çizimde Türkçe gelir.
+    Önceki betik (işaretler arası) yenisiyle değişir; <head> bulunamazsa metin aynen döner."""
+    import ceviri
+    temiz = re.sub(re.escape(ceviri.ISARET_BAS) + ".*?" + re.escape(ceviri.ISARET_SON), "", metin, flags=re.S)
+    if "</head>" not in temiz:
+        return metin
+    return temiz.replace("</head>", ceviri.INDEX_JS + "</head>", 1)
+
+
 def acilis_basligi(python, ad=None):
     """Program yüklenirken pencere başlığında altyapının adı (“Streamlit”) ve simgesi görünmesin (istek 26.11.2026):
     Streamlit'in açılış sayfasındaki (index.html) başlık programın adıyla, sekme simgesi (favicon.png) programın simgesiyle değiştirilir.
@@ -335,6 +346,7 @@ def acilis_basligi(python, ad=None):
         sayfa = statik / "index.html"
         eski = sayfa.read_text(encoding="utf-8")
         yeni = re.sub(r"<title>.*?</title>", f"<title>{html.escape(ad)}</title>", eski, count=1, flags=re.S)
+        yeni = ceviri_betigini_koy(yeni)
         if yeni != eski:
             sayfa.write_text(yeni, encoding="utf-8")
         png = _simge_ad(ad, "png")
@@ -465,6 +477,12 @@ def kisayol_olustur():
     if KOK != KLASOR and (KLASOR / "Sunucu_Baslat.bat").exists():      # ağdan kullanım yalnız Okulist Kayıt ve üstü (Analiz paketinde yok)
         betik += (f"Yaz (Join-Path {t(KOK)} {t(SUNUCU_KISAYOL_ADI)}) $py ({t(pencere)} + ' --sunucu') $simge "
                   "'Okulist – ağdan kullanım için sunucu' $true\n")
+    elif KOK != KLASOR:
+        # V.1.1.5 (sınama K-12): bölümler kaldırılınca (Analiz'e dönüş) hedefi kalmayan sunucu kısayolu silinir – yalnız bu kurulumun
+        # yazdığı kısayol (çalışma klasörü ve bağımsız değişkeni bu kurulumunki); kullanıcının başka kısayoluna dokunulmaz.
+        betik += (f"$y = Join-Path {t(KOK)} {t(SUNUCU_KISAYOL_ADI)}\n"
+                  f"if (Test-Path -LiteralPath $y) {{ $m = $k.CreateShortcut($y); if ($m.WorkingDirectory -eq {t(KLASOR)} -and "
+                  f"$m.Arguments -eq ({t(pencere)} + ' --sunucu')) {{ Remove-Item -LiteralPath $y }} }}\n")
     try:
         sonuc = subprocess.run(["powershell", "-NoProfile", "-Command", betik], capture_output=True, timeout=60,
                                creationflags=GIZLI)
@@ -479,9 +497,20 @@ def kisayol_olustur():
         pass        # kısayol oluşturulamasa da program açılır
 
 
+def _kisayol_izi():
+    """Kısayolları etkileyen kurulum bilgisi: ürün simgesi ve sunucu başlatıcısının varlığı."""
+    try:
+        return str(simge("ico")), (KLASOR / "Sunucu_Baslat.bat").exists()
+    except Exception:
+        return None
+
+
 def guncelleme_denetle():
     """Sunucu başlamadan: bekleyen güncelleme / önceki sürüme dönüş kurulur, sürüm değiştiyse önce veri yedeği alınır
-    (guncelleme.py; istek 26.11.2026). Hiçbir durumda başlatmayı durdurmaz."""
+    (guncelleme.py; istek 26.11.2026). Hiçbir durumda başlatmayı durdurmaz.
+    V.1.1.5 (sınama K-12): güncelleme bölüm ekleyip kaldırdıysa kısayollar güncelleme UYGULANDIKTAN SONRA yeniden yazılır (ağ kısayolu
+    bölüm eklendikten sonraki ilk açılışta oluşur, bölümler kaldırılınca silinir)."""
+    once = _kisayol_izi()
     def yaz(metin):
         try:
             with open(GUNLUK, "a", encoding="utf-8") as g:
@@ -494,6 +523,8 @@ def guncelleme_denetle():
         guncelleme.baslangicta_calistir(KLASOR, gunluk=yaz)
     except Exception as e:
         yaz(f"Güncelleme denetimi yapılamadı: {type(e).__name__}: {e}")
+    if _kisayol_izi() != once:
+        kisayol_olustur()
 
 
 def kilit_al(bilgi_penceresi=True):

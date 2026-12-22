@@ -34,7 +34,8 @@ BOLUMLER = {
 # Bölüme ait veri / şablon / klasörler (program klasörüne göre; açık kopyaya girmez). Yokluğu bölümü kapatmaz.
 BOLUM_VERILERI = {
     "kayit": ("ocr_windows.ps1", "Sunucu_Baslat.bat", "sablon/sozlesme_metni.txt", "sablon/meb_amblem.png", "sablon/tutar_ornekleri.json", "static/arka_plan_dunya.jpg",
-              "static/jsQR.js", "static/jsQR_LICENSE.txt", "modeller/", "kayit_ornek.py", "belge_ornek.py"),
+              "static/jsQR.js", "static/jsQR_LICENSE.txt", "modeller/", "kayit_ornek.py", "belge_ornek.py",
+              "yardim_ucretli.py"),        # ücretli bölümlerin yardım soru–yanıtları (V.1.1.5, sınama T3-13)
 }
 # Modül → bölüm (yukle ve dosya_bolumleri için). Bölüm verisindeki örnek veri kurucuları da o bölümün modülüdür.
 _MODUL_BOLUMU = {d[:-3]: b for kayit in (BOLUMLER, BOLUM_VERILERI) for b, dosyalar in kayit.items() for d in dosyalar if d.endswith(".py")}

@@ -7,6 +7,7 @@ import hashlib
 import html
 import io
 import os
+import re
 import secrets
 import time
 from datetime import date, datetime
@@ -109,6 +110,7 @@ import gorunum
 import gruplama as g
 import ikaz
 import bolumler
+import ceviri
 # Ücretli bölümler tek kayıttan (bolumler.py; Okulist Analiz açık kopyası 14.12.2026): dosyası varsa bugünkü gibi aynı sırada yüklenir,
 # yoksa None (kv için yer tutucu) – menüsü, sayfası ve ana sayfa kutuları hiç kurulmaz.
 kys = bolumler.yukle("kayit_sayfalar")
@@ -185,55 +187,7 @@ if _YARIM_ILK:
     st.stop()
 
 PROGRAM_ADI = _program_adi()
-TURKCE_JS = r"""<script>
-(function () {
-  // Ekran kitaplığından (Streamlit) gelen İngilizce yazıların Türkçesi. Yalnız görünen yazı değişir; davranış değişmez.
-  if (window.__trCeviri) return; window.__trCeviri = true;
-  var esler = [[/^Select all$/, "Tümünü seç"], [/^Choose an option$/, "Seçin"], [/^Choose options$/, "Seçin"],
-    [/^Drag and drop files? here$/, "Dosyayı buraya sürükleyin"], [/^Browse files$/, "Dosya seç"], [/^Upload$/, "Yükle"],
-    [/^Limit (.+) per file(.*)$/, "Dosya başına en çok $1$2"], [/^(\d+(?:\.\d+)?\s?[KMG]B) per file(.*)$/, "Dosya başına en çok $1$2"],
-    [/^Press Enter to apply$/, "Uygulamak için Enter'a basın"], [/^Press Enter to submit form$/, "Göndermek için Enter'a basın"],
-    // çok satırlı kutu (text_area): Streamlit "Press Ctrl+Enter …" (Mac'te ⌘) yazar – Ayarlar › modül anahtarı kutusunda İngilizce kalıyordu
-    [/^Press (Ctrl|⌘)\+Enter to apply$/, "Uygulamak için $1+Enter'a basın"], [/^Press (Ctrl|⌘)\+Enter to submit form$/, "Göndermek için $1+Enter'a basın"],
-    [/^Please fill out this cell\.?$/, "Bu hücre boş bırakılamaz."], [/^Add row$/, "Satır ekle"], [/^Delete row\(s\)$/, "Seçili satırları sil"],
-    [/^Show\/hide columns$/, "Sütunları göster / gizle"], [/^Download as CSV$/, "CSV olarak indir"],
-    [/^No results$/, "Sonuç yok"], [/^No options to select\.?$/, "Seçenek yok"], [/^Clear all$/, "Tümünü temizle"],
-    [/^Show password$/, "Şifreyi göster"], [/^Hide password$/, "Şifreyi gizle"], [/^Help for (.+)$/, "$1 için yardım"],
-    [/^Skip to main content$/, "Ana içeriğe geç"], [/^Help$/, "Yardım"], [/^Collapse sidebar$/, "Kenar çubuğunu daralt"],
-    [/^Expand sidebar$/, "Kenar çubuğunu genişlet"], [/^Copy to clipboard$/, "Panoya kopyala"],
-    [/^Show data$/, "Veriyi göster"], [/^Download as PNG$/, "PNG olarak indir"], [/^Download as SVG$/, "SVG olarak indir"],
-    [/^Download as CSV$/, "CSV olarak indir"], [/^Copy Vega-Lite spec$/, "Grafik tanımını kopyala"], [/^Fullscreen$/, "Tam ekran"],
-    [/^Close fullscreen$/, "Tam ekrandan çık"], [/^Search$/, "Ara"], [/^Main menu$/, "Ana menü"], [/^Open$/, "Aç"],
-    [/^Clear value$/, "Temizle"], [/^Close$/, "Kapat"],
-    // V.1.1.4 (sınama T3-24 / T3-26): tarih kutusu, çoklu seçim, yetkisiz / bulunmayan sayfa penceresi
-    [/^Choose (?:a )?date$/, "Tarih seçin"], [/^Choose date, selected date is (.+)$/, "Tarih seçin (seçili: $1)"],
-    [/^Remove (.+)$/, "$1 kaldır"], [/^Page not found$/, "Sayfa açılamadı"],
-    [/^The page that you have requested does not seem to exist\.? ?Running the app's main page\.?$/, "Bu sayfa yok ya da görme yetkiniz yok; ana sayfa açıldı."],
-    [/^You have requested page .+ but no corresponding file was found.*$/, "Bu sayfa yok ya da görme yetkiniz yok; ana sayfa açıldı."]];
-  function cevir(m) { for (var i = 0; i < esler.length; i++) { if (esler[i][0].test(m)) return m.replace(esler[i][0], esler[i][1]); } return null; }
-  function isle(kok) {
-    var y = document.createTreeWalker(kok, NodeFilter.SHOW_TEXT, null), n, t;
-    while ((n = y.nextNode())) { t = cevir(n.nodeValue.trim()); if (t !== null) n.nodeValue = t; }
-    (kok.querySelectorAll ? kok.querySelectorAll('input[placeholder],[aria-label]') : []).forEach(function (e) {
-      var p = e.getAttribute('placeholder'); if (p) { var c = cevir(p); if (c !== null) e.setAttribute('placeholder', c); }
-      var a = e.getAttribute('aria-label'); if (a) { var d = cevir(a); if (d !== null) e.setAttribute('aria-label', d); }
-    });
-    // Şifre kutusundaki göz düğmesi Tab sırasından çıkar: Tab doğrudan sonraki kutuya geçer (kayit_sayfalar SIFRE_FORMU notu, 14.12.2026)
-    // Formdaki “?” yardım simgeleri de Tab sırasında değil (şifre değiştirme: Tab bir sonraki kutuya gider)
-    // Yeniden sınama (14.12.2026, gerçek Edge): tabindex özniteliği olmayan düğme öğesi de seçilir (yorumda HTML etiketi yazmayın: st.html betiği atar); formun içindeki bütün yardım düğmeleri
-    (kok.querySelectorAll ? kok.querySelectorAll('[data-testid="stTextInputRootElement"] button, '
-        + '[data-testid="stForm"] [data-testid="stTooltipIcon"] button, [data-testid="stForm"] [data-testid="stTooltipIcon"] [role="button"], '
-        + '[data-testid="stForm"] [data-testid="stTooltipIcon"] [tabindex], [data-testid="stForm"] [data-testid="stTooltipHoverTarget"] button, '
-        + '[data-testid="stForm"] [data-testid="stTooltipHoverTarget"] [tabindex]') : []).forEach(function (b) {
-      if (b.tabIndex !== -1) b.tabIndex = -1; });
-  }
-  var bekliyor = false;
-  new MutationObserver(function () { if (bekliyor) return; bekliyor = true;
-    requestAnimationFrame(function () { bekliyor = false; isle(document.body); }); })
-    .observe(document.body, {childList: true, subtree: true, characterData: true});
-  isle(document.body);
-})();
-</script>"""
+TURKCE_JS = ceviri.TURKCE_JS
 
 # Okulist simgeleri (onay 14.12.2026): halkanın dolu parça sayısı ürünü gösterir – Analiz 1, Kayıt 2, Kampüs 3, Tam 4 (modul.simge_yolu)
 SIMGE_ANALIZ = modul.simge_yolu(0, "png")
@@ -5100,9 +5054,30 @@ tum_birimler = vt.birimler(con)
 
 # ---- isteğe bağlı giriş şifresi (Ayarlar › Giriş şifresi). Oturum, program kapanana kadar geçerli bir çerezle tanınır;
 # böylece sağ tıkla açılan fatura penceresi şifreyi yeniden sormaz. Çerezdeki değer rastgeledir, şifreyle ilgisi yoktur.
+def istenen_sayfayi_hatirla():
+    """V.1.1.5 (sınama F-25, K-10): giriş / şifre / lisans ekranı açılırken adres çubuğundaki sayfa adını saklar; girişten sonra kullanıcı
+    o sayfaya gider (yetkisi varsa). Yalnız sayfa adı (küçük harf, rakam, tire) alınır: sorgu dizesi ve başka hiçbir bilgi saklanmaz."""
+    if "_istenen_sayfa" in st.session_state:
+        return
+    try:
+        from urllib.parse import urlsplit
+        ad = urlsplit(st.context.url or "").path.rstrip("/").rsplit("/", 1)[-1]
+    except Exception:
+        ad = ""
+    st.session_state["_istenen_sayfa"] = ad if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", ad or "") else ""
+
+
 @st.cache_resource
 def _acik_oturumlar():
     return set()
+
+
+@st.cache_resource
+def _analiz_oturum_zamani():
+    return {}          # V.1.1.5 (sınama T3-28): Okulist Analiz oturum anahtarı → son işlem zamanı (sunucu tarafı hareketsizlik sınırı)
+
+
+ANALIZ_BOSTA_DAKIKA = 15       # Okulist Analiz'de hareketsizlik kilidi: Kayıt'ın varsayılan süresi (oturum_bosta_dakika); sunucu sınırı iki katı
 
 
 @st.cache_resource
@@ -5124,20 +5099,9 @@ def _nabiz():
         o["nabiz"] = time.time()
 
 
-def oturum_bekcisi():
-    """Giriş yapılmış her sayfada: yaşam işareti + hareketsizlikte kilit (tarayıcıda fare / klavye izlenir)."""
-    st.session_state["oturum_sozlugu"] = _kullanici_oturumlari()      # yöneticinin “Açık oturumlar” listesi için
-    anahtar_ = st.session_state.get("kullanici_anahtari")
-    if anahtar_ and anahtar_ not in _kullanici_oturumlari():      # yönetici “Açık oturumlar”dan bu oturumu kapattıysa
-        for a_ in ("kullanici", "kullanici_anahtari"):
-            st.session_state.pop(a_, None)
-        st.rerun()
-    _nabiz()
-    kc = kv.baglan()
-    try:
-        bosta = kv.ayar_sayi(kc, "oturum_bosta_dakika", 15)
-    finally:
-        kc.close()
+def bosta_kilidi(bosta):
+    """Tarayıcıda hareketsizlik kilidi: `bosta` dakika fare / klavye hareketi yoksa sayfa mab_kilit işaretiyle yenilenir, sunucu oturumu
+    kapatır. Kayıt oturumu (oturum_bekcisi) ve V.1.1.5'ten (sınama T3-28) şifreyle açılan Okulist Analiz oturumu aynı betiği kullanır."""
     # V.1.1.4 (sınama F-23): kilitten 1 dakika önce uyarı ve “Devam et” (sayacı sıfırlar); süre ve sunucu kuralı aynı
     st.html("<script>(function(){ window.__mabSure = %d; if (window.__mabBosta) return; window.__mabBosta = true; var son = Date.now();"
             "var uyari = null; function kapat(){ if (uyari) { uyari.remove(); uyari = null; } }"
@@ -5167,6 +5131,23 @@ def oturum_bekcisi():
             " if (g > s) { kilitte = true; document.cookie = 'mab_kilit=1; path=/; SameSite=Strict'; location.reload(); }"
             " else if (s > 60000 && g > s - 60000) { goster(); } else { kapat(); } }, 1000); })();</script>" % int(bosta * 60000),
             unsafe_allow_javascript=True)
+
+
+def oturum_bekcisi():
+    """Giriş yapılmış her sayfada: yaşam işareti + hareketsizlikte kilit (tarayıcıda fare / klavye izlenir)."""
+    st.session_state["oturum_sozlugu"] = _kullanici_oturumlari()      # yöneticinin “Açık oturumlar” listesi için
+    anahtar_ = st.session_state.get("kullanici_anahtari")
+    if anahtar_ and anahtar_ not in _kullanici_oturumlari():      # yönetici “Açık oturumlar”dan bu oturumu kapattıysa
+        for a_ in ("kullanici", "kullanici_anahtari"):
+            st.session_state.pop(a_, None)
+        st.rerun()
+    _nabiz()
+    kc = kv.baglan()
+    try:
+        bosta = kv.ayar_sayi(kc, "oturum_bosta_dakika", 15)
+    finally:
+        kc.close()
+    bosta_kilidi(bosta)
 
 
 def kullanici_girisi():
@@ -5236,6 +5217,7 @@ def kullanici_girisi():
             return
     st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'] { display: none !important; }"
                 "</style>", unsafe_allow_html=True)
+    istenen_sayfayi_hatirla()
     _, orta, _ = st.columns([1, 1.2, 1])
     with orta:
         ana_logo()
@@ -5308,6 +5290,7 @@ def ilk_sifre_formu():
     """Okulist Analiz'in ilk açılışı (ya da sıfırlama dosyasından sonra): giriş şifresi belirlenmeden program açılmaz."""
     st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'] { display: none !important; }"
                 "</style>", unsafe_allow_html=True)
+    istenen_sayfayi_hatirla()
     _, orta, _ = st.columns([1, 1.6, 1])
     with orta:
         ana_logo()
@@ -5329,8 +5312,9 @@ def ilk_sifre_formu():
                 vt.sifre_ayarla(con, s1)
                 anahtar = secrets.token_urlsafe(24)
                 _acik_oturumlar().add(anahtar)
+                _analiz_oturum_zamani()[anahtar] = time.time()
                 st.session_state["giris_tamam"] = True
-                st.session_state["giris_cerezi"] = anahtar
+                st.session_state["giris_cerezi"] = st.session_state["giris_anahtari"] = anahtar
                 st.rerun()
         st.caption("Şifreyi unutursanız programın “veri” klasörüne “sifre_sifirla.txt” adlı boş bir dosya koyup programı yeniden açın; yeni şifre "
                    "belirlemeniz istenir.")
@@ -5348,6 +5332,7 @@ def lisans_denetimi():
         return
     st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'] { display: none !important; }"
                 "</style>", unsafe_allow_html=True)
+    istenen_sayfayi_hatirla()
     _, orta, _ = st.columns([1, 2.4, 1])
     with orta:
         ana_logo()
@@ -5370,14 +5355,44 @@ def giris_denetimi():
         _acik_oturumlar().clear()
         st.session_state.pop("giris_tamam", None)
         st.warning("Şifre sıfırlama dosyası bulundu: eski giriş şifresi kaldırıldı. Yeni şifreyi belirleyin.")
-    if st.session_state.get("giris_tamam") or st.context.cookies.get("mab_oturum") in _acik_oturumlar():
+    # V.1.1.5 (sınama T3-28): şifreyle açılan oturuma da hareketsizlik kilidi (Kayıt'taki gibi: tarayıcıda 15 dk, 1 dk önce uyarı ve
+    # “Devam et”; sunucuda iki katı). Kilitle yenilenen sayfada oturum kapanır, şifre yeniden sorulur.
+    acik, zaman, simdi_ = _acik_oturumlar(), _analiz_oturum_zamani(), time.time()
+    for a_, son_ in list(zaman.items()):
+        if simdi_ - son_ >= ANALIZ_BOSTA_DAKIKA * 120:
+            zaman.pop(a_, None)
+            acik.discard(a_)
+    cerez = st.context.cookies.get("mab_oturum")
+    kilitlendi = False
+    if st.context.cookies.get("mab_kilit") == "1" and not st.session_state.get("kilit_islendi"):
+        st.session_state["kilit_islendi"] = True
+        for a_ in (cerez, st.session_state.pop("giris_anahtari", None)):
+            acik.discard(a_)
+            zaman.pop(a_, None)
+        st.session_state.pop("giris_tamam", None)
+        st.html("<script>document.cookie = 'mab_kilit=; path=/; max-age=0; SameSite=Strict';"
+                "document.cookie = 'mab_oturum=; path=/; max-age=0; SameSite=Strict';</script>", unsafe_allow_javascript=True)
+        kilitlendi, cerez = True, None
+    oturum_ = st.session_state.get("giris_anahtari")
+    if oturum_ and oturum_ not in acik:        # sunucu sınırı doldu (ya da şifre sıfırlandı): bu oturum da kapanır
+        st.session_state.pop("giris_tamam", None)
+        st.session_state.pop("giris_anahtari", None)
+        kilitlendi = kilitlendi or not vt.sifre_sifirlama_dosyasi(con)
+        zaman.pop(oturum_, None)
+    anahtar_ = next((a_ for a_ in (st.session_state.get("giris_anahtari"), cerez) if a_ and a_ in acik), None)
+    if st.session_state.get("giris_tamam") or anahtar_:
         st.session_state["giris_tamam"] = True
+        if anahtar_:
+            st.session_state["giris_anahtari"] = anahtar_
+            zaman[anahtar_] = simdi_
+            bosta_kilidi(ANALIZ_BOSTA_DAKIKA)
         return
     if not vt.sifre_var(con):
         # Okulist Analiz (karar 14.12.2026): ilk girişte şifre zorunludur, kaldırılamaz
         ilk_sifre_formu()
     st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'] { display: none !important; }"
                 "</style>", unsafe_allow_html=True)
+    istenen_sayfayi_hatirla()
     _, orta, _ = st.columns([1, 1.2, 1])
     with orta:
         ana_logo()
@@ -5385,12 +5400,15 @@ def giris_denetimi():
         with st.form("giris_formu"):
             sifre = st.text_input("Şifre", type="password", key="giris_sifre_kutusu")
             gonder = st.form_submit_button("Giriş", type="primary")
+        if kilitlendi:
+            st.info("Bir süre işlem yapılmadığı için oturum kapatıldı. Devam etmek için şifrenizi yeniden girin.")
         if gonder:
             if vt.sifre_dogrula(con, sifre):
                 anahtar = secrets.token_urlsafe(24)
                 _acik_oturumlar().add(anahtar)
+                _analiz_oturum_zamani()[anahtar] = time.time()
                 st.session_state["giris_tamam"] = True
-                st.session_state["giris_cerezi"] = anahtar
+                st.session_state["giris_cerezi"] = st.session_state["giris_anahtari"] = anahtar
                 st.rerun()
             time.sleep(1.5)          # deneme-yanılmayı yavaşlatır
             st.error("Şifre yanlış.")
@@ -5454,7 +5472,7 @@ _CEREZ_YERI_K, _CEREZ_YERI_O = st.empty(), st.empty()
 if st.session_state.get("kullanici_cerezi"):
     # Yük testi (26.11.2026): girişten sonra açılış sayfasına geçilecekse (destek → Ürün satışı) bu çalışma yarıda kesilir ve çerez
     # tarayıcıya hiç yazılmıyordu – sayfa yenilenince şifre isteniyordu. Geçiş bekliyorsa çerez geçilen sayfada yeniden yazılır.
-    _cerez = (st.session_state["kullanici_cerezi"] if st.session_state.get("_acilis_sayfasi")
+    _cerez = (st.session_state["kullanici_cerezi"] if st.session_state.get("_acilis_sayfasi") or st.session_state.get("_istenen_sayfa")
               else st.session_state.pop("kullanici_cerezi"))
     _CEREZ_YERI_K.html(f"<script>document.cookie = 'mab_kullanici={_cerez}; path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '');</script>",
                        unsafe_allow_javascript=True)
@@ -5466,7 +5484,9 @@ if KAYIT_ACIK:
     except Exception:       # yedek alınamasa da program açılır
         pass
 if st.session_state.get("giris_cerezi"):      # girişten sonraki ilk çizimde çerez tarayıcıya yazılır
-    _CEREZ_YERI_O.html(f"<script>document.cookie = 'mab_oturum={st.session_state.pop('giris_cerezi')}; path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '');</script>",
+    # istenen sayfaya geçilecekse (F-25) bu çalışma yarıda kesilir: çerez geçilen sayfada yeniden yazılsın diye silinmez
+    _ocerez = (st.session_state["giris_cerezi"] if st.session_state.get("_istenen_sayfa") else st.session_state.pop("giris_cerezi"))
+    _CEREZ_YERI_O.html(f"<script>document.cookie = 'mab_oturum={_ocerez}; path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : '');</script>",
                        unsafe_allow_javascript=True)
 
 # Sol menü: st.navigation (gizli) + bölüm başlıklı st.page_link listesi. Sayfa fonksiyonları aynen çalışır.
@@ -5621,8 +5641,18 @@ SAYFA = {anahtar: st.Page(_sayfa_calistirici(anahtar, fonk), title=ad, icon=simg
          for _, ogeler in MENU for anahtar, ad, simge, fonk, adres in ogeler}
 st.session_state["kayit_sayfalar"] = SAYFA                            # ana sayfadaki özetin kısayolları için
 st.session_state["kayit_sayfa_tahsilat"] = SAYFA.get("tahsilat")     # sözleşme ayrıntısındaki “tahsilat gir” kısayolu için
-if st.session_state.pop("_acilis_sayfasi", False) and VARSAYILAN_SAYFA != "ana" and VARSAYILAN_SAYFA in SAYFA:
-    st.switch_page(SAYFA[VARSAYILAN_SAYFA])
+# Girişten sonra (V.1.1.5, sınama F-25 / K-10): giriş ekranı açılırken istenen sayfa, kullanıcının menüsünde varsa o açılır; yoksa role göre
+# açılış sayfası. İstenen sayfa yalnız adres çubuğundaki sayfa adıdır (istenen_sayfayi_hatirla).
+_istenen = st.session_state.pop("_istenen_sayfa", "")
+_acilis = st.session_state.pop("_acilis_sayfasi", False)
+_hedef = next((s for s in SAYFA.values() if _istenen and s.url_path == _istenen), None)
+if _hedef is None and _acilis and VARSAYILAN_SAYFA != "ana" and VARSAYILAN_SAYFA in SAYFA:
+    _hedef = SAYFA[VARSAYILAN_SAYFA]
+if _hedef is not None:
+    st.switch_page(_hedef)
+if _istenen:                  # geçiş yok: bu çalışmada yazılmış çerezler bekletilmez
+    st.session_state.pop("kullanici_cerezi", None)
+    st.session_state.pop("giris_cerezi", None)
 # Menüde görünmeyen sayfa: tablolarda fatura satırına sağ tıklanınca ayrı pencerede açılır
 if ANALIZ_YETKISI:
     SAYFA["fatura_ayrinti"] = st.Page(_sayfa_calistirici("fatura_ayrinti", sayfa_fatura_ayrinti), title="Fatura ayrıntısı",
