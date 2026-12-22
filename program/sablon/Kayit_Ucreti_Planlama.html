@@ -791,7 +791,7 @@ const Engine = (function () {
       const katBy = (i) => { const [y, m] = donemAyi(BY, i); return ayKat(P, BY, y, m); };
       const G = []; let kalanBaz = 0, kalanTah = 0;
       for (let i = 0; i < 12; i++) {
-        if (a.yeni) G.push(a.yeniTop / 12);
+        if (a.yeni) G.push(i < n ? a.bu[i] : a.yeniOrt);     // yeni kalem: netleşen aylar aynen, kalan aylara onların ortalaması (yıla oranlama)
         else if (i < n) G.push(a.bu[i]);
         else if (a.tek) G.push(0);
         else { const t = a.gecen[i] * katBu(i) * etBu; G.push(t); kalanBaz += a.gecen[i]; kalanTah += t; }
@@ -838,7 +838,7 @@ const Engine = (function () {
           const ga = aylikDizi(fk.gecenAylik) || Array(12).fill(0), ba = aylikDizi(fk.buAylik) || Array(12).fill(0);
           const gecen = olcekle(olcekle(ga, 0, n, o.D), n, 12, o.kalan), bu = olcekle(ba, 0, n, o.E);
           const yeni = o.C === 0 && o.E > 0 && n > 0 && o.buyumeKaynak !== 'tek_seferlik';
-          a = { n, gecen, bu, tek: o.buyumeKaynak === 'tek_seferlik', yeni, yeniTop: yeni ? o.E * 12 / n : 0 };
+          a = { n, gecen, bu, tek: o.buyumeKaynak === 'tek_seferlik', yeni, yeniOrt: yeni ? o.E / n : 0 };
           if (a.tek) o.buyumeKaynak = 'tek_seferlik'; else if (yeni) o.buyumeKaynak = 'yeni'; else o.buyumeKaynak = 'endeks';
         } else {
           o.kaynak = elle ? 'elle' : (mz ? 'mizan' : 'bos');
@@ -851,7 +851,7 @@ const Engine = (function () {
           // mizan / ayrıntılı giriş: Eylül–Kasım (3 ay) gerçekleşen, geçen yılın kalan 9 ayı eşit; Ağustos sütunları artık kullanılmaz
           const gecen = Array(12).fill(0).map((_, i) => (i < 3 ? D / 3 : o.kalan / 9)), bu = Array(12).fill(0).map((_, i) => (i < 3 ? E / 3 : 0));
           const yeni = C === 0 && E > 0;
-          a = { n: 3, gecen, bu, tek: false, yeni, yeniTop: E * 4 };
+          a = { n: 3, gecen, bu, tek: false, yeni, yeniOrt: E / 3 };
           o.buyumeKaynak = yeni ? 'yeni' : 'endeks';
         }
         endeksIg(o, r, a);

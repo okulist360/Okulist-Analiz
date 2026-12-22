@@ -321,6 +321,13 @@ def _esles(a, b):
     return n >= 4 and a[:max(4, n - 2)] == b[:max(4, n - 2)] or a == b
 
 
+_e("Ekranı koyu (gece) görünümüne nasıl alırım?",
+   "**Ayarlar › Görünüm › Renk düzeni**'nden **Koyu**'yu seçin; sayfa bir kez yenilenir ve bütün ekranlar koyu zeminle açılır. Seçim yalnız "
+   "sizin hesabınız için saklanır (girişsiz Okulist Analiz'de bu kurulum için); başka bir kullanıcının görünümü değişmez. Ayarlar'a giremeyen "
+   "rollerde aynı seçim **Şifremi değiştir** sayfasındadır. Açık'a dönmek için aynı yerden **Açık**'ı seçin. Word, PDF ve Excel çıktıları, "
+   "sözleşme, makbuz, Luca dosyası, yazdırma görünümü ve indirilen Kayıt Ücreti Planlama dosyası her zaman açık zeminlidir.",
+   kelimeler="koyu tema karanlik gece gorunum renk duzeni siyah zemin acik tema goz yorgunlugu dark mode", sira=176)
+
 # Ücretli bölümlerin yanıtları ayrı dosyada (V.1.1.5, sınama T3-13): Okulist Analiz kurulumunda / açık kopyada yoktur; burada yalnız
 # Analiz'de de görünen yanıtlar durur (düzey 0'da gösterilenlerin tamamı). Dosya varsa yanıtlar eklenir ve ortak sıraya dizilir.
 try:

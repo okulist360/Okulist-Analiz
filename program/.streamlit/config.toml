@@ -28,3 +28,15 @@ linkColor = "#1F4E79"
 
 [theme.sidebar]
 backgroundColor = "#EEF2F6"
+
+# Koyu görünüm (V.1.1.6; Ayarlar › Görünüm › Renk düzeni). Açık görünüm yukarıdaki [theme] değerleridir, değişmedi; seçim tarayıcının
+# Streamlit tema kaydına programca yazılır (tema.py) – tarayıcının / işletim sisteminin koyu tercihi kullanılmaz.
+[theme.dark]
+primaryColor = "#4A8FD4"
+backgroundColor = "#0E1117"
+secondaryBackgroundColor = "#1A1F28"
+textColor = "#E6EAF0"
+linkColor = "#9CC3E8"
+
+[theme.dark.sidebar]
+backgroundColor = "#161A22"

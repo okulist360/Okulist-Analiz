@@ -473,13 +473,14 @@ input[type=password]::-ms-reveal, input::-ms-clear {{ display: none; }}   /* Edg
 """
 
 
-def _katman(yogunluk):
-    """Desenin üstüne konan açık renk katman: yoğunluk % görünür kalsın diye (1 − yoğunluk) örtücü."""
+def _katman(yogunluk, koyu=False):
+    """Desenin üstüne konan açık renk katman: yoğunluk % görünür kalsın diye (1 − yoğunluk) örtücü. Koyu görünümde koyu katman."""
     ortu = round(1 - _sinirla(yogunluk) / 100, 3)
-    return f"linear-gradient(rgba(248, 250, 252, {ortu}), rgba(248, 250, 252, {ortu}))"
+    r = "14, 17, 23" if koyu else "248, 250, 252"
+    return f"linear-gradient(rgba({r}, {ortu}), rgba({r}, {ortu}))"
 
 
-def arka_plan_css(desen, yogunluk, saydamlik=VARSAYILAN_SAYDAMLIK):
+def arka_plan_css(desen, yogunluk, saydamlik=VARSAYILAN_SAYDAMLIK, koyu=False):
     """Seçilen arka planın CSS'i ('' = arka plan yok). İçerik yarı saydam beyaz bir sayfanın üstündedir; saydamlik (%)
     büyüdükçe arka plan sayfanın içinden de görünür. Tablolar, kutular ve kartlar kendi beyaz zeminlerinde kalır."""
     opak = round(1 - _saydamlik(saydamlik) / 100, 3)
@@ -497,8 +498,8 @@ def arka_plan_css(desen, yogunluk, saydamlik=VARSAYILAN_SAYDAMLIK):
         return ""
     return f"""
 [data-testid="stAppViewContainer"] {{
-    background-color: #f8fafc;
-    background-image: {_katman(yogunluk)}, url("{uri}");
+    background-color: {"#0e1117" if koyu else "#f8fafc"};
+    background-image: {_katman(yogunluk, koyu)}, url("{uri}");
     background-size: auto, {boyut};
     background-repeat: repeat, {tekrar};
     background-position: center center;
@@ -506,7 +507,7 @@ def arka_plan_css(desen, yogunluk, saydamlik=VARSAYILAN_SAYDAMLIK):
 }}
 [data-testid="stHeader"] {{ background: transparent; }}
 [data-testid="stMainBlockContainer"], .block-container {{
-    background: rgba(255, 255, 255, {opak});
+    background: rgba({"14, 17, 23" if koyu else "255, 255, 255"}, {opak});
     border-radius: 14px;
     box-shadow: 0 1px 4px rgba(15, 23, 42, .06);
     margin-top: 2.6rem;        /* üstteki menü düğmesine yer (grafiker incelemesi, 22.11.2026: boşluk yaklaşık yarıya indi) */

@@ -302,5 +302,15 @@
       }
     ],
     "kaldirilan": []
+  },
+  "1.1.6": {
+    "tarih": "2026-12-22",
+    "eklenen": [
+      "Ayarlar › Görünüm › Renk düzeni: ekranlar isteğe göre koyu zeminle açılabilir (Açık / Koyu; seçim her kullanıcının kendi hesabında saklanır). Word, PDF, Excel çıktıları ve yazdırma görünümü her zaman açık zeminlidir."
+    ],
+    "degisen": [
+      "Kayıt Ücreti Planlama › İşletme Giderleri: geçen yıl gideri olmayan kalemde netleşen aylar olduğu gibi kalır, kalan aylar onların ortalamasıyla tamamlanır (yıllık toplam aynı; bütçe yılı tahmini ay ay enflasyonla)."
+    ],
+    "kaldirilan": []
   }
 }

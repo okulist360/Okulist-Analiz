@@ -107,6 +107,7 @@ import fatura_gorunum
 import fatura_parser
 import secici
 import gorunum
+import tema
 import gruplama as g
 import ikaz
 import bolumler
@@ -214,10 +215,7 @@ _acilis_basligi_bir_kez(PROGRAM_ADI)
 # Okulist logoları (17.12.2026, seçim): kenar menüsünün üstünde ve ana sayfanın başında kurulu ürünün logosu, giriş ve lisans
 # ekranında sloganlı ana logo; temaya göre açık / koyu zemin sürümü. Logo dosyası yoksa yazılı ada / simgeye dönülür (modul.logo_yolu).
 def _koyu_tema():
-    try:
-        return getattr(getattr(st.context, "theme", None), "type", None) == "dark"
-    except Exception:          # noqa: BLE001 – eski Streamlit / bağlam yok
-        return False
+    return tema.koyu_mu()          # V.1.1.6: Ayarlar › Görünüm'deki seçim (tarayıcı tercihi değil)
 
 
 def ana_logo(genislik=320):
@@ -492,7 +490,7 @@ def renk_olcegi(mevcut, tum_gruplar, vurgu=None):
     ek = iter(g.EK_RENKLER * 10)
     harita = {ad: g.RENKLER.get(ad) or next(ek) for ad in tum_gruplar}
     alan = [ad for ad in tum_gruplar if ad in set(mevcut)]
-    return alt.Scale(domain=alan, range=[harita[x] if vurgu is None or x in vurgu else SOLUK for x in alan])
+    return alt.Scale(domain=alan, range=[tema.seri(harita[x]) if vurgu is None or x in vurgu else SOLUK for x in alan])
 
 
 def donem_etiketi(k):
@@ -1317,7 +1315,7 @@ def sayfa_harcama(con, surum, durum, f):
                 y=y, x=alt.X("tutar:Q", title=f"Tutar ({be})", axis=EKSEN),
                 color=alt.Color("grup:N", scale=renk_olcegi(cizim["grup"], tum, vurgu=set(cizim["grup"].head(8))), legend=None),
                 tooltip=ipucu),
-            alt.Chart(cizim).mark_text(align="right", baseline="middle", dx=-8, fontSize=12, color="#4a5563",
+            alt.Chart(cizim).mark_text(align="right", baseline="middle", dx=-8, fontSize=12, color=tema.renk("#4a5563", "#c3cbd6"),
                                        cursor="pointer").encode(y=y, x=alt.value(0), text="etiket:N", tooltip=ipucu),
         ).add_params(secim_grup).properties(height=max(160, 26 * len(cizim) + 40)),
         width="stretch", on_select="rerun", selection_mode="grup", key=f"harcama_grup_grafik|{yil}|{f}")
@@ -1726,7 +1724,7 @@ def sayfa_firma(con, surum, durum, f):
                         legend=alt.Legend(orient="bottom", title=None, columns=3, labelLimit=220)),
         order=alt.Order("tutar:Q", sort="descending"),
         tooltip=ipucu + [alt.Tooltip("grup:N", title="Grup"), "Tutar:N"])
-    adlar = alt.Chart(ilk50).mark_text(align="right", baseline="middle", dx=-8, fontSize=11.5, color="#4a5563",
+    adlar = alt.Chart(ilk50).mark_text(align="right", baseline="middle", dx=-8, fontSize=11.5, color=tema.renk("#4a5563", "#c3cbd6"),
                                        cursor="pointer").encode(y=y, x=alt.value(0), text="Firma:N", tooltip=ipucu)
     olay = st.altair_chart(
         alt.layer(satir_alani, sutunlar, adlar).add_params(secim_firma).properties(height=max(200, 26 * len(sira) + 90)),
@@ -3035,7 +3033,7 @@ def personel_analiz(con, kurumlar, f):
     st.altair_chart(alt.Chart(a.assign(Ay=a["ay"].map(satis.ay_adi))).mark_bar().encode(
         x=alt.X("Ay:N", sort=[satis.ay_adi(x) for x in aylar], title=None, axis=alt.Axis(labelAngle=0)),
         y=alt.Y("sum(maliyet):Q", title="Maliyet (TL)", axis=EKSEN),
-        color=alt.Color("grup:N", scale=alt.Scale(domain=muhtasar.GRUPLAR, range=["#1F4E79", "#9DB4CC", "#E0A100"]),
+        color=alt.Color("grup:N", scale=alt.Scale(domain=muhtasar.GRUPLAR, range=[tema.seri("#1F4E79"), "#9DB4CC", "#E0A100"]),
                         legend=alt.Legend(orient="bottom", title=None)),
         tooltip=["Ay:N", "grup:N", "birim:N", alt.Tooltip("sum(maliyet):Q", format=",.0f")]).properties(height=260), width="stretch")
     st.subheader("Şube ve grup")
@@ -3283,7 +3281,7 @@ def kayit_takip_bolumu(con, birim, donem, plan):
                             + [{"Tarih": x["tarih"], "Kayıt": x["kayit"], "Tür": "Gerçekleşen"} for x in butce_takip.kayitlar(con, birim, donem)])
     st.altair_chart(alt.Chart(noktalar).mark_line(point=True).encode(
         x=alt.X("Tarih:T", title=None, axis=alt.Axis(format="%d.%m.%Y")), y=alt.Y("Kayıt:Q", title="Birikimli kesin kayıt"),
-        color=alt.Color("Tür:N", scale=alt.Scale(domain=["Plana göre beklenen", "Gerçekleşen"], range=["#9DB4CC", "#1F4E79"]),
+        color=alt.Color("Tür:N", scale=alt.Scale(domain=["Plana göre beklenen", "Gerçekleşen"], range=["#9DB4CC", tema.seri("#1F4E79")]),
                         legend=alt.Legend(orient="bottom", title=None))).properties(height=240), width="stretch")
     with st.expander("Girilen kayıt sayıları"):
         for x in reversed(butce_takip.kayitlar(con, birim, donem)):
@@ -3482,7 +3480,7 @@ def sayfa_butce_takip(con, surum, durum, f):
         st.altair_chart(alt.Chart(aylik).mark_bar().encode(
             x=alt.X("Ay:N", sort=[satis.ay_adi(a) for a in k["aylar"]], title=None, axis=alt.Axis(labelAngle=0)),
             xOffset="Tür:N", y=alt.Y("Tutar:Q", title="Gider (TL)", axis=EKSEN),
-            color=alt.Color("Tür:N", scale=alt.Scale(domain=["Plan", "Gerçekleşen"], range=["#9DB4CC", "#1F4E79"]),
+            color=alt.Color("Tür:N", scale=alt.Scale(domain=["Plan", "Gerçekleşen"], range=["#9DB4CC", tema.seri("#1F4E79")]),
                             legend=alt.Legend(orient="bottom", title=None)),
             tooltip=["Ay:N", "Tür:N", alt.Tooltip("Tutar:Q", format=",.0f")]).properties(height=260), width="stretch")
 
@@ -4579,6 +4577,7 @@ def guncelleme_bolumu(con):
 def gorunum_bolumu(con):
     """Ayarlar > Görünüm: arka plan deseni / kendi görseli ve görünürlüğü."""
     st.subheader("Görünüm", anchor="gorunum")
+    tema.secim_kutusu(KULLANICI if KAYIT_ACIK else None)
     st.caption("Sayfaların arkasındaki desen ya da görsel. Seçim hemen uygulanır.",
                help="İçerik beyaz bir sayfanın üstündedir. Belirginlik arka planın ne kadar koyu olacağını, saydamlık sayfanın arkasını ne kadar "
                     "göstereceğini ayarlar. Seçim yedeğe girer; kendi görseliniz girmez (yalnız bu bilgisayarda, “veri\\gorunum” klasöründe durur).")
@@ -4610,8 +4609,8 @@ def gorunum_bolumu(con):
                 st.button(gorunum.DESEN_ADLARI[anahtar], key=gorunum.kutu_anahtari("m" if modul else "g", anahtar), width="stretch",
                           help=gorunum.DESEN_ADLARI[anahtar] + (" (seçili)" if anahtar == mevcut["desen"] else ""),
                           on_click=kutu_sec, args=(anahtar, modul, on + "desen"))
-                st.markdown(f'<div style="font-size:.75rem;color:#5b6470;text-align:center;margin-top:-.4rem;'
-                            f'{"font-weight:700;color:" + gorunum.LACIVERT if anahtar == mevcut["desen"] else ""}">'
+                st.markdown(f'<div style="font-size:.75rem;color:{tema.renk("#5b6470", "#a9b4c2")};text-align:center;margin-top:-.4rem;'
+                            f'{"font-weight:700;color:" + tema.renk(gorunum.LACIVERT, "#9cc3e8") if anahtar == mevcut["desen"] else ""}">'
                             f'{gorunum.DESEN_ADLARI[anahtar]}</div>', unsafe_allow_html=True)
         k1, k2 = st.columns([2, 3])
         if st.session_state.get(on + "desen") not in secenekler:
@@ -4852,7 +4851,7 @@ def son_12_ay_grafigi(oz, be, grup_sayisi=5):
     gr["Pay"] = [f"%{(t / toplam[a] * 100):.0f}" if toplam.get(a) else "" for a, t in zip(gr["ay"], gr["tutar"])]
     gr["sira"] = gr["Grup"].map({x: i for i, x in enumerate(sira)})
     ek = iter(g.EK_RENKLER * 10)
-    renk = alt.Scale(domain=sira, range=[SOLUK if x == "Diğer" else (g.RENKLER.get(x) or next(ek)) for x in sira])
+    renk = alt.Scale(domain=sira, range=[SOLUK if x == "Diğer" else tema.seri(g.RENKLER.get(x) or next(ek)) for x in sira])
     x = alt.X("Ay:N", sort=[etiket[a] for a in aylar], title=None, axis=alt.Axis(labelAngle=0))
 
     ay_df = pd.DataFrame({"ay": aylar, "Ay": [etiket[a] for a in aylar], "tutar": [toplam[a] for a in aylar],
@@ -4870,19 +4869,19 @@ def son_12_ay_grafigi(oz, be, grup_sayisi=5):
         order=alt.Order("sira:Q"),
         tooltip=[alt.Tooltip("Ay:N"), alt.Tooltip("Grup:N"), alt.Tooltip("Tutar:N", title=be), alt.Tooltip("Pay:N", title="Ayın içindeki payı"),
                  alt.Tooltip("Ay toplamı:N")])]
-    katmanlar.append(alt.Chart(ay_df).mark_text(dy=-8, fontSize=11, color="#334155").encode(
+    katmanlar.append(alt.Chart(ay_df).mark_text(dy=-8, fontSize=11, color=tema.renk("#334155", "#d5dce5")).encode(
         x=x, y=alt.Y("tutar:Q"), text="etiket:N", tooltip=ipucu_ay))
     gecen_df = ay_df.dropna(subset=["gecen"])
     if not gecen_df.empty:
-        katmanlar.append(alt.Chart(gecen_df).mark_line(color="#475569", strokeDash=[4, 3], strokeWidth=1.5,
-                                                       point=alt.OverlayMarkDef(color="#475569", size=30)).encode(
+        katmanlar.append(alt.Chart(gecen_df).mark_line(color=tema.renk("#475569", "#9aa6b5"), strokeDash=[4, 3], strokeWidth=1.5,
+                                                       point=alt.OverlayMarkDef(color=tema.renk("#475569", "#9aa6b5"), size=30)).encode(
             x=x, y=alt.Y("gecen:Q"), tooltip=ipucu_ay))
     dolu = [t for t in toplam.values() if t]
     ortalama = sum(dolu) / len(dolu) if dolu else 0
     if ortalama:
         ort_df = pd.DataFrame({"y": [ortalama], "etiket": [f"Ortalama {kisa_tutar(ortalama)}"]})
-        katmanlar.append(alt.Chart(ort_df).mark_rule(color="#1F4E79", strokeDash=[6, 4], strokeWidth=1).encode(y="y:Q"))
-        katmanlar.append(alt.Chart(ort_df).mark_text(align="left", dx=4, dy=-6, fontSize=11, color="#1F4E79").encode(
+        katmanlar.append(alt.Chart(ort_df).mark_rule(color=tema.renk("#1F4E79", "#9cc3e8"), strokeDash=[6, 4], strokeWidth=1).encode(y="y:Q"))
+        katmanlar.append(alt.Chart(ort_df).mark_text(align="left", dx=4, dy=-6, fontSize=11, color=tema.renk("#1F4E79", "#9cc3e8")).encode(
             y="y:Q", text="etiket:N", x=alt.value(0)))
     st.altair_chart(alt.layer(*katmanlar).properties(height=320), width="stretch")
 
@@ -5441,11 +5440,14 @@ if MODUL_ACIK and YEREL_ERISIM and not st.session_state.get("giris_iste") and no
 # Arka plan: Okulist modülleri açıkken ayrı seçim (varsayılan Dünya görseli, belirginlik %20, saydamlık %10); giriş ekranında da görünür
 gorunum.varsayilanlari_bir_kez_uygula(con)
 _gorunum = gorunum.ayarlar(con, modul=KAYIT_ACIK)
-_arka_plan = gorunum.arka_plan_css(_gorunum["desen"], _gorunum["yogunluk"], _gorunum["saydamlik"])
+_arka_plan = gorunum.arka_plan_css(_gorunum["desen"], _gorunum["yogunluk"], _gorunum["saydamlik"], koyu=tema.tarayici_koyu())
 if _arka_plan:
     st.markdown(f"<style>{_arka_plan}</style>", unsafe_allow_html=True)
+# Koyu görünüm (V.1.1.6): tarayıcı koyu çiziyorsa programın sabit açık renkleri çevrilir; Açık'ta hiçbir şey eklenmez
+if tema.css_katmani():
+    st.markdown(f"<style>{tema.css_katmani()}</style>", unsafe_allow_html=True)
 # Türkçeleştirme ve şifre kutusu göz düğmesinin Tab dışı kalması giriş / ilk şifre ekranlarında da (onlar st.stop eder; sınama 14.12.2026)
-st.html(TURKCE_JS, unsafe_allow_javascript=True)
+st.html(TURKCE_JS + tema.OTOMATIK_JS, unsafe_allow_javascript=True)      # + varsayılan Açık (V.1.1.6; işletim sistemi koyuysa)
 # Yarım kurulum: uyarı lisans ve giriş ekranlarından ÖNCE görünür; eksik dosya varken ilk açılış akışı (lisans kabulü,
 # ilk şifre) başlamaz – eksik kurulum yanlışlıkla “Okulist Analiz” olarak ilk kez kurulmuş sayılmasın
 _YARIM_BOLUMLER = bolumler.yarim_bolumler()
@@ -5465,6 +5467,8 @@ if _YARIM_BOLUMLER and (lisans.sorulmali(con, modul.etkin_durum()["duzey"], yere
 lisans_denetimi()
 giris_denetimi()
 KULLANICI = st.session_state.get("kullanici") if KAYIT_ACIK else None
+# Açık / Koyu (V.1.1.6): girişli kipte kullanıcının, kullanıcısız kipte kurulumun seçimi; tarayıcı farklı çiziyorsa bir kez yenilenir
+tema.uygula(con, KULLANICI if KAYIT_ACIK else None, bilinen=bool(KULLANICI) or not KAYIT_ACIK)
 # tarayıcı sınaması (14.12.2026): çerez betikleri her çalıştırmada var olan sabit yerlere yazılır. Önceden betik öğesi yalnız girişten
 # sonraki ilk çizimde vardı; sonraki çalıştırmada kalkınca altındaki bütün öğelerin sırası kayıyor, sayfa baştan kuruluyor ve yazılan
 # kutudan odak düşüyordu (Kullanıcılar ve roller'de Tab "Çıkış"a gidiyordu).

@@ -98,6 +98,21 @@ kontrol("Adres listesi yüklü: 81 il, il → ilçe → mahalle / köy ve posta 
         len(_il) == 81 and _ilce and _yer and len(_yer[0][1]) == 5, (len(_il), len(_ilce), _yer[:1]))
 kontrol("Meslek kodu listesi yüklü: kod resmî adıyla gösterilir", bool(muhtasar.meslek_adi("2341.04")) and len(muhtasar.meslek_adlari()) > 7000,
         len(muhtasar.meslek_adlari()))
+# Koyu görünüm (V.1.1.6): kullanıcısız kipte kurulumun seçimi; Koyu seçiliyken de sayfalar hatasız açılır, Ayarlar'da seçim kutusu durur
+import tema  # noqa: E402
+import veritabani as vt  # noqa: E402
+_c = vt.baglan()
+tema.kaydet(_c, tema.KOYU)
+_c.close()
+for s in ("ana-sayfa", "harcama", "ayarlar"):
+    at = ac(s)
+    kontrol(f"Koyu görünüm seçiliyken sayfa hatasız açılır: {s}", not at.exception and at.session_state["_tema_koyu"] is True,
+            [str(e.value)[:400] for e in at.exception])
+    if s == "ayarlar":
+        kontrol("Ayarlar › Görünüm'de Açık / Koyu seçimi var, Koyu seçili", any(r.label == "Renk düzeni" and r.value == tema.KOYU for r in at.radio))
+_c = vt.baglan()
+tema.kaydet(_c, tema.ACIK)
+_c.close()
 yuklenen = sorted(m for m in sys.modules if m in UCRETLI)
 kontrol("Hiçbir ücretli modül yüklenmedi", not yuklenen, yuklenen)
 
