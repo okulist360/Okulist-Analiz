@@ -454,6 +454,10 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     kurum_kalem_sayisi, pencere (('YYYY-AA', 'YYYY-AA') son 12 ay – enflasyon önerisi kurum_buyume'nin penceresi), ayni_pencere (beklenen gider
     büyümesinin bu dönem ayları), kurum_ayni_ay (kurum geneli aynı ay büyümesi), kapsam (geçen dönemin aynı ayları var mı).
 
+    Eksik geçmiş (V.1.1.7, R-8): geçen dönemin hiç faturası olmayan ayı sıfır sayılmaz; kalemin eldeki aylarının ortalamasıyla tamamlanır
+    (gecen_aylik, gecen_ayni, gecen_kalan, gecen_donem tamamlanmış tutardır). Kalemin büyümesi yalnız iki dönemde de elde olan aylardan ölçülür.
+    eksik_aylar, eldeki_ay, eksik_metin ekranda ve planlamada gösterilir. Geçen dönemin hiç ayı yoksa tamamlama yapılmaz.
+
     Kurum geneli büyüme yalnız düzenli kalemlerin (kendi büyümesi ölçülebilen ve olağan aralıktaki) toplamından
     hesaplanır; enflasyon önerisi olarak da gösterilir (fiyat artışını miktar değişiminden ayırmaz)."""
     from datetime import date as _date
@@ -468,7 +472,8 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     enf = enflasyon_orani(con) if oran is False else oran
     sonuc = {"tablo": pd.DataFrame(columns=sutunlar), "kesim": kesim, "gercek_aylar": gercek_aylar,
              "tahmin_aylar": aylar[n:], "kurum_buyume": None, "kurum_kalem_sayisi": 0, "pencere": None,
-             "kapsam": False, "kurum_ayni_ay": None, "ayni_pencere": None, "enflasyon": enf}
+             "kapsam": False, "kurum_ayni_ay": None, "ayni_pencere": None, "enflasyon": enf,
+             "eksik_aylar": [], "eldeki_ay": 0, "eksik_metin": ""}
     _yil = lambda a: int(a[:4])                     # noqa: E731
     katlar = [ay_kat(lambda _y: enf, _yil(a), int(a[5:7])) for a in aylar] if enf is not None else None
     if not kesim:
@@ -482,6 +487,16 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     kapsam = bool(ilk) and ilk[:7] <= gecen_aylar[0] and n > 0              # geçen dönemin aynı ayları faturalarda var mı
     sonuc["kapsam"] = kapsam
     kapsam24 = bool(ilk) and ilk[:7] <= w0[0]
+    dolu = {r[0] for r in con.execute("SELECT DISTINCT substr(tarih, 1, 7) FROM faturalar WHERE birim = ? AND tarih >= ? AND tarih < ?",
+                                      [birim, f"{gecen_aylar[0]}-01", f"{_ay_ekle(gecen_aylar[-1], 1)}-01"])}
+    # kesim ayından sonrası eksik değil, henüz gelmemiş aydır (geçen dönemin sonu bu dönem başlamadan bakıldığında)
+    eksik = [a for a in gecen_aylar if a not in dolu and a <= kesim] if dolu else []
+    eldeki = [a for a in gecen_aylar if a in dolu and a <= kesim]
+    if eksik and eldeki:
+        sonuc["eksik_aylar"], sonuc["eldeki_ay"] = eksik, len(eldeki)
+        sonuc["eksik_metin"] = f"Geçen dönemin {len(eksik)} ayı eksik; tutar eldeki {len(eldeki)} ayın ortalamasıyla tamamlandı"
+    else:
+        eksik = []
     bas, son = min(gecen_aylar[0], w0[0]), max(aylar[-1], kesim)
     df = pd.read_sql_query(
         "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
@@ -502,11 +517,19 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
         gercek = float(d.loc[d["ay"].isin(gercek_aylar), "tutar"].sum())
         gecen_ayni = float(d.loc[d["ay"].isin(gecen_aylar[:n]), "tutar"].sum())
         gecen_kalan = float(d.loc[d["ay"].isin(gecen_aylar[n:]), "tutar"].sum())
+        olculen, gercek_olculen = gecen_ayni, gercek          # büyüme yalnız iki dönemde de faturası olan aylardan
+        n_olcum = n
+        if eksik:
+            ort = (gecen_ayni + gecen_kalan) / len(eldeki)
+            gecen_ayni += ort * sum(a in eksik for a in gecen_aylar[:n])
+            gecen_kalan += ort * sum(a in eksik for a in gecen_aylar[n:])
+            ortak = [b for a, b in zip(gecen_aylar[:n], aylar[:n]) if a not in eksik]
+            gercek_olculen, n_olcum = float(d.loc[d["ay"].isin(ortak), "tutar"].sum()), len(ortak)
         if abs(gercek) < 0.005 and abs(gecen_ayni + gecen_kalan) < 0.005:
             continue
-        t1, t0 = gercek, gecen_ayni
+        t1, t0 = gercek_olculen, olculen
         s1, s0 = int(d["ay"].isin(gercek_aylar).sum()), int(d["ay"].isin(gecen_aylar[:n]).sum())
-        kalem = t1 / t0 - 1 if n > 0 and t0 > 0 and t1 > 0 and min(s1, s0) >= AYNI_AY_EN_AZ_SATIR * n else None
+        kalem = t1 / t0 - 1 if n_olcum > 0 and t0 > 0 and t1 > 0 and min(s1, s0) >= AYNI_AY_EN_AZ_SATIR * n_olcum else None
         u1, u0 = float(d.loc[d["ay"].between(*w1), "tutar"].sum()), float(d.loc[d["ay"].between(*w0), "tutar"].sum())
         v1, v0 = int(d["ay"].between(*w1).sum()), int(d["ay"].between(*w0).sum())
         yillik = u1 / u0 - 1 if kapsam24 and u0 > 0 and u1 > 0 and min(v1, v0) >= TAHMIN_EN_AZ_SATIR else None
@@ -526,6 +549,7 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     kayit = []
     for kod, ad, d, gercek, gecen_ayni, gecen_kalan, t1, t0, kalem in on:
         gecen_donem = gecen_ayni + gecen_kalan
+        ort = float(d.loc[d["ay"].isin(eldeki), "tutar"].sum()) / len(eldeki) if eksik else 0.0          # eksik ayın yerine konan tutar
         if abs(gecen_donem) < 0.005 and gercek > 0 and n > 0:
             # Karar 28.11.2026: geçmişi olmayan kalem gerçekleşen aylardan YALNIZ BİRİNDE görüldüyse (tek seferlik olabilir)
             # yıllığa çarpılmaz, beklenen = gerçekleşen. Toplamda tek gerçekleşen ay varsa (n = 1) yıla oranlama sürer, yine işaretlenir.
@@ -542,7 +566,7 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
         elif katlar is not None:
             # enflasyon endeksi (planlamanın endeksIg'si, pay = 0): kalan her ay = geçen dönemin aynı ayı × ay_kat
             _ay_g = d.groupby("ay")["tutar"].sum()
-            kalan_tah = sum(float(_ay_g.get(gecen_aylar[i], 0.0)) * katlar[i] for i in range(n, 12))
+            kalan_tah = sum((ort if gecen_aylar[i] in eksik else float(_ay_g.get(gecen_aylar[i], 0.0))) * katlar[i] for i in range(n, 12))
             buyume, kaynak = enf, "enflasyon"
             beklenen = gercek + kalan_tah
         else:
@@ -555,11 +579,11 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
             beklenen = gercek + gecen_kalan * (1 + (buyume or 0.0))
         # Eylül–Aralık payı (karar 26.11.2026, B yöntemi): bütçe yılının Ocak sonrası aylarına sonraki yılın enflasyonu
         # uygulanır; kalemin geçen dönemdeki aylık dağılımı kullanılır (ör. ısınma gideri kışın yoğun)
-        ea = float(d.loc[d["ay"].isin(gecen_aylar[:4]), "tutar"].sum())
+        ea = float(d.loc[d["ay"].isin(gecen_aylar[:4]), "tutar"].sum()) + ort * sum(a in eksik for a in gecen_aylar[:4])
         ea_pay = round(min(1.0, max(0.0, ea / gecen_donem)), 4) if gecen_donem > 0.005 and ea >= 0 else None
         # aylık tutarlar (17.12.2026, planlamanın endeks yöntemi): geçen dönemin 12 ayı ve bu dönemin gerçekleşen ayları (Eylül … Ağustos)
         _ay = d.groupby("ay")["tutar"].sum()
-        gecen_aylik = [round(float(_ay.get(a, 0.0)), 2) for a in gecen_aylar]
+        gecen_aylik = [round(ort if a in eksik else float(_ay.get(a, 0.0)), 2) for a in gecen_aylar]
         bu_aylik = [round(float(_ay.get(a, 0.0)), 2) if a in gercek_aylar else 0.0 for a in aylar]
         kayit.append({"kod": kod, "hesap_adi": ad, "gecen_donem": round(gecen_donem, 2), "eylul_aralik_pay": ea_pay,
                       "gecen_aylik": gecen_aylik, "bu_aylik": bu_aylik,

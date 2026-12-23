@@ -23,8 +23,8 @@ setTimeout(() => {
   ok([h1, h2, r1, r2, tot].every((e) => cs(e, 'position') === 'sticky'), 'başlık, satır ve toplam satırında iki sütun da sticky');
   ok(cs(r1, 'left') === '0px' || cs(r1, 'left') === '0', 'birinci sütun left 0: ' + cs(r1, 'left'));
   const bitisik = (n) => ['width', 'min-width', 'max-width'].every((p) => cs(r1, p) === n && cs(h1, p) === n) && cs(r2, 'left') === n && cs(h2, 'left') === n && cs(tot, 'left') === n;
-  ok(bitisik('42px'), `ikinci sütunun left değeri birinci sütunun genişliğine eşit: left ${cs(r2, 'left')} = genişlik ${cs(r1, 'width')}`);
-  ok(cs(t, '--pc1') === '42px', 'varsayılan --pc1 42px');
+  ok(bitisik('56px'), `ikinci sütunun left değeri birinci sütunun genişliğine eşit: left ${cs(r2, 'left')} = genişlik ${cs(r1, 'width')}`);
+  ok(cs(t, '--pc1') === '56px', 'varsayılan --pc1 56px');
   ok(+cs(h2, 'z-index') > +cs(r2, 'z-index') && +cs(h2, 'z-index') > 2, `sabit başlık hücresi dikey kaydırmada üstte (z ${cs(h2, 'z-index')} > ${cs(r2, 'z-index')}; başlık satırı 2)`);
   ok(cs(r2, 'background-color') !== '' && cs(r2, 'background-color') !== 'transparent' && cs(r2, 'background-color') !== 'rgba(0, 0, 0, 0)', 'sabit hücre opak: ' + cs(r2, 'background-color'));
   // ekranda gerçek genişlik: birinci sütun 50 px ölçülürse ikinci sütun 50 px'ten başlar

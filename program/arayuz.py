@@ -8,6 +8,7 @@
 import html
 import re
 import threading
+from datetime import date as _date, datetime as _datetime
 
 import pandas as pd
 import streamlit as st
@@ -560,8 +561,123 @@ HATA_ILETISI = ("Bu sayfa açılırken beklenmeyen bir hata oluştu. Verileriniz
                 "geri dönün. Sorun sürerse program klasöründeki Sistem\\veri\\program.log dosyasıyla destek hattına bildirin.")
 
 
+# ---- ortak tarih kutusu (V.1.1.7, R-1)
+# Streamlit'te sınır dışı yazılan gün sunucuya hiç gitmiyor: kutu kızarıyor, kayıt kutunun son geçerli gününe yapılıyordu. Kutuya sınır
+# verilmez; ekranda yazan gün her zaman sunucuya gelir, sınır burada denetlenir. Sınır dışı gün varken bu sayfada kayıt yapılmaz.
+_TARIH_ALT, _TARIH_UST = _date(1, 1, 1), _date(9999, 12, 31)
+_TARIH_ENGEL = "_tarih_engeli"
+
+
+def _gun_yaz(t):
+    return f"{t.day:02d}.{t.month:02d}.{t.year:04d}"
+
+
+def _on_yil(t, yon):
+    """Sınır verilmeyen kutunun sınırı: başlangıç gününden 10 yıl öncesi / sonrası (Streamlit'in kendi kuralı)."""
+    try:
+        return t.replace(year=t.year + 10 * yon)
+    except ValueError:          # 29 Şubat
+        return t.replace(year=t.year + 10 * yon, day=28)
+
+
+def tarih_siniri_iletisi(etiket, gun, en_erken, en_gec):
+    """Sınır dışı günün Türkçe iletisi; gün sınırlar içindeyse None."""
+    if gun is None or (en_erken <= gun <= en_gec):
+        return None
+    ad = md_kacis(str(etiket or "Tarih").rstrip(" *"))
+    ne = f"en geç {_gun_yaz(en_gec)} olabilir" if gun > en_gec else f"en erken {_gun_yaz(en_erken)} olabilir"
+    return f"“{ad}” kutusunda {_gun_yaz(gun)} yazıyor; bu tarih {ne}. Tarihi düzeltin; düzeltilene kadar kayıt yapılmaz."
+
+
+def tarih_engeli():
+    """Bu sayfada sınır dışı gün yazan tarih kutusu varsa iletisi, yoksa None. Kaydetme bununla durur (kys.dene ve kendi düğmesiyle
+    kaydeden yerler)."""
+    d = st.session_state.get(_TARIH_ENGEL) or {}
+    return " ".join(dict.fromkeys(d.values())) or None
+
+
+def tarih_engelini_sifirla():
+    """Sayfa baştan çizilirken (app.py): listeye yalnız bu çizimdeki kutular yazılır."""
+    st.session_state.pop(_TARIH_ENGEL, None)
+
+
+def _tarih_kutusu(asil):
+    def date_input(self, label, value="today", min_value=None, max_value=None, key=None, *a, **k):
+        bugun = _date.today()
+        gun = lambda x: None if x is None else bugun if x == "today" else x.date() if isinstance(x, _datetime) else x
+        verilen = [gun(x) for x in value] if isinstance(value, (list, tuple)) else [gun(value)]
+        baslar = [x for x in verilen if x is not None] or [bugun]
+        alt_, ust_ = gun(min_value) or _on_yil(min(baslar), -1), gun(max_value) or _on_yil(max(baslar), 1)
+        sonuc = asil(self, label, value, _TARIH_ALT, _TARIH_UST, key, *a, **k)      # sıra Streamlit'in imzasındaki gibi
+        gunler = list(sonuc) if isinstance(sonuc, (list, tuple)) else [sonuc]
+        iletiler = [] if k.get("disabled") else [m for m in (tarih_siniri_iletisi(label, x, alt_, ust_) for x in gunler) if m]
+        engel, ad = dict(st.session_state.get(_TARIH_ENGEL) or {}), key or label
+        if iletiler:
+            self.error(iletiler[0])
+            engel[ad] = iletiler[0]
+            st.session_state[_TARIH_ENGEL] = engel
+        elif ad in engel:
+            del engel[ad]
+            st.session_state[_TARIH_ENGEL] = engel
+        if not iletiler:
+            return sonuc
+        gunler = [None if x is None else min(max(x, alt_), ust_) for x in gunler]        # sayfa hesabı bozulmasın; kayıt zaten durur
+        return tuple(gunler) if isinstance(sonuc, (list, tuple)) else gunler[0]
+    return date_input
+
+
+# Yarım tarih (gün / ay / yıl eksik ya da yıl dört hane değil) sunucuya gitmez; kutudan çıkınca önceki gün geri gelir. Kaydet'e doğrudan
+# basılırsa ekranda yarım tarih dururken önceki güne kayıt olurdu: düğme basışı durdurulur ve ne yapılacağı yazılır.
+TARIH_JS = """<script>
+(function () {
+  if (window.__mabTarih) return; window.__mabTarih = true;
+  var KUTU = '[data-testid="stDateInputField"]', dolu = null, durdur = 0;
+  function parca(k) { return Array.prototype.slice.call(k.querySelectorAll('[role="spinbutton"]')); }
+  function bos(p) { return !p.hasAttribute('aria-valuenow') || p.hasAttribute('data-placeholder') || p.getAttribute('aria-valuetext') === 'Empty'; }
+  function metin(k) { return parca(k).map(function (p) { return p.textContent; }).join('.'); }
+  function yarim(k) {
+    var ps = parca(k); if (!ps.length) return false;
+    var b = ps.filter(bos).length;
+    if (b === ps.length) return !!(dolu && dolu.kutu === k && !dolu.silinir);
+    if (b) return true;
+    return ps.some(function (p) { return p.getAttribute('data-type') === 'year' && +p.getAttribute('aria-valuenow') < 1000; });
+  }
+  function yaz(k, m) {
+    var e = document.getElementById('mab-tarih-uyari');
+    if (!e) { e = document.createElement('div'); e.id = 'mab-tarih-uyari'; e.setAttribute('role', 'alert');
+      e.style.cssText = 'position:fixed;z-index:100001;max-width:340px;background:#fdecea;border:1px solid #c62828;border-radius:8px;padding:10px 14px;' +
+        'font:14px sans-serif;color:#7f1d1d;box-shadow:0 4px 16px rgba(0,0,0,.18)'; document.body.appendChild(e); }
+    var r = k.getBoundingClientRect(); e.textContent = m;
+    e.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 356)) + 'px';
+    e.style.top = Math.max(8, r.top - e.offsetHeight - 8) + 'px';
+    clearTimeout(e.__z); e.__z = setTimeout(function () { e.remove(); }, 8000);
+  }
+  document.addEventListener('focusin', function (o) {
+    var k = o.target.closest && o.target.closest(KUTU);
+    if (k && (!dolu || dolu.kutu !== k)) dolu = parca(k).some(bos) ? null : { kutu: k, metin: metin(k), silinir: !!k.querySelector('[data-testid="stDateInputClearButton"]') };
+  }, true);
+  document.addEventListener('focusout', function (o) {
+    var k = o.target.closest && o.target.closest(KUTU);
+    if (!k || (o.relatedTarget && k.contains(o.relatedTarget))) return;
+    var y = yarim(k), d = dolu; dolu = null;
+    if (y) yaz(k, d && d.kutu === k ? 'Tarih tam yazılmadı; önceki gün (' + d.metin + ') geri geldi. Gün, ay ve yılı (dört hane) yazın.'
+                                    : 'Tarih tam yazılmadı. Gün, ay ve yılı (dört hane) yazın.');
+  }, true);
+  function dugme(o) {
+    var b = o.target.closest && o.target.closest('button'); if (!b || b.getAttribute('role') === 'tab') return;
+    if (Date.now() < durdur) { o.preventDefault(); o.stopImmediatePropagation(); return; }
+    var k = document.activeElement && document.activeElement.closest && document.activeElement.closest(KUTU);
+    if (!k || k.contains(b) || b.closest('[data-testid="stDateInputCalendar"]') || !yarim(k)) return;
+    o.preventDefault(); o.stopImmediatePropagation(); durdur = Date.now() + 700;
+    yaz(k, 'Tarih tam yazılmadı: işlem yapılmadı. Gün, ay ve yılı (dört hane) yazıp yeniden basın.');
+  }
+  ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchstart', 'click'].forEach(function (t) { document.addEventListener(t, dugme, { capture: true, passive: false }); });
+})();
+</script>"""
+
+
 def kur():
-    """st.dataframe ve st.caption'a ortak kuralları uygular. Yama bir kez yapılır."""
+    """st.dataframe, st.caption ve st.date_input'a ortak kuralları uygular. Yama bir kez yapılır."""
     global _kuruldu
     if _kuruldu:
         return
@@ -589,8 +705,9 @@ def kur():
         return yazi(self, body, *a, **k)
 
     DeltaGenerator.dataframe, DeltaGenerator.caption = dataframe, caption
+    DeltaGenerator.date_input = _tarih_kutusu(DeltaGenerator.date_input)
     # st.dataframe / st.caption modül yüklenirken bağlanmış yöntemlerdir; yeni tanıma yeniden bağlanır
-    st.dataframe, st.caption = st._main.dataframe, st._main.caption
+    st.dataframe, st.caption, st.date_input = st._main.dataframe, st._main.caption, st._main.date_input
 
 
 CSS = """

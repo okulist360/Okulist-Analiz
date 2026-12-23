@@ -63,6 +63,10 @@ YIL_PARAMETRELERI = [
     (2025, 26005.50, 33.33, "01"),     # 2025 asgari ücret desteği aylık 1.000 TL (30 gün)
     (2026, 33030.00, 42.33, "01"),     # 2026: geçici md. 112, prim günü × 42,33 TL
 ]
+# Prime esas kazanç üst sınırı (SGK tavanı) = brüt asgari ücret × kat: 2025 ve öncesi 7,5; 2026 ve sonrası 9 (SGK Genelgesi 2026/2).
+# Personel › Ayarlar › Yıl parametreleri tablosunda yıl başına değiştirilir; elle yazılan kat `ayar` tablosunda durur.
+SGK_TAVAN_KATLARI = [(2025, 7.5), (2026, 9.0)]
+SGK_TAVAN_AYAR = "sgk_tavan_kat|"
 ORAN_SURUMU = "2026-1"
 ORAN_YOK = "*"   # tabloda olmayan belge türü / kanun için kullanılan satır anahtarı
 
@@ -407,10 +411,35 @@ def oranlar(con):
 
 
 def yil_parametreleri(con):
-    """{yıl: (brüt asgari ücret, günlük destek, desteğin uygulandığı belge türleri kümesi)}"""
+    """{yıl: (brüt asgari ücret, günlük destek, desteğin uygulandığı belge türleri kümesi, SGK tavanı katı)}"""
     hazirla(con)
-    return {y: (a or 0.0, g or 0.0, {x.strip() for x in str(b or "").split(",") if x.strip()})
+    kat = sgk_tavan_katlari(con)
+    return {y: (a or 0.0, g or 0.0, {x.strip() for x in str(b or "").split(",") if x.strip()}, kat.get(int(y)) or sgk_tavan_kati(y))
             for y, a, g, b in con.execute("SELECT yil, asgari_brut, gunluk_destek, destek_belge FROM yil_parametreleri")}
+
+
+def sgk_tavan_kati(yil):
+    """Yılın mevzuattaki SGK tavanı katı (2025 ve öncesi 7,5; 2026 ve sonrası 9)."""
+    return next((k for y, k in reversed(SGK_TAVAN_KATLARI) if int(yil) >= y), SGK_TAVAN_KATLARI[0][1])
+
+
+def sgk_tavan_katlari(con):
+    """Elle değiştirilmiş SGK tavanı katları: {yıl: kat}."""
+    sonuc = {}
+    for a, d in con.execute("SELECT anahtar, deger FROM ayar WHERE anahtar LIKE ?", [SGK_TAVAN_AYAR + "%"]):
+        try:
+            if float(d) > 0:
+                sonuc[int(a[len(SGK_TAVAN_AYAR):])] = float(d)
+        except (TypeError, ValueError):
+            continue
+    return sonuc
+
+
+def sgk_tavan_yaz(con, katlar):
+    """{yıl: kat} – mevzuattakiyle aynı (ya da boş) kat saklanmaz. Commit etmez."""
+    con.execute("DELETE FROM ayar WHERE anahtar LIKE ?", [SGK_TAVAN_AYAR + "%"])
+    con.executemany("INSERT INTO ayar (anahtar, deger) VALUES (?, ?)",
+                    [(f"{SGK_TAVAN_AYAR}{int(y)}", str(float(k))) for y, k in katlar.items() if k and float(k) > 0 and float(k) != sgk_tavan_kati(y)])
 
 
 def eksik_parametre_yillari(con):
@@ -444,7 +473,7 @@ def isveren_payi(pek, gun, yil, belge, kanun, tablo, parametre):
     """Bir kişi kaydının işveren payı (asgari ücret desteği sonrası; tek kişide eksi olabilir)."""
     oran, destek = oran_bul(tablo, yil, belge, kanun)
     y = _yakin_yil(sorted(parametre), yil)
-    asgari, gunluk, belgeler = parametre.get(y, (0.0, 0.0, set()))
+    asgari, gunluk, belgeler = parametre.get(y, (0.0, 0.0, set()))[:3]
     # asgari ücret üzerinden teşvik kişinin işveren payını en çok sıfırlar; günlük asgari ücret desteği ise işverenin toplam
     # prim borcundan düşülen bir destektir, kişi tutarını eksiye indirebilir (toplamda doğru sonuç verir)
     return max(0.0, pek * oran - asgari * min(gun, 30) / 30 * destek) - (gunluk * gun if belge in belgeler else 0.0)
@@ -926,7 +955,6 @@ def kismi_mi(eksik_neden):
 
 SGK_ISCI = {"02": 0.075}          # SGK işçi payı + işsizlik: emekli (SGDP, belge 02) %7,5; diğerleri %14 + %1
 SGK_ISCI_VARSAYILAN = 0.15
-SGK_TAVAN_KAT = 7.5               # prime esas kazanç üst sınırı = asgari brüt × 7,5
 
 
 def gercek_net(df, parametre):
@@ -948,8 +976,8 @@ def sgk_isci(df, parametre):
 
     def tavan(yil):
         y = _yakin_yil(sorted(parametre), int(yil)) if parametre else None
-        a = parametre.get(y, (0.0,))[0] if y is not None else 0.0
-        return a * SGK_TAVAN_KAT if a else float("inf")
+        p = parametre.get(y, (0.0,)) if y is not None else (0.0,)
+        return p[0] * (p[3] if len(p) > 3 else sgk_tavan_kati(y)) if p[0] else float("inf")
     pek = df["ucret"].fillna(0.0) + df["ikramiye"].fillna(0.0)
     oran = df["belge"].map(lambda b: SGK_ISCI.get(str(b or "").zfill(2), SGK_ISCI_VARSAYILAN))
     return pd.Series([p * o if p <= t else t * o for p, o, t in zip(pek, oran, df["hizmet_yil"].map(tavan))], index=df.index)

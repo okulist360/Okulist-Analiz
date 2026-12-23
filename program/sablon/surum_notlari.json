@@ -312,5 +312,118 @@
       "Kayıt Ücreti Planlama › İşletme Giderleri: geçen yıl gideri olmayan kalemde netleşen aylar olduğu gibi kalır, kalan aylar onların ortalamasıyla tamamlanır (yıllık toplam aynı; bütçe yılı tahmini ay ay enflasyonla)."
     ],
     "kaldirilan": []
+  },
+  "1.1.7": {
+    "tarih": "2026-12-23",
+    "eklenen": [
+      {
+        "metin": "Ana sayfa: velinin carideki borcu açık taksitleriyle tutmuyorsa sözleşme listelenir (Muhasebe / Yönetici).",
+        "duzey": 1
+      },
+      {
+        "metin": "Raporlar › Nakit akışı: “Tahsil oranı %” kutusu – vadesi geçmiş alacağın ne kadarının tahsil edileceği; kurumun geçmiş oranıyla gelir, değiştirilebilir.",
+        "duzey": 3
+      },
+      "Personel › Ayarlar › Yıl parametreleri: SGK tavanı (asgari ücretin katı) yıla göre yazılır (2025: 7,5; 2026: 9).",
+      "Kayıt Ücreti Planlama: tabloya “280.000 TL”, “₺190.000” gibi rakamlar yapıştırılabilir; kaç hücrenin alındığı yazılır, alınamayan hücre kırmızı kalır.",
+      {
+        "metin": "Sözleşme onaylanınca aynı sözleşme açık kalır; sonuç iletisinin altında “Yazdır” ve “Peşinat al” düğmeleri vardır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ürün teslimi: “Teslim et”in üstünde verilecek ürün, adet ve tutar dökümü görünür; arama ya da kategori değişince sepet korunur.",
+        "duzey": 2
+      },
+      {
+        "metin": "Yemekhane › Ay sonu: depo değeri ile 150 hesabı yan yana gösterilir; tutmuyorsa uyarı çıkar.",
+        "duzey": 2
+      },
+      "Bütçe ve Kayıt Ücreti Planlama: geçen dönemin bazı aylarının faturası yoksa kaç ayın eksik olduğu ve tutarın nasıl tamamlandığı yazar.",
+      "Kayıt Ücreti Planlama › Personel: “Personel tablosunu temizle” düğmesi bütün listeyi, seçtiğiniz satırları ya da yalnız elle yazdıklarınızı temizler; “Geri al” ile önceki hâline dönülür."
+    ],
+    "degisen": [
+      {
+        "metin": "Yeni kayıt: taksit sayısı boş gelir, “Tamamı peşin” ayrı bir seçenektir; zorunlu alanlar * ile işaretlidir, eksikler üstte listelenir ve adım başlığında ⚠ çıkar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Fatura listesi: şubeyle sınırlı kullanıcı yalnız kendi şubesinin velilerini görür; dosyayı şube sınırı olmayan kullanıcı üretir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Velileri birleştir: şubeyle sınırlı kullanıcı öbür şubenin velisini göremez ve birleştiremez; iki şubede kaydı olan veliyi yalnız Yönetici birleştirir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Alacak senetleri hesabı eldeki senetle tutar: ödeme planında araç senede çevrilince, kısmen ödenmiş senette ve ayrılışta 120 ile 121 arasında aktarma fişi yazılır.",
+        "duzey": 3
+      },
+      {
+        "metin": "Sözleşme iptali, karşılıksız çek ve tahsilat iptalinden sonra velinin carisi ile açık taksitleri aynı tutarı gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Nakit akışındaki tedarikçi ödemeleri Ödeme takvimiyle aynı borç listesinden gelir; avans iki kez sayılmaz.",
+        "duzey": 3
+      },
+      "Kayıt Ücreti Planlama: aynı çalışma iki sekmede açıkken biri ötekinin kaydının üstüne yazmaz; Nakit Akışı, Sonuç ve Özet yatay A4'e eksiksiz sığar.",
+      {
+        "metin": "Tarih kutuları: ekranda görünen tarih ile kaydedilen tarih her zaman aynıdır. Sınır dışı tarihte kayıt yapılmaz, ne yapılacağı yazar; kayıt iletileri kayıt gününü gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Banka mutabakatı ve ödeme / tahsilat ekranlarında kişi kutuları boş açılır; kişi seçilmeden kayıt yapılmaz. Banka açıklamasındaki ad tek kişiye uyuyorsa yalnız öneri gösterilir.",
+        "duzey": 3
+      },
+      {
+        "metin": "Aktarımlar ekranından ay kapatılmaz; ay, uyarıların göründüğü Muhasebe › Ay kapanışı ekranından kapatılır.",
+        "duzey": 3
+      },
+      {
+        "metin": "Yemekhane: fatura – irsaliye eşleşmesi geri alınıp yeniden yapılınca sayım noksanı ikinci kez gider yazılmaz.",
+        "duzey": 2
+      },
+      {
+        "metin": "Bütçe – Gerçekleşen: gideri beyannameden ya da gider belgesinden gelen kalemlerde yıl sonu beklentisi kalan ayları plandan alır.",
+        "duzey": 3
+      },
+      "Beklenen gider: geçen dönemin faturası olmayan ayları sıfır sayılmaz, eldeki ayların ortalamasıyla tamamlanır.",
+      {
+        "metin": "Word sözleşmesindeki boş sayfalar kalktı; sözleşme metni aynıdır.",
+        "duzey": 1
+      },
+      {
+        "metin": "İmza sütunlu puantaj yatay A4'e iki bölüm olarak sığar; ad ve imza her bölümde, ay toplamları son bölümdedir.",
+        "duzey": 2
+      },
+      {
+        "metin": "Yaz aylarında ayrılan öğrencide iade tutarı fatura listesinde görünür; sözleşme değişikliğinden sonra KDV farkı ve veli değişikliğinde borç doğru veliye yazılır; ayrılışta taksite bağlanmamış ödeme iadeye katılır. Bütçe – Gerçekleşen iadeyi sözleşmenin kendi döneminde gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Başka şubede kayıtlı veli, şubeyle sınırlı kullanıcının ekranında adıyla görünmez; bağlamak için yöneticiye başvurulur.",
+        "duzey": 1
+      },
+      {
+        "metin": "Şubeyle sınırlı kullanıcı Senetler, İade, mahsup ve tahsilat oranı ekranlarında yalnız kendi şubesinin kayıtlarını ve tutarlarını görür. Başka şubenin velisine bağlı öğrenci, sözleşmesi olmasa da listelenmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kapatılmış ayın fişi sonradan yapılan ayrılış ya da tahsilat iptaliyle değişmez; senet düzeltmesi ilk açık aya ayrı fiş olarak yazılır.",
+        "duzey": 3
+      },
+      "Bütçe – Gerçekleşen: geçen dönemin eksik ayları ortalamayla tamamlandıysa ekranda yazar.",
+      {
+        "metin": "Ay kapanışı: Ağustos kapatıldıktan sonra işlenen ayrılışın 380 hesabında bıraktığı tutar sonraki ay kapanışında söylenir.",
+        "duzey": 3
+      },
+      {
+        "metin": "Yeni kayıt formunda “* zorunlu alan” açıklaması ve nakit taksit yasal sınırı aşınca uyarı vardır; zimmet, satın alma, rıza ve yemekhane kayıt iletileri kayıt gününü gösterir.",
+        "duzey": 1
+      },
+      "Kayıt Ücreti Planlama, İK çalışması: aynı dosya iki sekmede açıkken biri ötekinin şifreli kaydının üstüne yazmaz.",
+      "Çıkış yapılınca açık kalan ekranın içeriği temizlenir."
+    ],
+    "kaldirilan": []
   }
 }

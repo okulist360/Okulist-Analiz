@@ -313,7 +313,8 @@ def tablo_girisi(df, salt_okunur):
 # (kimlikle tanınır; her çalıştırmada yenisi üretilirse aynı anda çalışan oturumlar sayı biçimini kaybeder – inceleme 27.11.2026)
 PARA = arayuz.PARA
 TAM = arayuz.TAM
-arayuz.kur()     # tablolarda tarih / sayı biçimi ve boş hücre; uzun açıklamalar açılır yazı
+arayuz.kur()     # tablolarda tarih / sayı biçimi ve boş hücre; uzun açıklamalar açılır yazı; ortak tarih kutusu
+arayuz.tarih_engelini_sifirla()
 GOSTERIM_SINIRI = 5000
 EKSEN = alt.Axis(labelExpr="replace(format(datum.value, ',.0f'), /,/g, '.')")
 OTOMATIK = "↩ Otomatiğe bırak"
@@ -3154,12 +3155,15 @@ def personel_ayarlar(con, kurumlar):
                                          "Asgari ücret üzerinden destek %": arayuz.sayi_sutunu(ondalik=2, min_value=0.0, max_value=60.0)})
     yp = pd.read_sql_query("SELECT yil AS 'Yıl', asgari_brut AS 'Brüt asgari ücret (TL)', gunluk_destek AS 'Günlük asgari ücret desteği (TL)', "
                            "destek_belge AS 'Desteğin uygulandığı belge türleri' FROM yil_parametreleri ORDER BY yil DESC", con)
+    _kat = muhtasar.sgk_tavan_katlari(con)
+    yp.insert(2, "SGK tavanı (asgari ücretin katı)", [float(_kat.get(int(y)) or muhtasar.sgk_tavan_kati(y)) for y in yp["Yıl"]])
     st.caption("Yıl parametreleri: asgari ücret desteği (2026: prim günü × 42,33 TL; geçici md. 112) prim borcu bulunmayan özel sektör "
-               "işverenine uygulanır; yararlanmıyorsanız 0 yazın.")
+               "işverenine uygulanır; yararlanmıyorsanız 0 yazın. SGK tavanı: 2025'te brüt asgari ücretin 7,5 katı, 2026'da 9 katı.")
     # tutarlar metin hücre, kesin kural (sınama 14.12.2026); anahtar kayıtta değişir → kayıttan sonra hücre biçimli görünür
     yeni_yp, yp_hata = arayuz.tutar_duzenle(yp, ["Brüt asgari ücret (TL)", "Günlük asgari ücret desteği (TL)"], hide_index=True, num_rows="dynamic",
                                             key=f"yil_parametre_tablo|{st.session_state.get('yp_kusak', 0)}",
-                                            column_config={"Yıl": st.column_config.NumberColumn(format="%d", step=1)})
+                                            column_config={"Yıl": st.column_config.NumberColumn(format="%d", step=1),
+                                                           "SGK tavanı (asgari ücretin katı)": arayuz.sayi_sutunu(ondalik=2, min_value=0.0, max_value=50.0)})
     teyit = st.checkbox("Oranları ve teşvik koşullarını kontrol ettim", value=muhtasar.oranlar_teyitli(con), key="giris_oran_teyit")
     if st.button("Oranları kaydet", key="oran_kaydet", disabled=bool(yp_hata)):
         con.execute("DELETE FROM isveren_oranlari")
@@ -3171,6 +3175,8 @@ def personel_ayarlar(con, kurumlar):
         con.executemany("INSERT OR REPLACE INTO yil_parametreleri VALUES (?, ?, ?, ?)",
                         [(int(r["Yıl"]), float(r["Brüt asgari ücret (TL)"] or 0), float(r["Günlük asgari ücret desteği (TL)"] or 0),
                           str(r["Desteğin uygulandığı belge türleri"] or "")) for _, r in yeni_yp.dropna(subset=["Yıl"]).iterrows()])
+        muhtasar.sgk_tavan_yaz(con, {int(r["Yıl"]): r["SGK tavanı (asgari ücretin katı)"] for _, r in yeni_yp.dropna(subset=["Yıl"]).iterrows()
+                                     if pd.notna(r["SGK tavanı (asgari ücretin katı)"])})
         vt.ayar_yaz(con, "isveren_oran_teyit", "1" if teyit else "")
         st.session_state["yp_kusak"] = st.session_state.get("yp_kusak", 0) + 1
         vt.veri_degisti(con); st.success("Kaydedildi."); st.rerun()
@@ -3252,7 +3258,9 @@ def kayit_takip_bolumu(con, birim, donem, plan):
         sayi = f2.number_input("Bugüne kadar kesin kayıt (öğrenci)", min_value=0, step=1, key="giris_kayit_sayi",
                                help="Yenileme + yeni kayıt, birikimli toplam.")
         kaydet = f3.form_submit_button("Kaydet", type="primary")
-    if kaydet:
+    if kaydet and arayuz.tarih_engeli():
+        st.error(arayuz.tarih_engeli())
+    elif kaydet:
         butce_takip.kayit_ekle(con, birim, donem, tarih.isoformat(), sayi)
         vt.veri_degisti(con)
         st.rerun()
@@ -3468,9 +3476,13 @@ def sayfa_butce_takip(con, surum, durum, f):
     st.dataframe(gt.style.map(_fark_rengi, subset=["Fark"]), hide_index=True, width="stretch",
                  column_config={**para, "Fark %": st.column_config.NumberColumn(format="%.1f")})
     st.caption("Dönem sonu tahmini = gerçekleşen + kalan aylar için gidişat (geçen dönemin aynı ayları × kalemin artışı – Bütçe tablosundaki "
-               "beklenen giderle aynı hesap); faturadan beslenmeyen kalemde kalan aylar için plan.",
+               "beklenen giderle aynı hesap); beyannameden ya da gider belgesinden de beslenen kalemde kalan aylar için plan.",
                help="Fatura dışı giderler (kira stopajı, personel) faturalarda görünmez; planda olup gerçekleşeni 0 görünen kalemler bu yüzden olabilir. "
                     "Artış, bu dönemin geçen ayları ÷ geçen dönemin aynı aylarından ölçülür.")
+    if k["eksik_metin"]:
+        st.warning(f"⚠️ {k['eksik_metin']} ({_ay_araligi(k['eksik_aylar'])}). Dönem sonu tahmini bu ortalamayı kullanır; eksik ayların faturalarını "
+                   "yüklerseniz gerçek tutarlarla yapılır. Mevsime göre değişen kalemde (ör. ısınma) ortalama, eksik ayların gerçek giderinden "
+                   "farklı olabilir.")
     if k["n"]:
         aylik = pd.DataFrame({
             "Ay": [satis.ay_adi(a) for a in k["aylar"][:k["n"]]] * 2,
@@ -3569,6 +3581,14 @@ def sayfa_butce_takip(con, surum, durum, f):
             st.rerun()
 
 
+def _ay_araligi(aylar):
+    """['2025-09', …] → “Eylül 2025 – Mart 2026”; aralıklıysa tek tek."""
+    ardisik = all(butce._ay_ekle(a, 1) == b for a, b in zip(aylar, aylar[1:]))
+    if len(aylar) > 2 and ardisik:
+        return f"{satis.ay_adi(aylar[0])} – {satis.ay_adi(aylar[-1])}"
+    return ", ".join(satis.ay_adi(a) for a in aylar)
+
+
 def beklenen_bolumu(con, birim, yil):
     """Bu dönemin beklenen gideri (tek rakam): Kayıt Ücreti'ne "gider" bölümüyle aktarılır."""
     st.subheader("Bu dönemin beklenen gideri")
@@ -3588,6 +3608,9 @@ def beklenen_bolumu(con, birim, yil):
         help="Oran (ÜFE + TÜFE) / 2 Ayarlar'daki son değerdir; öğrenci sayısının etkisi burada yok (planlamada). ÜFE / TÜFE alınmadıysa yedek yol: büyüme, kalemin bu dönemin gerçekleşen aylarının geçen dönemin aynı aylarına göre değişimidir (ör. Eylül–Kasım ÷ geçen yılın Eylül–Kasım'ı). Kalemin verisi azsa ya da değişimi olağan dışıysa (−%50'nin altı, +%100'ün "
              "üstü) kurum geneli oran kullanılır. Ayın faturaları tamamlanmadıysa (son fatura ayın 20'sinden önce) o ay gerçekleşen sayılmaz. Kayıt "
              "Ücreti'ne aktarıldığında (Bütçe ve analiz › Kayıt Ücreti) bu tutarlar tek sütun olarak gider; enflasyon orada uygulanır.")
+    if bek["eksik_metin"]:
+        st.warning(f"⚠️ {bek['eksik_metin']} ({_ay_araligi(bek['eksik_aylar'])}). Eksik ayların faturalarını yüklerseniz hesap gerçek tutarlarla yapılır. "
+                   "Mevsime göre değişen kalemde (ör. ısınma) ortalama, eksik ayların gerçek giderinden farklı olabilir.")
     if bek["kurum_buyume"] is not None:
         p = bek["pencere"]
         st.info(f"Kurumun düzenli giderleri son 12 ayda **{yuzde(bek['kurum_buyume'] * 100)}** değişti "
@@ -5053,6 +5076,14 @@ tum_birimler = vt.birimler(con)
 
 # ---- isteğe bağlı giriş şifresi (Ayarlar › Giriş şifresi). Oturum, program kapanana kadar geçerli bir çerezle tanınır;
 # böylece sağ tıkla açılan fatura penceresi şifreyi yeniden sormaz. Çerezdeki değer rastgeledir, şifreyle ilgisi yoktur.
+def oturumu_temizle(*koru):
+    """V.1.1.7 (G2-2): çıkışta, hareketsizlik kilidinde ve başka kullanıcı girince o sekmedeki bütün bilgi silinir – üretilmiş dosyalar,
+    listeler, seçimler, yarım formlar. Yalnız kişiyle ilgisi olmayan işaretler (kilidin bir kez işlenmesi, girişten sonra açılacak sayfa)
+    ve `koru`da adı geçenler kalır."""
+    for a_ in [a_ for a_ in st.session_state if a_ not in ("kilit_islendi", "_istenen_sayfa", *koru)]:
+        del st.session_state[a_]
+
+
 def istenen_sayfayi_hatirla():
     """V.1.1.5 (sınama F-25, K-10): giriş / şifre / lisans ekranı açılırken adres çubuğundaki sayfa adını saklar; girişten sonra kullanıcı
     o sayfaya gider (yetkisi varsa). Yalnız sayfa adı (küçük harf, rakam, tire) alınır: sorgu dizesi ve başka hiçbir bilgi saklanmaz."""
@@ -5137,8 +5168,7 @@ def oturum_bekcisi():
     st.session_state["oturum_sozlugu"] = _kullanici_oturumlari()      # yöneticinin “Açık oturumlar” listesi için
     anahtar_ = st.session_state.get("kullanici_anahtari")
     if anahtar_ and anahtar_ not in _kullanici_oturumlari():      # yönetici “Açık oturumlar”dan bu oturumu kapattıysa
-        for a_ in ("kullanici", "kullanici_anahtari"):
-            st.session_state.pop(a_, None)
+        oturumu_temizle("giris_iste")
         st.rerun()
     _nabiz()
     kc = kv.baglan()
@@ -5173,8 +5203,7 @@ def kullanici_girisi():
         # hareketsizlik: tarayıcı sayfayı kilit işaretiyle yeniledi → oturum kapanır, yeniden şifre istenir
         st.session_state["kilit_islendi"] = True
         oturumlar.pop(cerez, None)
-        for a_ in ("kullanici", "kullanici_anahtari"):
-            st.session_state.pop(a_, None)
+        oturumu_temizle("giris_iste")
         st.html("<script>document.cookie = 'mab_kilit=; path=/; max-age=0; SameSite=Strict';"
                 "document.cookie = 'mab_kullanici=; path=/; max-age=0; SameSite=Strict';</script>", unsafe_allow_javascript=True)
         kilitlendi = True
@@ -5199,8 +5228,7 @@ def kullanici_girisi():
             kc.close()
         if not gecerli:
             oturumlar.pop(st.session_state.get("kullanici_anahtari") or cerez, None)
-            for a_ in ("kullanici", "kullanici_anahtari"):
-                st.session_state.pop(a_, None)
+            oturumu_temizle("giris_iste")
             st.html("<script>document.cookie = 'mab_kullanici=; path=/; max-age=0; SameSite=Strict';</script>", unsafe_allow_javascript=True)
             k = None
         else:
@@ -5209,7 +5237,7 @@ def kullanici_girisi():
         anahtar = st.session_state.get("kullanici_anahtari") or cerez
         if anahtar in oturumlar:
             if simdi_ - oturumlar[anahtar]["son"] >= sure:      # süre doldu
-                oturumlar.pop(anahtar, None); st.session_state.pop("kullanici", None); k = None
+                oturumlar.pop(anahtar, None); oturumu_temizle("giris_iste"); k = None
             else:
                 oturumlar[anahtar].update(k=k, son=simdi_, nabiz=simdi_)
         if k:
@@ -5234,6 +5262,7 @@ def kullanici_girisi():
                 st.session_state["giris_iste"] = False
                 st.rerun()
             if yeni:
+                oturumu_temizle("giris_iste")          # önceki kullanıcıdan (ya da şifresiz görünümden) kalan hiçbir bilgi yeni kullanıcıya geçmez
                 anahtar = secrets.token_urlsafe(24)
                 oturumlar[anahtar] = {"k": yeni, "son": simdi_, "nabiz": simdi_, "adres": getattr(st.context, "ip_address", None)}
                 st.session_state["kullanici"], st.session_state["kullanici_anahtari"] = yeni, anahtar
@@ -5280,8 +5309,7 @@ def YONETIM_YETKISI():
 
 def cikis_yap():
     _kullanici_oturumlari().pop(st.session_state.get("kullanici_anahtari") or st.context.cookies.get("mab_kullanici"), None)
-    for a in ("kullanici", "kullanici_anahtari", "giris_iste", "kayit_ileti"):      # önceki işlem iletisi giriş ekranında kalmaz (14.12.2026)
-        st.session_state.pop(a, None)
+    oturumu_temizle()
     st.html("<script>document.cookie = 'mab_kullanici=; path=/; max-age=0; SameSite=Strict';</script>", unsafe_allow_javascript=True)
 
 
@@ -5368,14 +5396,13 @@ def giris_denetimi():
         for a_ in (cerez, st.session_state.pop("giris_anahtari", None)):
             acik.discard(a_)
             zaman.pop(a_, None)
-        st.session_state.pop("giris_tamam", None)
+        oturumu_temizle()
         st.html("<script>document.cookie = 'mab_kilit=; path=/; max-age=0; SameSite=Strict';"
                 "document.cookie = 'mab_oturum=; path=/; max-age=0; SameSite=Strict';</script>", unsafe_allow_javascript=True)
         kilitlendi, cerez = True, None
     oturum_ = st.session_state.get("giris_anahtari")
     if oturum_ and oturum_ not in acik:        # sunucu sınırı doldu (ya da şifre sıfırlandı): bu oturum da kapanır
-        st.session_state.pop("giris_tamam", None)
-        st.session_state.pop("giris_anahtari", None)
+        oturumu_temizle()
         kilitlendi = kilitlendi or not vt.sifre_sifirlama_dosyasi(con)
         zaman.pop(oturum_, None)
     anahtar_ = next((a_ for a_ in (st.session_state.get("giris_anahtari"), cerez) if a_ and a_ in acik), None)
@@ -5447,7 +5474,7 @@ if _arka_plan:
 if tema.css_katmani():
     st.markdown(f"<style>{tema.css_katmani()}</style>", unsafe_allow_html=True)
 # Türkçeleştirme ve şifre kutusu göz düğmesinin Tab dışı kalması giriş / ilk şifre ekranlarında da (onlar st.stop eder; sınama 14.12.2026)
-st.html(TURKCE_JS + tema.OTOMATIK_JS, unsafe_allow_javascript=True)      # + varsayılan Açık (V.1.1.6; işletim sistemi koyuysa)
+st.html(TURKCE_JS + tema.OTOMATIK_JS + arayuz.TARIH_JS, unsafe_allow_javascript=True)      # + varsayılan Açık (V.1.1.6; işletim sistemi koyuysa)
 # Yarım kurulum: uyarı lisans ve giriş ekranlarından ÖNCE görünür; eksik dosya varken ilk açılış akışı (lisans kabulü,
 # ilk şifre) başlamaz – eksik kurulum yanlışlıkla “Okulist Analiz” olarak ilk kez kurulmuş sayılmasın
 _YARIM_BOLUMLER = bolumler.yarim_bolumler()

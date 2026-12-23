@@ -15,7 +15,8 @@ function ingTurkDeger(j) {        // Türk öğretmen saati; toplam yazılmamı�
   return fix(Number(t) - Math.min(ingNative(j), Number(t)), 8);
 }
 function ingTurkInp(j) {
-  return `<input class="in turkin" data-turk="${j}" data-t="num" data-g="pd" data-r="6" data-c="${j}" data-phf="norm.cizelge.6.saat.${j}" inputmode="decimal" autocomplete="off" value="${esc(dispBlur(ingTurkDeger(j), 'num'))}">`;
+  const ok = okunamadi('turk.' + j);
+  return `<input class="in turkin${ok !== null ? ` bad" title="${esc(OK_BASLIK(ok))}` : ''}" data-turk="${j}" data-t="num" data-g="pd" data-r="6" data-c="${j}" data-phf="norm.cizelge.6.saat.${j}" inputmode="decimal" autocomplete="off" value="${esc(ok !== null ? ok : dispBlur(ingTurkDeger(j), 'num'))}">`;
 }
 // kayıtlı çalışmada Native saati varsa Başlangıç'ta bir kez not (normalize ikiSatir işaretini yazar)
 function ingGecisVar(x) {
@@ -40,15 +41,15 @@ function ingRender() {
 // Türk öğretmen hücresi: toplam = Türk + Native olarak ders planına yazılır; boş = belgedeki saat
 function ingTurkYaz(el) {        // yazılan Türk saatini ders planına toplam olarak yazar; yazılan yolu döndürür (geçersizse null)
   const j = Number(el.dataset.turk), v = parseNum(el.value, false);
-  if (v === undefined || (v !== null && (v < 0 || v > 40))) { el.classList.add('bad'); el.title = 'Geçerli bir saat girin (0–40)'; return null; }
-  el.classList.remove('bad');
+  if (v === undefined || (v !== null && (v < 0 || v > 40))) { okunamadiYaz('turk.' + j, el.value); el.classList.add('bad'); el.title = 'Geçerli bir saat girin (0–40)'; return null; }
+  el.classList.remove('bad'); okunamadiYaz('turk.' + j, null);
   const yol = ingToplamYol(j);
   sp(S, yol, v === null ? null : fix(v + ingNative(j), 8));
   return yol;
 }
 document.addEventListener('input', (e) => {
   const el = e.target; if (!el || !el.dataset || el.dataset.turk === undefined) return;
-  if (ingTurkYaz(el)) touch();
+  if (ingTurkYaz(el)) touch(); else saveSoon();
 });
 // Native değişince Türk öğretmenin yazılmış saati korunur (yakalama evresi: genel işleyici Native'i yazmadan önce çalışır)
 document.addEventListener('input', (e) => {
@@ -62,7 +63,7 @@ document.addEventListener('input', (e) => {
 }, true);
 document.addEventListener('focusin', (e) => {
   const el = e.target; if (!el || !el.dataset || el.dataset.turk === undefined) return;
-  el.value = dispIn(ingTurkDeger(Number(el.dataset.turk)), 'num'); setTimeout(() => { try { el.select(); } catch (x) { /* yok */ } }, 0);
+  if (okunamadi('turk.' + el.dataset.turk) === null) el.value = dispIn(ingTurkDeger(Number(el.dataset.turk)), 'num'); setTimeout(() => { try { el.select(); } catch (x) { /* yok */ } }, 0);
 });
 document.addEventListener('focusout', (e) => {
   const el = e.target; if (!el || !el.dataset || el.dataset.turk === undefined || el.classList.contains('bad')) return;
@@ -422,20 +423,29 @@ function ikKilitAc(o) {            // init sonunda: parola sorulur; doğru parol
     aciklama: `${esc(o.okul || '(kurum adı yok)')} · ${donemYaz(E.N(o.butceYili))}. Dosya parolayla şifrelidir; açmak için parolayı yazın. ${IK_KURTARMA}`,
     dogrula: async (p) => { try { veri = await ikCoz(o.kap, p); } catch (x) { return IK_YANLIS; } return veri && veri.s ? null : IK_YANLIS; } })
     .then(async (p) => {
+      IK_BILGI = { okul: o.okul, butceYili: o.butceYili, tarih: o.tarih }; IK_DEPO_SON = ikDepoHam();
       // bu tarayıcıda aynı dosyanın şifreli kaydı varsa (aynı parolayla) o açılır: düzeltmeler kaybolmaz
       try { const k = JSON.parse(localStorage.getItem(ikDepoAnahtari(o)) || 'null'); if (k && k.tarih === o.tarih && k.kap) { const v = await ikCoz(k.kap, p); if (v && v.s) veri = v; } } catch (x) { /* kayıt yok ya da açılmadı: dosyadaki veri */ }
-      IK_PAROLA = p; IK_BILGI = { okul: o.okul, butceYili: o.butceYili, tarih: o.tarih };
+      IK_PAROLA = p;
       S = kayittanYukle(veri.s); IK_AKTIF = true;
       recalc(); buildAll(); go('personel'); touch();
     });
 }
+// V.1.1.7 (C1): İK dosyası iki sekmede açıksa son yazan öbürünü ezmesin (app_core.js depoUyari ile aynı kural, şifreli kayıt anahtarında)
+let IK_DEPO_SON = null;
+const ikDepoHam = () => { try { return IK_BILGI ? localStorage.getItem(ikDepoAnahtari(IK_BILGI)) : null; } catch (x) { return null; } };
+const ikBaskaSekme = () => { const h = ikDepoHam(); return h !== null && h !== IK_DEPO_SON; };
+function ikDepoOlayi(e) { if (IK_AKTIF && !DEPO_KAPALI && IK_BILGI && e.key === ikDepoAnahtari(IK_BILGI) && e.newValue !== null && e.newValue !== IK_DEPO_SON) depoUyari(); }
 function ikDepoKaydet() {          // İK kipinde saveSoon yerine: şifreli tarayıcı kaydı
   clearTimeout(IK_DEPO_T);
-  if (!IK_AKTIF || !IK_PAROLA) return;
+  if (!IK_AKTIF || !IK_PAROLA || DEPO_KAPALI) return;
   IK_DEPO_T = setTimeout(async () => {
+    if (ikBaskaSekme()) { depoUyari(); return; }
     try {
       const kap = await ikSifrele({ s: S }, IK_PAROLA);
-      localStorage.setItem(ikDepoAnahtari(IK_BILGI), JSON.stringify({ tarih: IK_BILGI.tarih, kap }));
+      if (ikBaskaSekme()) { depoUyari(); return; }       // şifreleme sürerken öbür sekme yazdı
+      const m = JSON.stringify({ tarih: IK_BILGI.tarih, kap });
+      localStorage.setItem(ikDepoAnahtari(IK_BILGI), m); IK_DEPO_SON = m;
       const t = new Date(), el = $('#savest'); if (el) el.textContent = 'Şifreli kaydedildi ' + t.toTimeString().slice(0, 5);
     } catch (x) { const el = $('#savest'); if (el) el.textContent = 'Tarayıcı kaydı kullanılamıyor – Değişiklikleri kaydet'; }
   }, 700);

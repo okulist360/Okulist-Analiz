@@ -473,16 +473,36 @@ function mergeInto(d, x) {
   }
   return d;
 }
+// V.1.1.7 (B1): aynı çalışma iki sekmede açıksa son yazan öbürünü sessizce ezmesin. DEPO_SON bu sekmenin en son okuduğu / yazdığı kayıttır;
+// kayıttan önce tarayıcıdaki kayıt buna eşit değilse başka bir sekme yazmıştır: yazılmaz, kullanıcıya sorulur. Yalnız tarayıcı kaydına bakılır.
+let DEPO_SON = null;
+const depoHam = () => { try { return localStorage.getItem(STORE_KEY); } catch (e) { return null; } };
+const depoBaskaSekme = () => { const h = depoHam(); return h !== DEPO_SON && h !== null; };
 function loadState() {
+  DEPO_SON = depoHam();
   const x = okuDepo(STORE_KEY); return x ? kayittanYukle(x) : null;
 }
+function ustNot(id, html, cls) {          // sayfanın üstünde, bütün ekranlarda duran bilgi kutusu ('' = kaldır)
+  let el = document.getElementById(id);
+  if (!html) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = id; const v = $('#views'); v.parentNode.insertBefore(el, v); }
+  el.className = 'msg noprint ' + cls; el.style.margin = '8px 14px 0'; el.innerHTML = html;
+}
+function depoUyari() {
+  clearTimeout(SAVE_T); clearTimeout(IK_DEPO_T);
+  const s = $('#savest'); if (s) s.textContent = 'Kaydedilmedi – başka sekmede değişti';
+  ustNot('depoCakisma', '<b>Bu çalışma başka bir sekmede değiştirildi.</b> Öbür sekmenin kaydı ezilmesin diye bu sekmedeki değişiklikler kaydedilmiyor. Hangisi geçerli olsun?'
+    + '<div class="row"><button class="btn pri" data-act="depo-oku">Öbür sekmenin kaydını aç</button><button class="btn" data-act="depo-yaz">Bu sekmedekini kaydet</button>' + (IK_KIP ? '' : '<button class="btn" data-act="backup">Yedek al</button>') + '</div>', 'w');
+}
+window.addEventListener('storage', (e) => { if (IK_KIP) { ikDepoOlayi(e); return; } if (!DEPO_KAPALI && e.key === STORE_KEY && e.newValue !== null && e.newValue !== DEPO_SON) depoUyari(); });
 let DEPO_KAPALI = false;      // sayfa yeniden açılmak üzereyken (depo-geri) kayıt yapılmaz
 function saveSoon() {
   clearTimeout(SAVE_T);
   if (IK_KIP) { ikDepoKaydet(); return; }            // İK personel dosyası: yalnız parolayla şifreli kayıt (app_norm.js)
   if (DEPO_KAPALI) return;
   SAVE_T = setTimeout(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); STORAGE_OK = true; const t = new Date(); $('#savest').textContent = 'Kaydedildi ' + t.toTimeString().slice(0, 5); }
+    if (depoBaskaSekme()) { depoUyari(); return; }
+    try { const m = JSON.stringify(S); localStorage.setItem(STORE_KEY, m); DEPO_SON = m; STORAGE_OK = true; const t = new Date(); $('#savest').textContent = 'Kaydedildi ' + t.toTimeString().slice(0, 5); }
     catch (e) { STORAGE_OK = false; $('#savest').textContent = 'Tarayıcı kaydı kullanılamıyor – Yedek al'; }
   }, 450);
 }
@@ -520,8 +540,10 @@ function dispBlur(v, t) {
   return Math.abs(v) >= 1000 ? tutarYazi(v) : dispIn(v, t);
 }
 function parseNum(str, pct) {
-  let s = String(str).trim().replace(/\s/g, '').replace(/%/g, '');
-  if (s === '') return null;
+  let s = String(str).trim().replace(/\s/g, '').replace(/%/g, '').replace(/^(-?)(?:₺|TL|TRY)/i, '$1').replace(/(?:₺|TL|TRY)$/i, '');      // “280.000 TL”, “₺190.000”
+  if (s === '') return str === null || String(str).trim() === '' ? null : undefined;
+  if (/,.*[.,]/.test(s)) return undefined;                                        // “12,345.67”: virgülden sonra nokta / ikinci virgül okunmaz
+  if ((s.match(/\./g) || []).length > 1 && !/^-?\d{1,3}(\.\d{3})+(,\d*)?$/.test(s)) return undefined;      // “15.09.2026” tutar değildir
   if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
   else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
   else if (/^-?\d{1,3}\.\d{3}$/.test(s)) s = s.replace('.', '');
@@ -529,33 +551,49 @@ function parseNum(str, pct) {
   if (!isFinite(n)) return undefined;
   return pct ? fix(n / 100, 10) : n;
 }
+// Okunamayan hücre (V.1.1.7, B3): yazılan / yapıştırılan metin sayıya çevrilemezse hesap önceki değerle sürer; metin S.ui.okunamadi'da durur ve
+// hücre, sayfa yenilense de o metinle kırmızı görünür. Hücrenin değeri başka yoldan değişince (ya da satır başka kişinin olunca) not düşer.
+const okKisi = (path) => { const m = /^personel\.(\d+)\./.exec(path); return m && S.personel[+m[1]] ? S.personel[+m[1]].id : null; };
+const okDeger = (path) => { const v = /^turk\.\d$/.test(path) ? ingTurkDeger(Number(path.slice(5))) : gp(S, path); return v === undefined ? null : v; };
+function okunamadi(path) {
+  const d = S.ui && S.ui.okunamadi, r = d && d[path]; if (!r) return null;
+  if (r.e !== okDeger(path) || (r.k || null) !== okKisi(path)) { delete d[path]; return null; }
+  return r.m;
+}
+function okunamadiYaz(path, metin) {
+  if (!path || !S.ui) return;
+  if (metin === null) { if (S.ui.okunamadi) delete S.ui.okunamadi[path]; return; }
+  (S.ui.okunamadi = S.ui.okunamadi || {})[path] = { m: String(metin).slice(0, 60), e: okDeger(path), k: okKisi(path) };
+}
+const OK_BASLIK = (m) => `“${m}” okunamadı; hesapta hücrenin önceki değeri kullanılıyor. Geçerli bir değer girin.`;
 function inp(path, t, o) {
   o = o || {};
-  const v = gp(S, path);
+  const v = gp(S, path), ok = okunamadi(path);
   const g = o.g !== undefined ? ` data-g="${esc(String(o.g))}" data-r="${esc(String(o.r))}" data-c="${esc(String(o.c))}"` : '';
   if (t === 'date') return `<input type="date" class="in" data-path="${path}" data-t="date"${g} value="${esc(v || '')}">`;
   const mm = (o.min !== undefined ? ` data-min="${esc(o.min)}"` : '') + (o.max !== undefined ? ` data-max="${esc(o.max)}"` : '');
   const ph = o.phf ? ` data-phf="${esc(o.phf)}"` : '';
   // belge: değer Okulist Analiz verisinden (fatura / beyanname) gelir; alan boşken yer tutucu olarak mavi görünür
-  return `<input class="in${t === 'text' ? ' txt' : ''}${o.belge ? ' belge' : ''}" data-path="${path}" data-t="${t}"${g}${mm}${ph} inputmode="${t === 'text' ? 'text' : 'decimal'}" autocomplete="off" value="${esc(dispBlur(v, t))}">`;
+  return `<input class="in${t === 'text' ? ' txt' : ''}${o.belge ? ' belge' : ''}${ok !== null ? ` bad" title="${esc(OK_BASLIK(ok))}` : ''}" data-path="${path}" data-t="${t}"${g}${mm}${ph} inputmode="${t === 'text' ? 'text' : 'decimal'}" autocomplete="off" value="${esc(ok !== null ? ok : dispBlur(v, t))}">`;
 }
 function sel(path, opts, o) {
   o = o || {};
-  const v = gp(S, path);
+  const v = gp(S, path), ok = okunamadi(path);
   const list = opts.map((x) => (Array.isArray(x) ? x : [x, x]));
   if (v !== null && v !== undefined && v !== '' && !list.some((a) => String(a[0]) === String(v))) list.push([v, v]);
   const g = o.g !== undefined ? ` data-g="${esc(String(o.g))}" data-r="${esc(String(o.r))}" data-c="${esc(String(o.c))}"` : '';
-  return `<select class="in" data-path="${path}" data-t="${o.t || 'sel'}"${g}><option value=""></option>` + list.map((a) => `<option value="${esc(a[0])}"${String(a[0]) === String(v) ? ' selected' : ''}>${esc(a[1])}</option>`).join('') + '</select>';
+  return `<select class="in${ok !== null ? ` bad" title="${esc(OK_BASLIK(ok))}` : ''}" data-path="${path}" data-t="${o.t || 'sel'}"${g}><option value=""></option>` + list.map((a) => `<option value="${esc(a[0])}"${String(a[0]) === String(v) ? ' selected' : ''}>${esc(a[1])}</option>`).join('') + '</select>';
 }
 const outc = (p, f, cls) => `<span class="o${cls ? ' ' + cls : ''}" data-p="${p}" data-f="${f || 'int'}"></span>`;
 function applyValue(el) {
   const path = el.dataset.path, t = el.dataset.t; let v;
+  if (el.tagName === 'SELECT' && el.classList.contains('bad')) { el.classList.remove('bad'); el.title = ''; }
   if (t === 'text' || t === 'sel') v = el.value === '' ? null : el.value;
   else if (t === 'date') v = el.value || null;
   else if (t === 'sel-n') v = el.value === '' ? null : Number(el.value);
   else {
     const p = parseNum(el.value, t === 'pct');
-    if (p === undefined) { el.classList.add('bad'); el.title = 'Geçerli bir sayı girin'; return null; }
+    if (p === undefined) { okunamadiYaz(path, el.value); el.classList.add('bad'); el.title = OK_BASLIK(el.value); return null; }
     v = p;
     const mn = el.dataset.min, mx = el.dataset.max;
     let bad = false, msg = '';
@@ -564,7 +602,7 @@ function applyValue(el) {
     if (t !== 'pct' && v !== null && v < 0 && mn === undefined) { bad = true; msg = '0 veya daha büyük bir sayı girin'; }
     el.classList.toggle('bad', bad); el.title = bad ? msg : '';
   }
-  el.classList.remove('bad-p');
+  el.classList.remove('bad-p'); okunamadiYaz(path, null);
   const pm = /^personel\.(\d+)\.ad$/.exec(path);   // beyannameden eklenen kişinin adı silinirse belge bağı da kalkar
   const adBostu = !!pm && !!S.personel[+pm[1]] && E.blank(S.personel[+pm[1]].ad);
   sp(S, path, v);
@@ -590,7 +628,7 @@ function hooks(path) {
 document.addEventListener('input', (e) => {
   const el = e.target;
   if (!el.dataset || !el.dataset.path || el.tagName === 'SELECT') return;
-  const p = applyValue(el); if (p) { hooks(p); syncDup(p, el); if (/^personel\.\d+\.ad$/.test(p) && persBuyut()) persYenidenCiz(); touch(); }
+  const p = applyValue(el); if (p) { hooks(p); syncDup(p, el); if (/^personel\.\d+\.ad$/.test(p) && persBuyut()) persYenidenCiz(); touch(); } else saveSoon();
 });
 // Personel listesi yazarken büyür (17.12.2026: 96 kişi yazılınca tablo 100 satırda kalıyordu – büyüme yalnız normalize'daydı): son dolu
 // satırdan sonra en az PERSONEL_BOS_PAY boş satır; ek olarak `ek` kadar satır. Büyüdüyse true.
@@ -642,7 +680,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('focusin', (e) => {
   const el = e.target;
-  if (el.matches && el.matches('input.in[data-path]') && el.dataset.t !== 'text' && el.dataset.t !== 'date') { el.value = dispIn(gp(S, el.dataset.path), el.dataset.t); setTimeout(() => { try { el.select(); } catch (x) { /* yok */ } }, 0); }
+  if (el.matches && el.matches('input.in[data-path]') && el.dataset.t !== 'text' && el.dataset.t !== 'date') { if (okunamadi(el.dataset.path) === null) el.value = dispIn(gp(S, el.dataset.path), el.dataset.t); setTimeout(() => { try { el.select(); } catch (x) { /* yok */ } }, 0); }
 });
 document.addEventListener('focusout', (e) => {
   const el = e.target;
@@ -664,7 +702,7 @@ function setCell(t, text) {
   if (t.dataset.turk !== undefined) { t.value = text; return ingTurkYaz(t); }   // İngilizce – Türk öğretmen (app_norm.js)
   if (t.tagName === 'SELECT') {
     const opt = Array.from(t.options).find((o) => norm(o.value) === norm(text) || norm(o.textContent) === norm(text));
-    if (!opt && text !== '') return null; t.value = opt ? opt.value : '';
+    if (!opt && text !== '') { okunamadiYaz(t.dataset.path, text); t.classList.add('bad'); t.title = OK_BASLIK(text); return null; } t.value = opt ? opt.value : '';
   } else t.value = text;
   return applyValue(t);
 }
@@ -679,12 +717,18 @@ document.addEventListener('paste', (e) => {
 function pasteGrid(g, r0, c0, txt) {
   const rows = txt.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map((r) => r.split('\t'));
   if (g === 'pers' && S.personel.length < r0 + rows.length) { persBuyut(r0 + rows.length - S.personel.length); persYenidenCiz(); }   // yapıştırılan satırlar sığsın
-  const changed = [];
-  rows.forEach((row, i) => row.forEach((cell, j) => { const t = gridEl(g, r0 + i, c0 + j); if (t) { const p = setCell(t, cell); if (p) changed.push(p); } }));
+  const changed = []; let kotu = 0, disari = 0;
+  rows.forEach((row, i) => row.forEach((cell, j) => {
+    const t = gridEl(g, r0 + i, c0 + j), p = t ? setCell(t, cell) : null;
+    if (p) changed.push(p); else if (cell.trim() !== '') { if (t && !t.disabled) kotu++; else disari++; }
+  }));
   changed.forEach(hooks);
   if (g === 'pers' && persBuyut()) persYenidenCiz();
-  $$(`[data-g="${g}"]`).forEach((t) => { if (t.tagName === 'INPUT' && t.dataset.path && t !== document.activeElement && t.dataset.t !== 'date') t.value = dispBlur(gp(S, t.dataset.path), t.dataset.t); });
+  $$(`[data-g="${g}"]`).forEach((t) => { if (t.tagName === 'INPUT' && t.dataset.path && t !== document.activeElement && t.dataset.t !== 'date' && okunamadi(t.dataset.path) === null) t.value = dispBlur(gp(S, t.dataset.path), t.dataset.t); });
   touch();
+  ustNot('yapisNot', `<b>Yapıştırma:</b> ${changed.length} hücre alındı, ${kotu + disari} hücre alınamadı.`
+    + (kotu ? ` Okunamayan ${kotu} hücre kırmızıdır ve yapıştırılan metni gösterir; hesapta önceki değeri kullanılır, düzeltin.` : '')
+    + (disari ? ` ${disari} hücre tablonun dışına ya da kapalı alana denk geldi.` : '') + ' <a class="lnk" data-act="yapis-kapat">Kapat</a>', kotu + disari ? 'w' : 'i');
   return changed.length;
 }
 
@@ -1059,7 +1103,7 @@ function viewPers() {
     const I = (path, t, c, o) => `<td class="inc">${inp(`personel.${i}.${path}`, t, Object.assign({ g: 'pers', r: i, c }, o || {}))}</td>`;
     const Sx = (path, opts, c) => `<td class="inc">${sel(`personel.${i}.${path}`, opts, { g: 'pers', r: i, c })}</td>`;
     const bl = p.belge && !E.blank(p.ad);
-    return `<tr data-rc="pers.${i}.sev"><td class="c">${i + 1}</td>${I('ad', 'text', 0, { belge: bl && p.ad === p.belge.ad })}${Sx('sinif', SIN, 1)}<td class="inc"><select class="in" data-path="personel.${i}.gorev" data-t="sel" data-g="pers" data-r="${i}" data-c="2"></select></td>
+    return `<tr data-rc="pers.${i}.sev"><td class="c">${i + 1}<input type="checkbox" class="persSec noprint" data-pid="${esc(p.id)}" aria-label="${i + 1}. satırı seç" title="Satırı seç"${PERS_SEC.has(p.id) ? ' checked' : ''}></td>${I('ad', 'text', 0, { belge: bl && p.ad === p.belge.ad })}${Sx('sinif', SIN, 1)}<td class="inc"><select class="in" data-path="personel.${i}.gorev" data-t="sel" data-g="pers" data-r="${i}" data-c="2"></select></td>
 <td class="o">${outc(`pers.${i}.grup`, 'txt')}</td><td class="o c">${outc(`pers.${i}.hesap`, 'txt')}</td>
 ${Sx('tur', ['Kadrolu', 'Ders Saat Ücretli'], 5)}${Sx('dagitim', E.DAG_LIST, 6)}${I('pay.0', 'num', 7, { min: 0, max: 100 })}${I('pay.1', 'num', 8, { min: 0, max: 100 })}${I('pay.2', 'num', 9, { min: 0, max: 100 })}
 ${I('maasaDahil', 'num', 10, { min: 0, max: 60 })}${I('ekDers', 'num', 11, { min: 0, max: 60 })}${I('nobet', 'num', 12, Object.assign({ min: 0, max: 60 }, bl ? { phf: `pers.${i}.nobetOneri`, belge: true } : {}))}${I('takviyeSaat', 'num', 13, { min: 0, max: 60 })}
@@ -1071,7 +1115,7 @@ ${I('kira', 'num', 31, { min: 0 })}${Sx('kiraAy', AYLAR, 32)}${Sx('kiraBrut', ['
   }).join('');
   return `${ikPersKartHtml()}<div id="kadroKarsi"></div><div class="card"><h2>Personel listesi (isim bazında, ${S.personel.length} satır)</h2>
 <p class="sub">Her personel bir satırdır. Ad, personel sınıfı, görev, çalışma türü, <b>haftalık</b> ders saatleri ve mevcut net maaş girilir; yıllık işveren maliyeti kendiliğinden hesaplanır.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Personel sınıfı</b> zam ayını ve artış oranını belirler. <b>Görev</b> listesi sınıfa göre süzülür (Norm Kadro görev tablosundan).</li><li><b>Maaşa dahil ders saati</b> – kadroluda: MEB sözleşmesindeki temel ücrete dahil ders saati (ör. 20 + 20 usulünde 20). Ders saat ücretlide: derse girdiği saat; saat ücretiyle ödenir.</li><li><b>Ek ders saati</b>: maaşa dahil saatin üstünde girdiği ders (çizelgedeki dersler, etüt dahil). Kadroluda da ücretlide de ek ders ücretiyle ödenir.</li><li><b>Nöbet</b>: haftalık nöbet saati; ek ders ücretiyle ödenir.</li><li><b>Takviye ders saati</b>: takviye ders saat ücretiyle ödenir (Varsayımlar; boşsa ek ders ücreti). Maliyeti Takviye Ders kalemine yazılır.</li><li><b>Toplam ders saati</b> = maaşa dahil + ek ders + nöbet + takviye. 40 / 45 saat sınırına nöbet dahildir.</li><li><b>Ek ders saati (ödenen)</b> = ek ders + nöbet. Ek ders sınırı bu toplama bakar.</li><li><b>Maliyet dağıtımı</b> boşsa görevin varsayılanı kullanılır. Kademe yüzdeleri doluysa onlar önce gelir.</li><li><b>İstisnai zam:</b> Gelişmiş sütunlardan o kişinin <i>zam ayını</i> (ör. Ocak) seçin. <i>${YIL(0)} net maaş</i> bu ayda, <i>${YIL(1)} net maaş</i> 12 ay sonra (ör. Ocak ${YIL(1)}) devreye girer.</li><li><b>Ders saat ücretli</b> öğretmende girilen ders saati net ücreti bugünkü ücrettir. Zam ayında personel sınıfının artış oranıyla artar; 12 ay sonra bir kez daha artar.</li><li>Ücretlinin yeni saat ücretleri ${YIL(0)} / ${YIL(1)} net maaş sütunlarında “/saat” ile görünür. Gelişmiş sütunlarda elle yazılan tutar saat ücretidir.</li><li>Çalışma türünde kullanılmayan alanlar gri ve kapalıdır (ücretlide mevcut net maaş; kadroluda ders saati ücreti). İçlerindeki eski değer silinmez, hesaba girmez.</li></ul></details>
-<div class="row noprint"><span>Varsayılan maaşa dahil ders saati</span><span style="display:inline-block;width:70px">${inp('ui.maasaDahilVars', 'int', { min: 0, max: 40 })}</span><button class="btn sm" data-act="pers-brans-bos">Boş ders saatlerini ders planından doldur</button><button class="btn sm" data-act="pers-brans-tum">Tüm ders saatlerini yeniden dağıt</button><button class="btn sm" data-act="pers-10">＋ 10 satır ekle</button><span id="persMsg" class="okc"></span></div>
+<div class="row noprint"><span>Varsayılan maaşa dahil ders saati</span><span style="display:inline-block;width:70px">${inp('ui.maasaDahilVars', 'int', { min: 0, max: 40 })}</span><button class="btn sm" data-act="pers-brans-bos">Boş ders saatlerini ders planından doldur</button><button class="btn sm" data-act="pers-brans-tum">Tüm ders saatlerini yeniden dağıt</button><button class="btn sm" data-act="pers-10">＋ 10 satır ekle</button><button class="btn warn sm" data-act="pers-temizle">Personel tablosunu temizle</button><span id="persMsg" class="okc"></span></div>${persGeriHtml()}
 ${S.personel.some((p) => p.belge && !E.blank(p.ad)) ? '<p class="sub"><span class="belgeyazi">Mavi</span> satırlar muhtasar beyannamesinden kendiliğinden eklendi (kısaltılmış adla). Personel sınıfını ve görevi seçin; doğru net maaşı mavi sayının üzerine yazın.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Mevcut net maaş alanı boşsa beyannamedeki <b>gerçek net</b> kullanılır ve mavi görünür.</li><li>Gerçek net = brüt − SGK işçi payı − kesilen gelir ve damga vergisi; ek ödemeler dahildir.</li><li><b>Beyanname neti toplamdır</b> (temel ücret + ek ders + yan haklar). Ek ders saatini ya da diğer ek ödemeyi ayrıca giriyorsanız mevcut net maaşı ek derssiz yazın; yoksa ek ders iki kez sayılır (satırda uyarı çıkar).</li><li>Eksik gün varsa 30 güne tamamlanır; kısmi süreli çalışanda tamamlanmaz.</li></ul></details>' : ''}<p class="sub noprint"><b>Kolay giriş:</b> görev seçilince boş olan personel sınıfı, çalışma türü ve maaşa dahil ders saati kendiliğinden dolar. Yukarıdaki düğmeler ders saatlerini ders planından dağıtır.</p><details class="ayr noprint"><summary>Ayrıntılar</summary><ul><li>Maaşa dahil ders saati yalnız kadrolu eğitim personelinde kendiliğinden dolar.</li><li>Düğmeler, görevin ders planındaki haftalık saatini o görevdeki öğretmenlere eşit dağıtır.</li><li>Kadroluda önce maaşa dahil saat dolar, kalanı ek ders olur. Ücretlide hepsi maaşa dahil saattir.</li><li>Farklı olanı elle düzeltin.</li></ul></details>
 <label class="noprint" style="font-size:13px"><input type="checkbox" id="advp"> Gelişmiş sütunlar: zam ayını, zam sayısını (tek / iki zam), ${YIL(0)} / ${YIL(1)} net maaşı kişiye özel elle yaz (boşsa sınıfa göre otomatik)</label>
 <div class="tw st" style="max-height:72vh"><table id="tblpers"><thead><tr><th>#</th><th class="inh">Ad soyad</th><th class="inh">Personel sınıfı</th><th class="inh">Görev / branş</th><th>Grup</th><th>Muhasebe hesabı</th><th class="inh">Çalışma türü</th><th class="inh">Maliyet dağıtımı</th><th class="inh">Anaokulu %</th><th class="inh">İlkokul %</th><th class="inh">Ortaokul %</th><th class="inh">Maaşa dahil ders saati (Haftalık)</th><th class="inh">Ek ders saati (Haftalık)</th><th class="inh">Nöbet (Haftalık)</th><th class="inh">Takviye ders saati (Haftalık)</th><th>Toplam ders saati (Haftalık)</th><th title="Ek ders + nöbet: ek ders ücretiyle ödenen saat">Ek ders saati (Haftalık, nöbet dahil)</th><th>Zam ayı</th><th class="inh">MEVCUT NET MAAŞ</th><th>${YIL(0)} net maaş</th><th>${YIL(1)} net maaş</th><th class="inh"><div class="thust">Mevcut tutarlar (program enflasyonla artırır)</div>Ücretli: ders saati net ücreti</th><th class="inh"><div class="thust">Mevcut tutarlar (program enflasyonla artırır)</div>Kişiye özel ek ders ücreti (Merkezi Zümre vb.)</th><th class="inh">Diğer aylık ek ödeme</th><th>YILLIK İŞVEREN MALİYETİ</th><th>Kontrol ve uyarılar</th><th class="inh" title="Emekli çalışanda SGK işçi ve işveren payı, Varsayımlar'daki emekli oranlarıyla hesaplanır.">Emekli mi?</th><th class="adv inh">Zam ayı (elle)</th><th class="adv inh" title="Boş: zam ayına göre (Eylül–Aralık tek zam, Ocak–Ağustos iki zam). Tek zam: bütçe döneminde yalnız zam ayında bir artış (ör. D. Eğitimi personeli Ocak + Tek zam). Elle yazılan net maaş her şeyin üstündedir.">Zam sayısı (elle)</th><th class="adv inh">${YIL(0)} net maaş (elle)</th><th class="adv inh">${YIL(1)} net maaş (elle)</th><th class="inh" title="Kurumun bugün ödediği aylık kira (bütçe yılından önceki Aralık). Beyannameden gelen net maaş önerisinden düşülür.">Aylık kira (mevcut, kurum öder)</th><th class="inh" title="${S.params.giderYontem === 'endeks' ? 'Kira bu ayda, önceki 12 ayın aylık enflasyonuyla (yıllık oranlar aylık bileşik artışa çevrilir) artar; 12 ay sonra yeniden.' : 'Kira bu ayda, önceki 12 ayın enflasyon tahminleriyle (her yılın oranı ÷ 12) artar; 12 ay sonra yeniden.'}">Kira artış ayı</th><th class="inh" title="Brüte dahil: kira bordroda ödenir, SGK ve vergiyle brütleşir. Dahil değil: ödenen kira aynen gider olur.">Kira brüte dahil mi?</th><th>${YIL(0)} kira (12 ay)</th></tr></thead>
@@ -1408,6 +1452,11 @@ function ufeTufeHtml() {
 <span class="sub0">(${esc(u.kaynak || 'BTSO')}${u.alindi ? ', ' + esc(String(u.alindi).slice(0, 10).split('-').reverse().join('.')) + ' alındı' : ''}; Aralık verisi açıklanınca kesinleşir)</span>
 ${uygun ? ' ✓ uygulandı' : ' <button class="btn sm noprint" data-act="ufe-uygula">Bu ortalamayı uygula</button>'}`;
 }
+// V.1.1.7 (R-8): geçen dönemin faturası olmayan ayları ortalamayla tamamlandıysa bildirilir
+function eksikGecmisHtml() {
+  const fg = FG(), g = fg && fg.gecenEksik; if (!g || !g.metin) return '';
+  return `<div class="msg w" id="eksikGecmis">${esc(g.metin)}. Eksik ayların faturaları yüklenip veri yeniden gönderilirse hesap gerçek tutarlarla yapılır.</div>`;
+}
 function igOneriHtml() {     // enflasyon önerisi (yalnız öneri; düğmeyle uygulanır)
   const fg = FG(); if (!fg || fg.kurumBuyume === null || fg.kurumBuyume === undefined) return '';
   return `Fatura verisine göre kurumun düzenli giderleri son 12 ayda <b>${pctTr(fg.kurumBuyume)}</b> değişti (${esc(fg.buyumeDonemi || '')}; ${E.N(fg.kurumKalemSayisi)} kalem). Bu oran fiyat artışıyla alım miktarındaki değişimi birlikte içerir; enflasyon tahmini için <b>öneridir</b>. <button class="btn sm noprint" data-act="enf-oneri">Öneriyi genel enflasyona uygula</button>`;
@@ -1416,7 +1465,7 @@ function viewIg() {
   const fg = FG();
   if (!fg) return viewIgAyrinti();
   const ust = `<div class="card"><h2>Gider tahmini – Okulist Analiz verisi</h2>
-<p class="sub">Bu yıl tahmini her hesap kodunda faturalardan hesaplanır: <b>bu dönemin gerçekleşen ayları</b> (${esc(fg.gercekDonem || 'henüz yok')}) + <b>geçen dönemin kalan ayları</b> (${esc(fg.tahminDonem || '—')}) × (1 + büyüme).</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Büyüme, kalemin son 12 ayının önceki 12 aya göre değişimidir.</li><li>Kalemin verisi azsa ya da değişimi olağan dışıysa (−%50’nin altı, +%100’ün üstü) kurum geneli oran kullanılır.</li><li>Kurum geneli oran da ölçülemiyorsa genel enflasyon kullanılır.</li><li>${DONEM(0)} tahmini = ${DONEM(-1)} (bu yıl) tahmini × (1 + enflasyon).</li><li><a class="lnk" data-go="mizan">Mizan</a> programdan dolar; bir hesap kodunda mizanda elle düzeltme yaparsanız (ya da satır eklerseniz) o kodun tahmini mizandaki farkla yeniden hesaplanır: gerçekleşen, geçen dönem ve kalan aylar düzeltme kadar değişir, büyüme oranı faturadan kalır. Dayanak sütununda “Mizandan (elle düzeltildi)” yazar.</li></ul></details>
+<p class="sub">Bu yıl tahmini her hesap kodunda faturalardan hesaplanır: <b>bu dönemin gerçekleşen ayları</b> (${esc(fg.gercekDonem || 'henüz yok')}) + <b>geçen dönemin kalan ayları</b> (${esc(fg.tahminDonem || '—')}) × (1 + büyüme).</p>${eksikGecmisHtml()}<details class="ayr"><summary>Ayrıntılar</summary><ul><li>Büyüme, kalemin son 12 ayının önceki 12 aya göre değişimidir.</li><li>Kalemin verisi azsa ya da değişimi olağan dışıysa (−%50’nin altı, +%100’ün üstü) kurum geneli oran kullanılır.</li><li>Kurum geneli oran da ölçülemiyorsa genel enflasyon kullanılır.</li><li>${DONEM(0)} tahmini = ${DONEM(-1)} (bu yıl) tahmini × (1 + enflasyon).</li><li><a class="lnk" data-go="mizan">Mizan</a> programdan dolar; bir hesap kodunda mizanda elle düzeltme yaparsanız (ya da satır eklerseniz) o kodun tahmini mizandaki farkla yeniden hesaplanır: gerçekleşen, geçen dönem ve kalan aylar düzeltme kadar değişir, büyüme oranı faturadan kalır. Dayanak sütununda “Mizandan (elle düzeltildi)” yazar.</li></ul></details>
 <p class="sub">${igOneriHtml() || 'Kurum geneli büyüme ölçülemedi (en az 24 aylık fatura gerekir); genel enflasyon kullanılır.'}</p>
 <div class="row noprint"><button class="btn sm" data-act="ig-ayrinti">${S.ui.igAyrinti ? 'Tek sütunlu görünüme dön' : 'Ayrıntılı giriş (beş sütun, mizan)'}</button><span class="o">${S.ui.igAyrinti ? 'Ayrıntılı girişte bir satıra elle yazılan tutar o satırda faturadan gelen tahminin yerine geçer.' : ''}</span></div></div>`;
   return ust + (S.ui.igAyrinti ? viewIgAyrinti() : viewIgTek());

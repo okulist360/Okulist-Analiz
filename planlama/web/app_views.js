@@ -669,7 +669,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   if (es.length) ms.push('diğer gelirler (' + es.join('; ') + ')');
   // bozuk (null / nesne olmayan) kalem satırı açılışı durdurmasın: ayıklanır
   const gider = (F.gider && Array.isArray(F.gider.kalemler)) ? Object.assign({}, F.gider, { kalemler: F.gider.kalemler.filter((x) => x && typeof x === 'object') }) : null;
-  if (gider) ms.push(`gider tahmini (${gider.kalemler.length} hesap kodu; gerçekleşen: ${gider.gercekDonem || 'henüz yok'})`);
+  if (gider) ms.push(`gider tahmini (${gider.kalemler.length} hesap kodu; gerçekleşen: ${gider.gercekDonem || 'henüz yok'})${gider.gecenEksik && gider.gecenEksik.metin ? ' – ' + gider.gecenEksik.metin : ''}`);
   const kisiTemiz = (F.personel && Array.isArray(F.personel.kisiler)) ? F.personel.kisiler.filter((b) => b && typeof b === 'object' && !E.blank(b.ad) && String(b.ad).trim() !== '')
     .map((b) => (typeof b.gorev === 'string' && deGorevAdi(b.gorev) !== b.gorev ? Object.assign({}, b, { gorev: deGorevAdi(b.gorev) }) : b)) : [];   // eski görev adı (D. Eğitimi)
   const personel = kisiTemiz.length ? Object.assign({}, F.personel, { kisiler: kisiTemiz }) : null;   // adı boş kayıtlar alınmaz
@@ -886,7 +886,7 @@ function loadObj(obj) {
   } catch (x) {
     throw new Error('Dosyanın içeriği bozuk ya da eksik; yüklenmedi, açık çalışmanız olduğu gibi duruyor. Başka bir yedek dosyası deneyin.');
   }
-  S = yeni; GST_GERI = null; NORM_GERI = null; buildAll(); touch(); go('baslangic');      // başka çalışma açılınca göstergenin “Geri al”ı geçersiz
+  S = yeni; GST_GERI = null; NORM_GERI = null; PERS_GERI = null; PERS_SEC.clear(); buildAll(); touch(); go('baslangic');      // başka çalışma açılınca göstergenin “Geri al”ı geçersiz
 }
 // Yıl devri yapılabilir mi? Bu yılın öğrencisi ya da hesaplanan ücreti yoksa devir, yeni yılın “geçen yıl ücretleri”ni ve mevcut
 // öğrencilerini sıfır yazar (ikinci kez basılan devir bütün ücretleri siliyordu – inceleme 28.11.2026): devir yapılmaz, nedeni söylenir.
@@ -925,7 +925,14 @@ const ACT = {
   'ufe-uygula'() { const u = S.fatura && S.fatura.ufeTufe; if (!ufeTufeGecerli(u)) return; S.params.tefeTufe = Math.round(E.N(u.ortalama) * 100) / 10000; buildAll(); touch(); },
   'enf-oneri'() { const fg = S.fatura && S.fatura.gider; if (!fg || fg.kurumBuyume === null || fg.kurumBuyume === undefined) return; S.params.enflasyon = Math.round(E.N(fg.kurumBuyume) * 10000) / 10000; buildAll(); touch(); },
   sample() { if (confirm('Örnek okul verisi şu anki verilerinizin YERİNE yüklenecek; bu geri alınamaz. Önce “Yedek al” ile yedek almanız önerilir. Yine de yüklensin mi?')) { loadObj(clone(SAMPLE)); } },
-  reset() { if (confirm('Tüm girdiler silinip boş şablona dönülecek. Emin misiniz? (Önce Yedek al’ı kullanmanız önerilir.)')) { try { localStorage.removeItem(STORE_KEY); } catch (e) { /* yok */ } loadObj(clone(DEFAULTS)); } },
+  'depo-oku'() { DEPO_KAPALI = true; clearTimeout(SAVE_T); location.reload(); },
+  'depo-yaz'() {
+    if (!confirm('Öbür sekmede yapılan değişikliklerin yerine bu sekmedeki çalışma kaydedilecek. Emin misiniz?')) return;
+    if (IK_KIP) IK_DEPO_SON = ikDepoHam(); else DEPO_SON = depoHam();
+    ustNot('depoCakisma', ''); saveSoon();
+  },
+  'yapis-kapat'() { ustNot('yapisNot', ''); },
+  reset() { if (depoBaskaSekme()) { depoUyari(); return; } if (confirm('Tüm girdiler silinip boş şablona dönülecek. Emin misiniz? (Önce Yedek al’ı kullanmanız önerilir.)')) { try { localStorage.removeItem(STORE_KEY); DEPO_SON = null; } catch (e) { /* yok */ } loadObj(clone(DEFAULTS)); } },
   print() { document.body.className = 'print-cur'; window.print(); setTimeout(() => { document.body.className = ''; }, 300); },
   'print-lp'() { document.body.className = 'print-lp'; window.print(); setTimeout(() => { document.body.className = ''; }, 300); },
   'print-oz'() { document.body.className = 'print-oz'; window.print(); setTimeout(() => { document.body.className = ''; }, 300); },
@@ -1048,6 +1055,76 @@ const persDagit = (tum) => {
 };
 ACT['pers-brans-bos'] = () => persDagit(false);
 ACT['pers-brans-tum'] = () => persDagit(true);
+// ---------------------------------------------------------------- “Personel tablosunu temizle” (V.1.1.7): bütün liste / seçilen satırlar / elle yazılanlar
+// Seçim satır kimliğiyle bellekte durur (çalışmaya yazılmaz). Silinen satırın yeri boş kalır (satır numaraları kaymaz). Yalnız personel satırları,
+// onların okunamayan hücre kayıtları ve (bütün listede) beyannameden bir kez ekleme kaydı değişir; öbür sayfalara dokunulmaz.
+const PERS_SEC = new Set();
+let PERS_GERI = null;
+// Elle yazılan alanlar: boş bırakılınca program değeri kendisi bulur (sınıfın zam ayı, görevin dağıtımı …) ya da kişiye özel istisnadır.
+// 'belge' alanları yalnız beyannameden gelen (mavi) kişide elle sayılır: boşalınca beyannamenin değeri geri gelir.
+const PERS_ELLE = { hep: ['dagitim', 'pay.0', 'pay.1', 'pay.2', 'ozelEkDers', 'digerEk', 'zamAyiOverride', 'zamSayisiOverride', 'yeniNetOverride', 'sonrakiNetOverride', 'kira', 'kiraAy', 'kiraBrut'],
+  belge: ['mevcutNet', 'nobet'] };
+// alanın onay penceresindeki adı (kademe yüzdeleri tek ad)
+const persElleAd = (k) => ({ dagitim: 'maliyet dağıtımı', pay: 'kademe yüzdeleri', ozelEkDers: 'kişiye özel ek ders ücreti', digerEk: 'diğer aylık ek ödeme', zamAyiOverride: 'zam ayı (elle)',
+  zamSayisiOverride: 'zam sayısı (elle)', yeniNetOverride: `${yilSay(0)} net maaş (elle)`, sonrakiNetOverride: `${yilSay(1)} net maaş (elle)`, kira: 'aylık kira', kiraAy: 'kira artış ayı', kiraBrut: 'kira brüte dahil mi',
+  mevcutNet: 'beyannameden gelen kişide mevcut net maaş', nobet: 'beyannameden gelen kişide nöbet' })[k.split('.')[0]];
+const persElleAdlar = (alan) => [...new Set(alan.map((a) => persElleAd(a[1])))].join(', ');
+const persElleAlanlar = (p) => PERS_ELLE.hep.concat(p.belge ? PERS_ELLE.belge : []).filter((k) => !E.blank(gp(p, k)));
+function persTemizlePlan(kip) {       // neyin gideceği: { satir: [sıra], alan: [[sıra, alan]], beyan: beyannameden gelen kişi }
+  const dolu = S.personel.map((p, i) => i).filter((i) => !bosPersonelSatiri(S.personel[i]));
+  if (kip === 'elle') { const alan = []; dolu.forEach((i) => persElleAlanlar(S.personel[i]).forEach((k) => alan.push([i, k]))); return { satir: [...new Set(alan.map((a) => a[0]))], alan, beyan: 0 }; }
+  const satir = kip === 'hepsi' ? dolu : dolu.filter((i) => PERS_SEC.has(S.personel[i].id));
+  return { satir, alan: [], beyan: satir.filter((i) => S.personel[i].belge && !E.blank(S.personel[i].ad)).length };
+}
+function persTemizle(kip) {
+  const p = persTemizlePlan(kip); if (!p.satir.length) return false;
+  const n = NF0.format(p.satir.length), GERI = '\n\nTemizledikten sonra “Geri al” ile önceki hâline dönebilirsiniz.';
+  const soru = kip === 'elle'
+    ? `${n} kişide elle yazılmış ${NF0.format(p.alan.length)} alan boşaltılacak.\n\nBoşalacaklar: ${persElleAdlar(p.alan)}.\n\nKalanlar: ad, görev, sınıf, tür, mevcut maaş, ders saatleri.${p.alan.some((a) => a[1] === 'mevcutNet' || a[1] === 'nobet') ? ' Beyannameden gelen kişide mevcut maaş ve nöbet beyannamedeki değere döner.' : ''}`
+    : (kip === 'hepsi' ? `Personel tablosundaki ${n} satırın hepsi silinecek.` + (p.beyan ? ` Beyannameden gelen ${NF0.format(p.beyan)} kişi yeniden yüklenebilir: Okulist Analiz verisi yeniden yüklenince listeye gelir, elle yazdıklarınız gelmez.` : '')
+      : `Seçtiğiniz ${n} satır silinecek.` + (p.beyan ? ` Beyannameden gelen ${NF0.format(p.beyan)} kişi, veri yeniden yüklense de listeye kendiliğinden eklenmez.` : ''));
+  if (!confirm(soru + GERI)) return false;
+  PERS_GERI = { s: clone(S), ozet: kip === 'elle' ? `${n} kişide elle yazılmış ${NF0.format(p.alan.length)} alan boşaltıldı.` : `${n} satır silindi.` };
+  const ok = S.ui && S.ui.okunamadi, okSil = (bas) => { if (ok) Object.keys(ok).forEach((k) => { if (k.indexOf(bas) === 0) delete ok[k]; }); };
+  if (kip === 'elle') p.alan.forEach(([i, k]) => { sp(S.personel[i], k, null); okSil(`personel.${i}.${k}`); });
+  else {
+    const ekl = ((S.ui && S.ui.belgeEklenen) || []).slice();
+    p.satir.forEach((i) => {
+      const b = S.personel[i].belge;
+      if (kip === 'hepsi' && b) { const j = ekl.indexOf(b.ad); if (j >= 0) ekl.splice(j, 1); }
+      S.personel[i] = Object.assign(clone(DEFAULTS.personel[0]), { id: persYeniId() }); okSil(`personel.${i}.`);
+    });
+    if (kip === 'hepsi' && S.ui && S.ui.belgeEklenen) S.ui.belgeEklenen = ekl;
+  }
+  PERS_SEC.clear(); PERS_FILTRE = {};
+  S = normalize(S); buildAll(); touch(); go('personel');
+  return true;
+}
+function persGeriHtml() {
+  return PERS_GERI ? `<div class="msg i noprint" id="persGeriMsg"><b>Personel tablosu temizlendi.</b> ${esc(PERS_GERI.ozet)} <button class="btn sm" data-act="pers-geri">Geri al (önceki hâline dön)</button></div>` : '';
+}
+ACT['pers-geri'] = () => {
+  if (!PERS_GERI || !confirm('Temizlemeden önceki çalışmaya dönülsün mü? Temizledikten sonra yaptığınız değişiklikler de geri alınır.')) return;
+  S = PERS_GERI.s; PERS_GERI = null; buildAll(); touch(); go('personel');
+};
+ACT['pers-temizle'] = () => {        // neyin silineceğini sorar (üç seçenek); seçimden sonra sayılı onay (persTemizle)
+  const eski = document.getElementById('persPerde'); if (eski) eski.remove();
+  const say = { hepsi: persTemizlePlan('hepsi'), secili: persTemizlePlan('secili'), elle: persTemizlePlan('elle') };
+  const sat = (kip, ad, alt) => `<div><button class="btn${kip === 'hepsi' ? ' warn' : ''}" data-ptem="${kip}"${say[kip].satir.length ? '' : ' disabled'}>${ad}</button><p class="sub" style="margin:4px 0 0">${alt}</p></div>`;
+  const d = document.createElement('div'); d.id = 'persPerde'; d.className = 'noprint';
+  d.setAttribute('style', 'position:fixed;inset:0;background:rgba(15,25,35,.6);z-index:9999;display:flex;align-items:center;justify-content:center');
+  d.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="persPerdeB" style="max-width:560px;width:92%;max-height:90vh;overflow:auto"><h2 id="persPerdeB">Neyi temizleyelim?</h2>
+<div style="display:flex;flex-direction:column;gap:14px;margin:10px 0 16px">
+${sat('hepsi', 'Bütün personel listesi', say.hepsi.satir.length ? `${NF0.format(say.hepsi.satir.length)} satır silinir, tablo boş kalır.` : 'Tablo zaten boş.')}
+${sat('secili', 'Yalnız seçtiğim satırlar', say.secili.satir.length ? `Seçili ${NF0.format(say.secili.satir.length)} satır silinir.` : 'Seçili satır yok. Satır numarasının yanındaki kutucuklarla seçin.')}
+${sat('elle', 'Yalnız elle yazdıklarım', say.elle.satir.length ? `${NF0.format(say.elle.satir.length)} kişide ${NF0.format(say.elle.alan.length)} alan boşalır: ${esc(persElleAdlar(say.elle.alan))}.` : 'Elle yazılmış alan yok.')}
+</div><div class="row"><button class="btn" data-ptem="">Vazgeç</button></div></div>`;
+  const kapat = () => { d.remove(); const b = $('[data-act="pers-temizle"]'); if (b) b.focus(); };
+  d.addEventListener('click', (e) => { const b = e.target.closest('[data-ptem]'); if (!b) return; const kip = b.dataset.ptem; if (!kip) { kapat(); return; } if (persTemizle(kip)) d.remove(); });
+  d.addEventListener('keydown', (e) => { if (e.key === 'Escape') kapat(); });
+  document.body.appendChild(d); d.querySelector('[data-ptem=""]').focus();
+};
+document.addEventListener('change', (e) => { const el = e.target; if (el && el.classList && el.classList.contains('persSec')) { if (el.checked) PERS_SEC.add(el.dataset.pid); else PERS_SEC.delete(el.dataset.pid); } });
 ACT['pers-10'] = () => { persBuyut(10); persYenidenCiz(); touch(); };
 ACT['print-yon'] = () => { document.body.className = 'print-yon'; window.print(); setTimeout(() => { document.body.className = ''; }, 300); };
 ACT['share-norm'] = () => normShareSave(false);
@@ -1065,6 +1142,7 @@ function go(id) {
   CUR = id;
   $$('.view').forEach((v) => v.classList.toggle('act', v.id === 'v-' + id));
   $$('#nav a').forEach((a) => a.classList.toggle('act', a.dataset.v === id));
+  document.documentElement.dataset.ekran = id;                 // giriş ekranlarında üstteki Yazdır görünmez (style.css, V.1.1.7 B2)
   if (id === 'personel' || id === 'norm') fillAllGorev();
   updateView(id); updateChrome();
   $('#vt').textContent = TITLES[id] || id;

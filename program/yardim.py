@@ -327,6 +327,12 @@ _e("Ekranı koyu (gece) görünümüne nasıl alırım?",
    "rollerde aynı seçim **Şifremi değiştir** sayfasındadır. Açık'a dönmek için aynı yerden **Açık**'ı seçin. Word, PDF ve Excel çıktıları, "
    "sözleşme, makbuz, Luca dosyası, yazdırma görünümü ve indirilen Kayıt Ücreti Planlama dosyası her zaman açık zeminlidir.",
    kelimeler="koyu tema karanlik gece gorunum renk duzeni siyah zemin acik tema goz yorgunlugu dark mode", sira=176)
+_e("Kayıt Ücreti Planlama'da personel tablosu nasıl temizlenir?",
+   "Planlamada **Personel** sayfasında **Personel tablosunu temizle** düğmesine basın ve seçin: bütün liste, satır numarasının yanındaki kutucukla "
+   "seçtiğiniz satırlar ya da yalnız elle yazdıklarınız (maliyet dağıtımı ve kademe yüzdeleri, kişiye özel ek ders ücreti, diğer aylık ek ödeme, zam ayı ve sayısı, elle net maaşlar, kira). "
+   "Önce kaç satırın ya da alanın gideceği sorulur; ardından **Geri al** ile önceki hâline dönebilirsiniz. Bütün liste temizlenince "
+   "beyannameden gelen kişiler, Okulist Analiz verisi yeniden yüklenerek geri getirilir. Norm kadro, öğrenci, ücret ve varsayımlar değişmez.",
+   None, "analiz_kipi", "personel tablo temizle sil bosalt geri al planlama elle net maas", sira=177)
 
 # Ücretli bölümlerin yanıtları ayrı dosyada (V.1.1.5, sınama T3-13): Okulist Analiz kurulumunda / açık kopyada yoktur; burada yalnız
 # Analiz'de de görünen yanıtlar durur (düzey 0'da gösterilenlerin tamamı). Dosya varsa yanıtlar eklenir ve ortak sıraya dizilir.

@@ -142,6 +142,15 @@ const F = {
   ok(u.ev('S.fatura.ufeTufe') === null, 'bozuk ÜFE / TÜFE verisi kabul edilmez');
   ok(u.errors.length === 0, 'hata yok');
 
+  console.log('F) geçen dönemin eksik ayları (V.1.1.7, R-8)');
+  const g8 = await ac(), METIN = 'Geçen dönemin 7 ayı eksik (Eylül 2025 – Mart 2026); tutar eldeki 5 ayın ortalamasıyla tamamlandı';
+  g8.ev(`faturaDosyasi(${JSON.stringify(Object.assign({}, F, { gider: Object.assign({}, GIDER, { gecenEksik: { ay: 7, eldeki: 5, metin: METIN } }) }))}); go('ig');`);
+  const k8 = g8.ev(`$('#eksikGecmis')`);
+  ok(k8 && k8.textContent.indexOf(METIN) === 0 && k8.className === 'msg w', 'İşletme giderleri ekranında uyarı görünür');
+  g8.ev(`faturaDosyasi(${JSON.stringify(F)}); go('ig');`);
+  ok(!g8.ev(`$('#eksikGecmis')`), 'geçmişi tam olan veride uyarı yok');
+  ok(g8.errors.length === 0, 'hata yok ' + JSON.stringify(g8.errors.slice(0, 2)));
+
   console.log(fail ? `\n${fail} test BAŞARISIZ` : '\nGİDER TAHMİNİ ARAYÜZ TESTLERİ GEÇTİ');
   process.exit(fail ? 1 : 0);
 })();

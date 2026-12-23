@@ -670,6 +670,7 @@ def gider_verisi(con, birim, calisma_yili, bugun=None):
         "kesim": r["kesim"],
         "gercekAy": len(aylar),
         "gercekDonem": _donem_metni(aylar),
+        **({"gecenEksik": {"ay": len(r["eksik_aylar"]), "eldeki": r["eldeki_ay"], "metin": r["eksik_metin"]}} if r["eksik_metin"] else {}),
         "tahminDonem": _donem_metni(r["tahmin_aylar"]),
         "kurumBuyume": None if r["kurum_buyume"] is None else round(r["kurum_buyume"], 6),
         "kurumKalemSayisi": r["kurum_kalem_sayisi"],

@@ -49,7 +49,7 @@ input.in.txt{min-width:150px;text-align:left}
 input.in:not(.txt){text-align:right}
 select.in{min-width:100px}
 input.in:focus,select.in:focus{outline:2px solid var(--navy);background:#fff}
-input.in.bad{background:var(--red);border-color:#d33}
+input.in.bad,select.in.bad{background:var(--red);border-color:#d33}
 input.in.ortakFark{background:#fff4c2;border-color:#e0b400}td.inc.gri{background:#fafbfd}td.gri input.in:not(.ortakFark){background:transparent;border-color:transparent}td.gri input.in:not(.ortakFark):focus{background:#fff;border-color:#9bb}
 .in.ro{background:#eef1f5;border-color:#d5dde6}
 .fld span.ro{display:inline-block;min-width:70px;padding:4px 8px;background:#eef1f5;border:1px solid #d5dde6;border-radius:4px;text-align:right}
@@ -102,6 +102,17 @@ details.ayr{margin:-4px 0 10px;font-size:13px;color:#3a4654}details.ayr>summary{
   .card{border:none;padding:0}.tw{border:none;overflow:visible}
   @page{size:A4 portrait;margin:14mm}
 }
+/* Geniş tablolu çıktılar yatay A4'te, bütün sütunlarıyla (V.1.1.7, B2): Nakit Akışı (12 ay + toplam), Sonuç (toplam paket, paket artışı), Özet */
+@page yatay{size:A4 landscape;margin:9mm}
+@media print{
+  #v-nakit,#v-ozet,#v-sonuc{page:yatay;font-size:11px}
+  #v-nakit th,#v-nakit td,#v-ozet th,#v-ozet td,#v-sonuc th,#v-sonuc td{padding:2px 3px;font-size:9px;position:static}
+  #v-ozet td,#v-sonuc td{white-space:normal}#v-ozet td.n,#v-sonuc td.n{white-space:nowrap}
+  #v-nakit table.nakit{font-size:8.5px}#v-nakit table.nakit td:first-child{min-width:0;width:150px}#v-nakit table.nakit td,#v-nakit table.nakit th{font-size:8.5px;padding:2px}
+  html,#app,main,#views{background:#fff}#v-ozet .grid2>.card{break-inside:avoid}#v-nakit h2,#v-nakit h3,#v-ozet h2,#v-sonuc h2{break-after:avoid}
+  #v-nakit tr,#v-ozet tr,#v-sonuc tr{break-inside:avoid}#v-nakit .chart,#v-ozet .chart{break-inside:avoid;max-width:100%}
+}
+[data-ekran="baslangic"] .top [data-act="print"],[data-ekran="varsayim"] .top [data-act="print"],[data-ekran="ogrenci"] .top [data-act="print"],[data-ekran="norm"] .top [data-act="print"],[data-ekran="personel"] .top [data-act="print"],[data-ekran="ig"] .top [data-act="print"],[data-ekran="fiyat"] .top [data-act="print"],[data-ekran="ucret"] .top [data-act="print"],[data-ekran="mizan"] .top [data-act="print"],[data-ekran="dagilim"] .top [data-act="print"],[data-ekran="yildevri"] .top [data-act="print"]{display:none}
 
 .adv{display:none}.showadv .adv{display:table-cell}
 body.print-cur .view.act{display:block!important}
@@ -128,7 +139,9 @@ td.inc.kapali{background:#e5e7eb}td.inc.mzElle input.in{background:#fde68a;borde
 .kapali input.in{background:#e5e7eb;border-color:#d1d5db;cursor:not-allowed}
 /* Personel tablosu: sağa kaydırınca S. No ve Ad soyad solda sabit kalır (istek 09.12.2026). İkinci sütunun left değeri birinci
    sütunun genişliğidir (--pc1; ekranda RENDER.personel gerçek genişliği yazar). Satır uyarı renkleri (!important) sabit hücrelerde de görünür. */
-#tblpers{--pc1:42px}
+#tblpers{--pc1:56px}
+#persPerde .btn:disabled{opacity:.45;cursor:not-allowed}
+#tblpers .persSec{margin:0 0 0 4px;vertical-align:middle;cursor:pointer}
 #tblpers th:first-child,#tblpers td:first-child{width:var(--pc1);min-width:var(--pc1);max-width:var(--pc1);box-sizing:border-box}
 #tblpers th:nth-child(2),#tblpers td:nth-child(2){position:sticky;left:var(--pc1);z-index:1;box-shadow:inset -2px 0 0 #94a3b8}
 #tblpers td:nth-child(2){background:#f4fbf5}

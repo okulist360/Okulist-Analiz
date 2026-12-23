@@ -153,6 +153,20 @@ const ADLAR = ['Hayali Ayşe Deneme', 'Hayali Can Örnek', 'Hayali Ece Sınama']
   await bekle(() => I2.ev('IK_AKTIF'));
   ok(I2.ev('S.personel[0].ad') === 'Hayali Ayşe Denemeci', 'yeniden açılışta şifreli tarayıcı kaydındaki düzeltmeler geldi');
 
+  // aynı İK dosyası iki sekmede (V.1.1.7, C1): son yazan öbürünü sessizce ezmez
+  const ikAnahtar = Object.keys(I2.w.localStorage).find((k) => /\|ik\|/.test(k)), ikKap = () => I2.w.localStorage.getItem(ikAnahtar);
+  I2.ev(`S.personel[1].mevcutNet = 55001; touch();`); await uyu(1300);
+  const kendi = ikKap(); ok(!I2.q('#depoCakisma') && /Şifreli kaydedildi/.test(I2.q('#savest').textContent), 'tek sekme: kayıt eskisi gibi, uyarı yok');
+  const obur = JSON.stringify({ ...JSON.parse(kendi), obur: 1 });          // öbür sekmenin kaydı
+  I2.w.localStorage.setItem(ikAnahtar, obur);
+  I2.ev(`S.personel[1].mevcutNet = 55002; touch();`); await uyu(1300);
+  ok(ikKap() === obur && !!I2.q('#depoCakisma') && !I2.q('#depoCakisma [data-act="backup"]'), 'başka sekme yazdıysa şifreli kayıt ezilmez, uyarı çıkar (şifresiz yedek önerilmez)');
+  I2.ev(`ACT['depo-yaz']()`); await uyu(1300);
+  ok(ikKap() !== obur && !I2.q('#depoCakisma'), '“Bu sekmedekini kaydet” onayla yazar');
+  I2.w.localStorage.setItem(ikAnahtar, obur);
+  I2.w.dispatchEvent(new I2.w.StorageEvent('storage', { key: ikAnahtar, newValue: obur }));
+  ok(!!I2.q('#depoCakisma'), 'öbür sekme yazdığı anda uyarı çıkar');
+
   // ================================================================ (B) ana çalışmada içeri alma
   ev(`loadObj(${JSON.stringify(anaS)}); go('personel');`);
   ev(`S.personel[0].ekDers = ${md0 + 2}; touch();`);          // ana çalışmada da değişti (ör. norm kadro dosyasıyla) → çakışma

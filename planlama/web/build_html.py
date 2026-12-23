@@ -138,7 +138,9 @@ tips = [
     'Oranları yüzde olarak yazın (ör. %10 için 10). Ondalık ayracı virgüldür (1,05); binlik ayraç nokta olabilir (1.200.000).',
     'Kırmızı hücre geçersiz ya da sınır dışı değerdir; imleci üzerine getirince açıklama görünür.',
     'Veriler otomatik, bu tarayıcıda saklanır. Yedek al (JSON) ile dosyaya kaydedin; Yedekten yükle ile geri açın.',
-    'Yazdır düğmeleri Özet, Pano ve Veli Ücret Listesi içindir; tarayıcının yazdır penceresinden PDF olarak kaydedebilirsiniz.',
+    'Bir hücre okunamazsa kırmızı kalır ve yapıştırdığınız metni gösterir; yapıştırma sonunda kaç hücrenin alındığı ve alınamadığı yazılır. “280.000 TL”, “₺190.000” gibi yazımlar okunur.',
+    'Aynı çalışma iki sekmede açıksa bir sekme ötekinin kaydının üstüne yazmaz; üstteki uyarıdan hangisinin kalacağını siz seçersiniz.',
+    'Yazdır düğmesi sonuç ekranlarındadır (Sonuç, Özet, Nakit Akışı, Pano, Veli Ücret Listesi …); Sonuç, Özet ve Nakit Akışı yatay A4 basılır. Tarayıcının yazdır penceresinden PDF olarak kaydedebilirsiniz.',
 ]
 H = '<div class="card help"><h2>Yardım</h2><p class="sub">Kayıt Ücreti Planlama – çevrimdışı web uygulaması; veriler yalnız bu bilgisayarda kalır. Çalışmanın son hali ve son varsayımlar geçerli kriterlerdir.</p>'
 H += '<h3>Hızlı başlangıç</h3>' + table(['Adım', 'Bölüm', 'Ne yapılır'], steps)
