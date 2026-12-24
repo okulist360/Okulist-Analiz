@@ -91,6 +91,47 @@ function asgariHtml() {
 <button class="btn sm noprint" data-act="asgari-uygula">${a.yil} asgari ücretini uygula</button> <button class="btn sm noprint" data-act="asgari-kapat">Bu çalışmadaki kalsın</button></div>`;
 }
 const asgariNot = () => { const a = acikAsgari(); return `Açıklanan asgari ücret (${a.yil}): net ${fmt(a.net, 'd2')} TL, brüt ${fmt(a.brut, 'd2')} TL; SGK tavanı ${fmt(a.tavan, 'd2')} TL. ${a.yil + 1} Ocak tutarı tahmindir.`; };
+// Kayıtlı çalışmanın sonucu sorulmadan değişmez (24.12.2026): kural değişikliğinin etkisi önce kopyada hesaplanıp Başlangıç'ta gösterilir
+function etkiHesap(degistir) { const s = clone(S); degistir(s); const r = E.compute(s); return { s, r, norm: r.ozet.normAcik - R.ozet.normAcik, kar: r.ozet.vok - R.ozet.vok, gelir: r.ozet.topGelir - R.ozet.topGelir }; }
+const farkYaz = (x) => (x > 0.5 ? '+' : '') + fmt(Math.abs(x) < 0.5 ? 0 : x, 'int') + ' TL';
+// uygulanan ücretlerden değişenler: aynı kalemde aynı değişimi gören ardışık sınıflar tek yazılır (“1–4. Sınıf eğitim 524.000 → 520.000 TL”)
+function ucretNotu(e) {
+  const p = [];
+  [['R', 'eğitim'], ['Y', 'etüt'], ['AG', 'takviye'], ['AO', 'yemek'], ['AW', 'kitap']].forEach(([k, ad]) => {
+    let son = null;
+    R.motor.forEach((o, i) => {
+      const a = E.N(o[k]), b = E.N(e.r.motor[i][k]);
+      if (Math.abs(a - b) < 0.5) { son = null; return; }
+      if (son && son.a === a && son.b === b) son.bit = o.A; else p.push(son = { a, b, ad, bas: o.A, bit: o.A });
+    });
+  });
+  const sinif = (x) => (x.bas === x.bit ? x.bas : /^\d+\. /.test(x.bas) ? `${parseInt(x.bas, 10)}–${x.bit}` : `${x.bas} – ${x.bit}`);
+  return p.length ? ` <span class="ucretNotu">Maliyete göre belirlenen ücretler de değişir: ${p.map((x) => `${esc(sinif(x))} ${x.ad} ${fmt(x.a, 'int')} → <b>${fmt(x.b, 'int')} TL</b>`).join('; ')}.</span>` : '';
+}
+// Kişiye bağlı indirimlerin toplamı %100'ü aşan sınıf: kayıtlı çalışmada eski hesap (gelir 0'ın altına inebilir) kullanıcı seçene kadar sürer
+// (params.indirimKurali: 'sinirla' | 'kalsin' | boş = henüz sorulmadı). Böyle sınıfı olmayan kayıtta kural açılışta sessizce açılır – sonuç aynıdır.
+let INDIRIM_AC = false;
+const tasanSinif = () => R.motor.filter((o) => o.indirimTasma);
+const sinirUygula = (s) => { s.params.indirimKurali = 'sinirla'; };
+function indirimHtml() {
+  if (!S || !S.params || !E.blank(S.params.indirimKurali)) return '';
+  const t = tasanSinif(); if (!t.length) return '';
+  const e = etkiHesap(sinirUygula);
+  return `<div class="msg i" id="indirimMsg"><b>İndirimlerin toplamı %100’ü aşan sınıf:</b> bu çalışmada bu sınıfın geliri eksi indirimle (0’ın altında) hesaplanıyor; siz seçmeden değişmez.<ul>${t.map((o) => `<li><b>${esc(o.A)}</b>: kardeş, burs ve personel çocuğu indirimlerinin toplamı %${NF2.format(o.indirimOran * 100)}</li>`).join('')}</ul>Uygularsanız bu sınıfta gelir 0’ın altına inmez. Etkisi: toplam gelir <b>${farkYaz(e.gelir)}</b>, vergi öncesi kâr ${farkYaz(e.kar)}.${ucretNotu(e)} Aynı öğrenci iki indirimde sayıldıysa önce öğrenci sayılarını düzeltin.
+<br><button class="btn sm noprint" data-act="indirim-uygula">Uygula</button> <button class="btn sm noprint" data-act="indirim-kalsin">Bu çalışmadaki kalsın</button></div>`;
+}
+// Gelir vergisi dilimleri: iki konu tek satır – (1) 2027 sınırları beklentisi (kayıttaki dört sınır eski varsayılanla birebir aynıysa), (2) sonraki
+// yılın sınırlarının asgari ücret artışı yerine enflasyonla hesaplanması (params.dilimKurali: 'enflasyon' | 'asgari' | boş = henüz sorulmadı, eski kural)
+const DILIM_ESKI = [228000, 480000, 1800000, 6360000];
+const dilimEskiMi = () => Number(S.meta.butceYili) === Number(DEFAULTS.meta.butceYili) && DILIM_ESKI.every((x, i) => E.N((S.params.gvLimit1 || [])[i]) === x);
+function dilimUygula(s, sinir) { if (sinir) s.params.gvLimit1 = DEFAULTS.params.gvLimit1.slice(); s.params.dilimKurali = 'enflasyon'; }
+function dilimHtml() {
+  if (!S || !S.params || !E.blank(S.params.dilimKurali)) return '';
+  const eski = dilimEskiMi(), y = yilSay(0), yaz = (d) => d.slice(0, 4).map((x) => fmt(x, 'int')).join(' / '), e = etkiHesap((s) => dilimUygula(s, eski));
+  const l1 = eski ? `<li>${y} sınırları: ${yaz(S.params.gvLimit1)} → <b>${yaz(DEFAULTS.params.gvLimit1)} TL</b> (tahmin; yeniden değerleme oranı beklentisine göre)</li>` : `<li>${y} sınırlarınız aynen kalır: ${yaz(S.params.gvLimit1)} TL</li>`;
+  return `<div class="msg i" id="dilimMsg"><b>Gelir vergisi dilimleri:</b> bu çalışma eski hâliyle hesaplanıyor; siz seçmeden değişmez. Uygularsanız:<ul>${l1}<li>${y + 1} sınırları asgari ücret artışı yerine enflasyonla hesaplanır: ${yaz(R.derived.lim2)} → <b>${yaz(e.r.derived.lim2)} TL</b></li></ul>Etkisi: vergi öncesi kâr ${farkYaz(e.kar)}.${ucretNotu(e)}
+<button class="btn sm noprint" data-act="dilim-uygula">${eski ? 'İkisini uygula' : `Sınırlarım kalsın, ${y + 1} enflasyonla hesaplansın`}</button> <button class="btn sm noprint" data-act="dilim-kapat">Bu çalışmadaki kalsın</button></div>`;
+}
 function tahminHtml() {
   const f = tahminFarklari(); if (!f.length) return '';
   const g = (v, t) => (v === null || v === undefined || v === '' ? 'boş' : (t === 'pct' ? '%' + NF2.format(E.N(v) * 100) : NF2.format(E.N(v)) + ' TL'));
@@ -167,6 +208,39 @@ const GOREV_DEGISIM = {"Kurumsal İletişim Sorumlusu": {"olcut": [0, 1]}, "Dest
   "Öğrenci İşleri / Memur": {"olcut": [2, 1]}, "Hizmetli / Temizlik Personeli": {"olcut": [5, 6]},
   "Güvenlik (Gece) Personeli": {"olcut": [1, 0]}, "Çay Ocağı Personeli": {"olcut": [0, 1]}, "Bulaşık Personeli": {"olcut": [0, 1]}};
 let GOREV_MSG = null;
+// Norm kadro açığının birim maliyeti (inceleme 24.12.2026): D. Eğitimi görevleri “Ders saati”nden “Öğrenci”ye geçerken birimleri 1.000 TL (ders
+// saati) kalmıştı, kişi-yıl okunuyordu; destek görevlerinin eski varsayılanları asgari ücretlinin yıllık maliyetinin altındaydı; boş birim 0
+// sayılıyordu. Yeni çalışmada birimler boş gelir ve hesaplanır (engine.js, params.birimKurali 'hesapla'). Kayıtlı çalışmada hiçbir birim kendiliğinden
+// değişmez: Başlangıç'ta ve Norm Kadro'da etkisiyle sorulur; karar kaydedilir ('hesapla' | 'kalsin'; boş = henüz sorulmadı).
+const BIRIM_ESKI = {"D. Eğitimi Öğretmeni Erkek": 1000, "D. Eğitimi Öğretmeni Hanım": 1000, "Stajyer Öğretmen": 650000, "Yardımcı Öğretmen": 650000, "Mali İşler Personeli": 800000, "Kurumsal İletişim Personeli": 800000, "Danışma Personeli / Sekreter": 800000, "Öğrenci İşleri / Memur": 800000, "İT Personeli": 700000, "Teknik Personel": 700000, "Hizmetli / Temizlik Personeli": 650000, "Güvenlik (Gündüz) Personeli": 700000, "Güvenlik (Gece) Personeli": 700000, "Hemşire": 700000, "Çay Ocağı Personeli": 650000, "Kantin Personeli": 650000, "Bahçıvan": 650000, "Şoför": 700000, "Öğrenci Servis Rehberi (Hostes)": 650000, "Aşçı": 750000, "Aşçı Yardımcısı": 650000, "Bulaşık Personeli": 650000, "Yemekhane Personeli": 650000};
+function birimNeden(g, asg) {      // hesaplanan birime geçince boşaltılacak birim mi (nedeni) – değilse ''
+  if (!g || E.blank(g.ad)) return '';
+  const b = E.N(g.birim);
+  if (E.blank(g.birim) || b === 0) return 'birim boş';
+  if (g.yontem === 'Ders saati') return '';
+  if (b === 1000 || b < asg / 12) return 'yıllık kişi maliyeti olamayacak kadar küçük';
+  if (b === BIRIM_ESKI[g.ad]) return 'programın eski varsayılanıyla aynı; kendi yazdığınız rakamsa “kalsın” deyin';
+  return '';
+}
+function birimUygula(s) {
+  const asg = R.derived.asgYillik;
+  s.norm.gorevler.forEach((g) => { if (birimNeden(g, asg)) g.birim = null; });
+  s.params.birimKurali = 'hesapla';
+}
+function birimHtml(id) {
+  if (!S || !S.params || !E.blank(S.params.birimKurali) || !(R.derived.asgYillik > 0)) return '';
+  const e = etkiHesap(birimUygula), n = [], digerleri = [];
+  S.norm.gorevler.forEach((g, i) => {
+    const a = R.norm.rows[i], b = e.r.norm.rows[i], ned = a.X === 'Grup ortalaması' ? '' : birimNeden(g, R.derived.asgYillik);
+    if (Math.abs(b.P - a.P) > 0.5) n.push(`<li><b>${esc(g.ad)}</b>: ${fmt(a.W, 'int')} → <b>${fmt(b.W, 'int')} TL</b>${g.yontem === 'Ders saati' ? ' / ders saati' : ''} – ${ned || 'grup ortalaması asgari ücretlinin yıllık maliyetinin altında'}; etkisi ${farkYaz(b.P - a.P)}</li>`);
+    else if (birimNeden(g, R.derived.asgYillik) && E.N(g.birim) > 0) digerleri.push(`${g.ad} (${fmt(E.N(g.birim), 'int')})`);
+  });
+  if (!n.length) return '';
+  return `<div class="msg i" id="${id}"><b>Norm kadro açığının birim maliyeti:</b> bu çalışma yazılı birimlerle hesaplanıyor; siz seçmeden değişmez. Program ${n.length} görevin birimini personelin ortalamasından ya da asgari ücretlinin yıllık işveren maliyetinden (${fmt(R.derived.asgYillik, 'int')} TL) hesaplayabilir:<ul>${n.join('')}</ul>
+Toplam etkisi: norm açığı <b>${farkYaz(e.norm)}</b>, vergi öncesi kâr ${farkYaz(e.kar)}.${ucretNotu(e)}${digerleri.length ? `<br>Uygularsanız bugün sonucu etkilemeyen şu birimler de boşaltılır: ${esc(digerleri.join(', '))}.` : ''}
+<br>Uyguladıktan sonra istediğiniz görevin birimini Norm Kadro’da yeniden yazabilirsiniz.
+<br><button class="btn sm noprint" data-act="birim-uygula">Hesaplanan birimleri uygula</button> <button class="btn sm noprint" data-act="birim-kalsin">Bu çalışmadaki kalsın</button></div>`;
+}
 // D. Eğitimi yazımı (karar 15.12.2026; ders adı 02.12.2026: beri “D. Eğitimi”): eski adla kaydedilmiş çalışmada iki
 // varsayılan görevin adı açılışta BİR KEZ yeni ada çevrilir (params.deAdSurum 2) – görev listesi, çizelge ve İngilizce (Native) okutanları,
 // personelin görevi. Ad yalnız eşleme anahtarıdır: sonuçlar değişmez. Yeni ad çalışmada zaten varsa (kurumun kendi görevi) o çifte dokunulmaz;
@@ -344,6 +418,8 @@ function normalize(s) {
     if (n.length) GOREV_MSG = n;
     s.params.gorevSurum = 2;
   }
+  ['dilimKurali', 'birimKurali', 'indirimKurali'].forEach((k) => { if (s.params[k] === undefined) s.params[k] = null; });      // boş = eski kural, Başlangıç'ta sorulur (24.12.2026)
+  s.params.adsizKurali = 'sayilmaz';       // adı boş satır norm kadroda da sayılmaz (24.12.2026; gider hesabıyla aynı koşul)
   if (!(E.N(s.params.kiraSurum) >= 2)) {
     const n = (s.personel || []).filter((p) => p && E.N(p.kira) > 0 && p.kiraBrut === 'Brüte dahil' && !E.blank(p.mevcutNet) && E.N(p.mevcutNet) > 0).length;
     if (n) KIRA_MSG = n;
@@ -451,7 +527,11 @@ function kayittanYukle(x) {
   ING_MSG = ingGecisVar(x);
   ETUT_MSG = !!(x && x.params && x.params.fiyatKurali === 'paket' && !(E.N(x.params.fiyatSurum) >= 2));
   KITAP_MSG = !!(x && x.params && x.params.fiyatKurali === 'paket' && !(E.N(x.params.fiyatSurum) >= 3));
-  const s = mergeInto(clone(DEFAULTS), x);
+  // yeni çalışmanın birim / vergi dilimi varsayılanları ve kuralları (24.12.2026) alanı olmayan eski kayda geçmesin: rakamlar kendiliğinden değişmez
+  const taban = clone(DEFAULTS);
+  Object.assign(taban.params, { gvLimit1: DILIM_ESKI.slice(), dilimKurali: null, birimKurali: null, indirimKurali: null }); INDIRIM_AC = true;
+  taban.norm.gorevler.forEach((g) => { if (g && BIRIM_ESKI[g.ad] !== undefined) g.birim = BIRIM_ESKI[g.ad]; });
+  const s = mergeInto(taban, x);
   if (!(x && x.params && E.N(x.params.fiyatSurum) >= 2)) s.params.fiyatSurum = null;
   else if (!(E.N(x.params.fiyatSurum) >= 3)) s.params.fiyatSurum = x.params.fiyatSurum;   // varsayılandaki 2 eski kayda geçmesin (normalize geçirir)
   // ek ders ücreti takvimi (09.12.2026): varsayılandaki işaret eski kayda geçmesin – geçişi normalize yapar ve Başlangıç'ta not çıkarır
@@ -549,7 +629,11 @@ function computeV() {
   V.mizanEs = S.mizan.map((m) => (E.blank(m.kod) ? '' : (kods.some((k) => String(m.kod).indexOf(k) === 0) ? 'Eşleşti' : 'Eşleşmedi')));
   return V;
 }
-function recalc() { R = E.compute(S); R.V = computeV(); girisKontrolleri(); }
+function recalc() {
+  R = E.compute(S);
+  if (INDIRIM_AC) { INDIRIM_AC = false; if (E.blank(S.params.indirimKurali) && !tasanSinif().length) sinirUygula(S); }      // yalnız açılışta; sonuç değişmez
+  R.V = computeV(); girisKontrolleri();
+}
 // Giriş kontrolleri (V.1.2, B5–B7): motorun kontrol listesinin sonuna eklenir; hesaba dokunmaz.
 // SINIR: ekrandaki kutuların sınırları (inp yazar). Sınır dışı değer kutuda kırmızıydı ama hesaba giriyor, Kontroller saymıyordu.
 const SINIR = {};
@@ -585,14 +669,61 @@ function ucDegerler() {
   Array.from(new Set(kadro.map((a) => a.k))).forEach((k) => tara(kadro.filter((a) => a.k === k)));
   return L;
 }
-// Hesabın anlamlı olması için gereken dört veri; eksikken “TAMAM / KÂRDA” denmez.
+// Hesabın anlamlı olması için gereken veriler; eksikken “TAMAM / KÂRDA” denmez. Boş ana varsayım 0 sayılır, sonucu belirsizce değiştirir
+// (24.12.2026); sonraki yılın enflasyonu boş kalabilir (ilk oran kullanılır).
 function zorunluEksik() {
   const e = [];
   if (!(R.ogrToplam > 0)) e.push('öğrenci sayısı');
   if (!S.personel.some((p) => !E.blank(p.ad))) e.push('personel');
   if (!R.ig.rows.some((r) => r.tip === 'veri' && r.J > 0)) e.push('işletme gideri');
   if (!S.ucret.ilan.concat(S.ucret.karar).some((r) => r.some((x) => E.N(x) > 0))) e.push('ücret');
+  const y = yilSay(0), P = S.params;
+  [['asgOcak0', `${y - 1} asgari ücreti`], ['asgOcak1', `${y} asgari ücreti`], ['asgOcak2', `${y + 1} asgari ücreti`]].forEach(([k, ad]) => { if (!(E.N(P[k]) > 0)) e.push(ad); });
+  if (E.blank(P.enflasyon)) e.push(`${y} enflasyon tahmini`);
+  if (E.blank(P.tefeTufe)) e.push('(ÜFE + TÜFE) / 2 oranı');
   return e;
+}
+// Ocak zammı iki kez (24.12.2026): “mevcut net” bütçe yılının Ocak zammından ÖNCEKİ (Aralık) maaştır. İki belirti: (1) net, yeni asgari ücretin
+// kendisi (en çok %2 üstü); (2) net beyannameden geliyor ve beyanname bütçe yılının Ocak'ı ya da sonrası. Hesap değişmez, yalnız uyarı.
+const beyanOcakSonrasi = (ay) => !!ay && String(ay).slice(0, 7) >= `${yilSay(0)}-01`;
+function ocakZamliNet(p, o) {
+  if (!E.blank(p.netOnay) && E.N(p.netOnay) === E.N(o.R)) return false;      // satırda “Doğru” denmiş; net değişirse yeniden sorulur
+  if (!o.active || o.zamAyi !== 'Ocak' || p.tur !== 'Kadrolu' || !E.blank(p.yeniNetOverride)) return false;
+  const a0 = E.N(S.params.asgOcak0), a1 = E.N(S.params.asgOcak1), net = E.N(o.R);
+  if (a1 > a0 && a0 > 0 && net >= a1 - 2 && net <= a1 * 1.02) return true;
+  return E.blank(p.mevcutNet) && !!o.netOneri && !!p.belge && beyanOcakSonrasi(p.belge.ay);
+}
+const adsizSatir = (p) => E.blank(p.ad) && (!E.blank(p.gorev) || E.N(p.mevcutNet) > 0 || E.N(p.ucretliSaat) > 0);
+function satirUyarisi(o, t, sev) { o.uyari = t + (o.uyari || ''); o.sev = o.sev === 'hata' || sev === 'hata' ? 'hata' : 'uyari'; }
+const adListesi = (a) => (a.length ? ': ' + a.slice(0, 6).join(', ') + (a.length > 6 ? ' …' : '') : '');
+// adı boş satırların norm açığına etkisi: sayılsalardı açık ne kadar az olurdu
+function adsizEtki() {
+  const r = etkiHesap((s) => { s.params.adsizKurali = null; }).r, f = (k) => R.norm.top[k] - r.norm.top[k], kisi = f('N'), saat = f('M');
+  const p = [kisi > 0.005 ? `${fmt(kisi, 'd2').replace(/,00$/, '')} kişi` : '', saat > 0.005 ? `${fmt(saat, 'd2').replace(/,00$/, '')} ders saati` : ''].filter(Boolean);
+  return p.length ? `açık ${p.join(' ve ')} arttı (norm açığı ${farkYaz(R.ozet.normAcik - r.ozet.normAcik)}, vergi öncesi kâr ${farkYaz(R.ozet.vok - r.ozet.vok)})` : 'açık değişmedi';
+}
+function yeniKontroller(add) {
+  let adsiz = 0, ocak = 0;
+  const asg = R.pers.filter((o) => /asgari ücretin(in)? altında/.test(o.uyari || '')).length;
+  S.personel.forEach((p, i) => {
+    const o = R.pers[i]; if (!o) return;
+    if (adsizSatir(p)) { adsiz++; satirUyarisi(o, '⛔ Ad yazılmadı – satır maliyete girmiyor, norm kadroda mevcut sayılmıyor. ', 'hata'); }
+    else if (ocakZamliNet(p, o)) { ocak++; o.netSor = true; satirUyarisi(o, `⚠ Mevcut net maaş Ocak ${yilSay(0)} zammından ÖNCEKİ (Aralık) maaş olmalı; zamlı maaş yazılırsa zam iki kez hesaplanır. `, 'uyari'); }
+  });
+  add('HATA: adı boş ama görevi ya da maaşı dolu personel satırı – maliyete girmiyor' + (adsiz ? `, norm kadroda mevcut sayılmadı; ${adsizEtki()}` : ', norm kadroda mevcut sayılmaz') + '. Ad yazın (ör. “Hizmetli 1”)', adsiz);
+  add(`Mevcut net maaşı Ocak ${yilSay(0)} zammını içeriyor görünen personel – Aralık maaşını yazın; zamlı maaş yazılırsa zam iki kez hesaplanır (Aralık maaşıysa satırında “Doğru” deyin)`, ocak);
+  add('Net maaşı asgari ücretin altında kalan personel (Personel satırlarında ayrıntısı yazar)', asg);
+  const asgY = R.derived.asgYillik, brm = (f) => S.norm.gorevler.map((g, i) => (!E.blank(g.ad) && asgY > 0 && f(g, R.norm.rows[i]) ? g.ad : null)).filter(Boolean);
+  const kucuk = brm((g, r) => (g.yontem === 'Ders saati' ? r.M > 0 && g.kapatma !== 'Ek ders' && !(r.W > 0) : r.N > 0 && r.W < asgY / 12));
+  const bir = brm((g, r) => g.yontem !== 'Ders saati' && r.N > 0 && r.W >= asgY / 12 && r.W < asgY - 0.5);
+  add('Norm kadro açığında birim maliyet boş ya da kişi-yıl maliyeti olamayacak kadar küçük' + adListesi(kucuk), kucuk.length);
+  add(`Norm kadro açığında birim maliyeti asgari ücretlinin yıllık maliyetinin (${fmt(R.derived.asgYillik, 'int')} TL) altında olan görev` + adListesi(bir), bir.length);
+  const sin = (f) => S.ogr.map((r, i) => (f(r, i) ? r.ad : null)).filter(Boolean);
+  const burs = sin((r) => E.N(r.burslu) > 0 && !(E.N(r.bursOran) > 0)), tas = sin((r, i) => R.motor[i] && R.motor[i].indirimTasma);
+  add('Burslu öğrencisi olup burs oranı boş ya da 0 olan sınıf – burs indirimi hesaplanmıyor' + adListesi(burs), burs.length);
+  add('Kardeş, burs ve personel çocuğu indirimlerinin toplamı %100’ü aşan sınıf – ' + (S.params.indirimKurali === 'sinirla' ? 'geliri 0 alındı' : 'geliri eksi indirimle (0’ın altında) hesaplandı') + adListesi(tas), tas.length);
+  const dg = (S.params.digerGelir || []).filter((d, i) => { const x = (R.derived.digerGelir || [])[i]; return E.N(d.fiyat) > 0 && !(x && E.N(x.adet) !== 0); }).map((d) => d.ad || 'adsız satır');
+  add('Diğer gelirlerde birim fiyatı yazılı, adedi boş satır – gelir 0 sayılıyor' + adListesi(dg), dg.length);
 }
 function girisKontrolleri() {
   const oz = R.ozet; if (!oz || !oz.kontrol) return;
@@ -601,6 +732,7 @@ function girisKontrolleri() {
   R.ucDeger = ucDegerler(); R.zorunluEksik = zorunluEksik();
   add('Sınır dışı değer yazılmış kutu (kırmızı; değer hesaba giriyor)', R.sinirDisi.length);
   add('Yazım hatası olabilecek ücret / maaş – kademenin ya da personel sınıfının ortancasından üç kattan uzak', R.ucDeger.length);
+  yeniKontroller(add);
 }
 // İndirimler hâlâ programın başlangıç oranlarında ve “gözden geçirildi” denmemiş mi (V.1.2, B8)
 function indirimOnaysiz() {
@@ -863,7 +995,7 @@ function updateOuts(root) {
     if (f === 'p100') el.classList.toggle('redc', typeof v === 'number' && Math.abs(v - 1) > 0.0005);
     if (f === 'dur40') { el.classList.toggle('redc', typeof v === 'string' && v.charAt(0) === '⚠'); el.classList.toggle('okc', typeof v === 'string' && v.charAt(0) === '✔'); }
   });
-  $$('[data-rc]', root).forEach((tr) => { const v = gp(R, tr.dataset.rc); tr.classList.remove('sev-hata', 'sev-uyari'); if (v === 'hata' || v === 'uyari') tr.classList.add('sev-' + v); });
+  $$('[data-rc]', root).forEach((tr) => { const v = gp(R, tr.dataset.rc); tr.classList.remove('sev-hata', 'sev-uyari'); if (v === 'hata' || v === 'uyari') tr.classList.add('sev-' + v); const b = tr.querySelector('.netOnay'); if (b) b.style.display = (R.pers[b.dataset.i] || {}).netSor ? '' : 'none'; });
   $$('input[data-phf]', root).forEach((el) => { const v = gp(R, el.dataset.phf); const ph = (v === null || v === undefined || !v) ? '' : (el.dataset.t === 'pct' ? String(fix(v * 100, 2)).replace('.', ',') : fmt(v, 'int')); if (el.placeholder !== ph) el.placeholder = ph; });   // % yer tutucu en çok 2 ondalık (35,67; “35,66666” değil – 28.11.2026)
   persKapat(root);
 }
@@ -1069,6 +1201,7 @@ ${S.params.sinif.map((s, i) => `<tr><td class="l">${esc(s.ad)}</td><td class="in
   ${fld('Kardeş indirimi (eğitim ve etüt; erken kayıt ve sadakat sonrası fiyata)', P('kardesIndirim'), 'pct', { min: 0, max: 1 })}
   ${fld('Okul personeli çocuğu indirimi (tüm kalemler)', P('personelIndirim'), 'pct', { min: 0, max: 1 })}
   ${fld('İdari personel çocuğu indirimi (tüm kalemler)', P('idariIndirim'), 'pct', { min: 0, max: 1 })}
+  ${S.params.indirimKurali === 'kalsin' ? '<p class="sub" id="indirimKural">İndirimlerin toplamı %100’ü aşan sınıfta gelir <b>eksi indirimle</b> hesaplanıyor. <button class="btn sm noprint" data-act="indirim-uygula">Gelir 0’ın altına inmesin</button></p>' : ''}
   ${fld('Finansal (peşin ödeme) indirimi (tüm kalemler)', P('finansalOran'), 'pct', { min: 0, max: 1 })}
   ${fld('Muafiyet kontenjanı (%3: şehit-gazi çocukları, korunmaya muhtaç çocuklar) – toplam öğrencinin', P('muafKontenjan'), 'pct', { min: 0, max: 1, hint: 'Muaf öğrenciler yemek dahil tüm ücretlerden muaftır.' })}
  </div>
@@ -1108,10 +1241,12 @@ ${S.params.sinif.map((s, i) => `<tr><td class="l">${esc(s.ad)}</td><td class="in
  </div>
 </div>
 <div class="bar">Gelir vergisi dilimleri (kümülatif matrah)</div>
-<div class="tw"><table><thead><tr><th>Dilim</th><th class="inh">Oran</th><th class="inh">Üst sınır – ${YIL(0)}</th><th>Üst sınır – ${YIL(1)}</th><th>Sabit (${YIL(0)})</th><th>Sabit (${YIL(1)})</th></tr></thead><tbody>
+<div class="tw"><table><thead><tr><th>Dilim</th><th class="inh">Oran</th><th class="inh">Üst sınır – ${YIL(0)}</th><th>Üst sınır – ${YIL(1)} (${S.params.dilimKurali === 'enflasyon' ? 'enflasyona' : 'asgari ücret artışına'} göre)</th><th>Sabit (${YIL(0)})</th><th>Sabit (${YIL(1)})</th></tr></thead><tbody>
 ${[0, 1, 2, 3, 4].map((i) => `<tr><td class="l">${i + 1}. dilim</td><td class="inc">${inp(`params.gvOran.${i}`, 'pct', { min: 0, max: 1 })}</td><td class="inc">${i < 4 ? inp(`params.gvLimit1.${i}`, 'num') : '<span class="o">—</span>'}</td><td class="n o">${i < 4 ? outc(`derived.lim2.${i}`, 'int') : '—'}</td><td class="n o">${outc(`derived.gvS.0.${i}`, 'int')}</td><td class="n o">${outc(`derived.gvS.1.${i}`, 'int')}</td></tr>`).join('')}
 </tbody></table></div>
-<p class="sub">Üst sınırlar 2026 tarifesi + %20 tahminidir; resmî dilimler açıklanınca güncelleyin. ${YIL(1)} sınırları = ${YIL(0)} sınırı × (Ocak asgari ücret oranı), 1.000’e yuvarlanır.</p>
+<p class="sub">${YIL(0)} üst sınırları <b>tahmindir</b>${yilSay(0) === Number(DEFAULTS.meta.butceYili) ? ` (yeniden değerleme oranı beklentisi: ${DEFAULTS.params.gvLimit1.slice(0, 4).map((x) => fmt(x, 'int')).join(' / ')})` : ''}; resmî dilimler açıklanınca güncelleyin. <span id="dilimKural"><b>${YIL(1)} sınırları</b> ${S.params.dilimKurali === 'enflasyon'
+    ? `<b>enflasyona göre</b> hesaplanıyor: ${YIL(0)} sınırı × (1 + ${YIL(0)} enflasyon tahmini), küsurat atılarak iki anlamlı basamağa indirilir (ör. 242.877 → 240.000). <button class="btn sm noprint" data-act="dilim-kapat">Asgari ücret artışına göre hesapla</button>`
+    : `<b>asgari ücret artışına göre</b> hesaplanıyor: ${YIL(0)} sınırı × (${YIL(1)} ÷ ${YIL(0)} asgari ücreti), 1.000’e yuvarlanır. <button class="btn sm noprint" data-act="dilim-enflasyon">Enflasyona göre hesapla</button>`}</span></p>
 <!-- “Diğer giderler”in buradaki kopyası kaldırıldı (karar 09.12.2026); tablo yalnız üstteki “Bu yıl güncellenecekler”de -->
 <details class="card"><summary>Bordro takvimi katsayıları (gelişmiş)</summary>
 <p class="sub">Ek ödeme katsayısı: ek ders ve nöbet ödemesinin o ay hangi oranda yapıldığı (Şubat ve Haziran yarım, Temmuz–Ağustos yok). Ücretli ödeme: ders saat ücretli öğretmenlere o ay ödeme yapılıp yapılmadığı (Eylül–Haziran).</p>
@@ -1213,7 +1348,7 @@ ${I('maasaDahil', 'num', 10, { min: 0, max: 60 })}${I('ekDers', 'num', 11, { min
 <td class="n o">${outc(`pers.${i}.O`, 'z')}</td><td class="n o">${outc(`pers.${i}.P`, 'z')}</td><td class="c o">${outc(`pers.${i}.zamAyi`, 'txt')}</td>
 ${I('mevcutNet', 'num', 17, bl ? { phf: `pers.${i}.netOneri`, belge: true } : {}).replace('</td>', `<span class="o kiraNet" data-p="pers.${i}.kiraNetYazi" data-f="txt" title="Kira brüte dahil seçildi: yazdığınız net maaş kira dahil sayılır; hesapta mevcut kira düşülmüş tutar kullanılır. Yazdığınız rakam değişmez."></span></td>`)}<td class="n o"><span class="o" data-p="pers.${i}.S" data-f="z" data-saat="${i}"></span></td><td class="n o"><span class="o" data-p="pers.${i}.T" data-f="z" data-saat="${i}"></span></td>
 ${I('ucretliSaat', 'num', 20)}${I('ozelEkDers', 'num', 21)}${I('digerEk', 'num', 22)}
-<td class="n o"><b>${outc(`pers.${i}.Y`, 'z')}</b></td><td class="o" style="white-space:normal;min-width:260px;font-size:12px">${outc(`pers.${i}.uyari`, 'txt')}</td>${Sx('emekli', ['Emekli'], 26)}<td class="inc adv">${sel(`personel.${i}.zamAyiOverride`, AYLAR, { g: 'pers', r: i, c: 27 })}</td><td class="inc adv">${sel(`personel.${i}.zamSayisiOverride`, ['Tek zam', 'İki zam'], { g: 'pers', r: i, c: 28 })}</td><td class="inc adv">${inp(`personel.${i}.yeniNetOverride`, 'num', { g: 'pers', r: i, c: 29 })}</td><td class="inc adv">${inp(`personel.${i}.sonrakiNetOverride`, 'num', { g: 'pers', r: i, c: 30 })}</td>
+<td class="n o"><b>${outc(`pers.${i}.Y`, 'z')}</b></td><td class="o" style="white-space:normal;min-width:260px;font-size:12px">${outc(`pers.${i}.uyari`, 'txt')} <button class="btn sm noprint netOnay" style="display:none" data-act="net-onay" data-i="${i}" title="Yazılı net Aralık maaşıdır; uyarıyı kaldır">Doğru</button></td>${Sx('emekli', ['Emekli'], 26)}<td class="inc adv">${sel(`personel.${i}.zamAyiOverride`, AYLAR, { g: 'pers', r: i, c: 27 })}</td><td class="inc adv">${sel(`personel.${i}.zamSayisiOverride`, ['Tek zam', 'İki zam'], { g: 'pers', r: i, c: 28 })}</td><td class="inc adv">${inp(`personel.${i}.yeniNetOverride`, 'num', { g: 'pers', r: i, c: 29 })}</td><td class="inc adv">${inp(`personel.${i}.sonrakiNetOverride`, 'num', { g: 'pers', r: i, c: 30 })}</td>
 ${I('kira', 'num', 31, { min: 0 })}${Sx('kiraAy', AYLAR, 32)}${Sx('kiraBrut', ['Brüte dahil', 'Brüte dahil değil'], 33)}<td class="n o">${outc(`pers.${i}.kiraBY`, 'z')}</td></tr>`;
   }).join('');
   return `${ikPersKartHtml()}<div id="kadroKarsi"></div><div class="card"><h2>Personel listesi (isim bazında, ${S.personel.length} satır)</h2>
@@ -1221,7 +1356,7 @@ ${I('kira', 'num', 31, { min: 0 })}${Sx('kiraAy', AYLAR, 32)}${Sx('kiraBrut', ['
 <div class="row noprint"><span>Varsayılan maaşa dahil ders saati</span><span style="display:inline-block;width:70px">${inp('ui.maasaDahilVars', 'int', { min: 0, max: 40 })}</span><button class="btn sm" data-act="pers-brans-bos">Boş ders saatlerini ders planından doldur</button><button class="btn sm" data-act="pers-brans-tum">Tüm ders saatlerini yeniden dağıt</button><button class="btn sm" data-act="pers-10">＋ 10 satır ekle</button><button class="btn warn sm" data-act="pers-temizle">Personel tablosunu temizle</button><span id="persMsg" class="okc"></span></div>${persGeriHtml()}
 ${S.personel.some((p) => p.belge && !E.blank(p.ad)) ? '<p class="sub"><span class="belgeyazi">Mavi</span> satırlar muhtasar beyannamesinden kendiliğinden eklendi (kısaltılmış adla). Personel sınıfını ve görevi seçin; doğru net maaşı mavi sayının üzerine yazın.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Mevcut net maaş alanı boşsa beyannamedeki <b>gerçek net</b> kullanılır ve mavi görünür.</li><li>Gerçek net = brüt − SGK işçi payı − kesilen gelir ve damga vergisi; ek ödemeler dahildir.</li><li><b>Beyanname neti toplamdır</b> (temel ücret + ek ders + yan haklar). Ek ders saatini ya da diğer ek ödemeyi ayrıca giriyorsanız mevcut net maaşı ek derssiz yazın; yoksa ek ders iki kez sayılır (satırda uyarı çıkar).</li><li>Eksik gün varsa 30 güne tamamlanır; kısmi süreli çalışanda tamamlanmaz.</li></ul></details>' : ''}<p class="sub noprint"><b>Kolay giriş:</b> görev seçilince boş olan personel sınıfı, çalışma türü ve maaşa dahil ders saati kendiliğinden dolar. Yukarıdaki düğmeler ders saatlerini ders planından dağıtır.</p><details class="ayr noprint"><summary>Ayrıntılar</summary><ul><li>Maaşa dahil ders saati yalnız kadrolu eğitim personelinde kendiliğinden dolar.</li><li>Düğmeler, görevin ders planındaki haftalık saatini o görevdeki öğretmenlere eşit dağıtır.</li><li>Kadroluda önce maaşa dahil saat dolar, kalanı ek ders olur. Ücretlide hepsi maaşa dahil saattir.</li><li>Farklı olanı elle düzeltin.</li></ul></details>
 <label class="noprint" style="font-size:13px"><input type="checkbox" id="advp"> Gelişmiş sütunlar: zam ayını, zam sayısını (tek / iki zam), ${YIL(0)} / ${YIL(1)} net maaşı kişiye özel elle yaz (boşsa sınıfa göre otomatik)</label>
-<div class="tw st" style="max-height:72vh"><table id="tblpers"><thead><tr><th>#</th><th class="inh">Ad soyad</th><th class="inh">Personel sınıfı</th><th class="inh">Görev / branş</th><th>Grup</th><th>Muhasebe hesabı</th><th class="inh">Çalışma türü</th><th class="inh">Maliyet dağıtımı</th><th class="inh">Anaokulu %</th><th class="inh">İlkokul %</th><th class="inh">Ortaokul %</th><th class="inh">Maaşa dahil ders saati (Haftalık)</th><th class="inh">Ek ders saati (Haftalık)</th><th class="inh">Nöbet (Haftalık)</th><th class="inh">Takviye ders saati (Haftalık)</th><th>Toplam ders saati (Haftalık)</th><th title="Ek ders + nöbet: ek ders ücretiyle ödenen saat">Ek ders saati (Haftalık, nöbet dahil)</th><th>Zam ayı</th><th class="inh">MEVCUT NET MAAŞ</th><th>${YIL(0)} net maaş</th><th>${YIL(1)} net maaş</th><th class="inh"><div class="thust">Mevcut tutarlar (program enflasyonla artırır)</div>Ücretli: ders saati net ücreti</th><th class="inh"><div class="thust">Mevcut tutarlar (program enflasyonla artırır)</div>Kişiye özel ek ders ücreti (Merkezi Zümre vb.)</th><th class="inh">Diğer aylık ek ödeme</th><th>YILLIK İŞVEREN MALİYETİ</th><th>Kontrol ve uyarılar</th><th class="inh" title="Emekli çalışanda SGK işçi ve işveren payı, Varsayımlar'daki emekli oranlarıyla hesaplanır.">Emekli mi?</th><th class="adv inh">Zam ayı (elle)</th><th class="adv inh" title="Boş: zam ayına göre (Eylül–Aralık tek zam, Ocak–Ağustos iki zam). Tek zam: bütçe döneminde yalnız zam ayında bir artış (ör. D. Eğitimi personeli Ocak + Tek zam). Elle yazılan net maaş her şeyin üstündedir.">Zam sayısı (elle)</th><th class="adv inh">${YIL(0)} net maaş (elle)</th><th class="adv inh">${YIL(1)} net maaş (elle)</th><th class="inh" title="Kurumun bugün ödediği aylık kira (bütçe yılından önceki Aralık). Beyannameden gelen net maaş önerisinden düşülür.">Aylık kira (mevcut, kurum öder)</th><th class="inh" title="${S.params.giderYontem === 'endeks' ? 'Kira bu ayda, önceki 12 ayın aylık enflasyonuyla (yıllık oranlar aylık bileşik artışa çevrilir) artar; 12 ay sonra yeniden.' : 'Kira bu ayda, önceki 12 ayın enflasyon tahminleriyle (her yılın oranı ÷ 12) artar; 12 ay sonra yeniden.'}">Kira artış ayı</th><th class="inh" title="Brüte dahil: kira bordroda ödenir, SGK ve vergiyle brütleşir. Dahil değil: ödenen kira aynen gider olur.">Kira brüte dahil mi?</th><th>${YIL(0)} kira (12 ay)</th></tr></thead>
+<div class="tw st" style="max-height:72vh"><table id="tblpers"><thead><tr><th>#</th><th class="inh">Ad soyad</th><th class="inh">Personel sınıfı</th><th class="inh">Görev / branş</th><th>Grup</th><th>Muhasebe hesabı</th><th class="inh">Çalışma türü</th><th class="inh">Maliyet dağıtımı</th><th class="inh">Anaokulu %</th><th class="inh">İlkokul %</th><th class="inh">Ortaokul %</th><th class="inh">Maaşa dahil ders saati (Haftalık)</th><th class="inh">Ek ders saati (Haftalık)</th><th class="inh">Nöbet (Haftalık)</th><th class="inh">Takviye ders saati (Haftalık)</th><th>Toplam ders saati (Haftalık)</th><th title="Ek ders + nöbet: ek ders ücretiyle ödenen saat">Ek ders saati (Haftalık, nöbet dahil)</th><th>Zam ayı</th><th class="inh">MEVCUT NET MAAŞ</th><th>${YIL(0)} net maaş</th><th>${YIL(1)} net maaş</th><th class="inh"><div class="thust">Mevcut tutarlar (program enflasyonla artırır)</div>Ücretli: ders saati net ücreti</th><th class="inh"><div class="thust">Mevcut tutarlar (program enflasyonla artırır)</div>Kişiye özel ek ders ücreti (Merkezi Zümre vb.)</th><th class="inh" title="Ek ders ay katsayısıyla ödenir. Kadroluda: Şubat ve Haziran yarım, Temmuz ve Ağustos yok, diğer aylar tam (yılda 9 aylık tutar). Ders saat ücretlide: Eylül–Haziran tam (yılda 10 aylık tutar).">Diğer aylık ek ödeme (Temmuz–Ağustos hariç)</th><th>YILLIK İŞVEREN MALİYETİ</th><th>Kontrol ve uyarılar</th><th class="inh" title="Emekli çalışanda SGK işçi ve işveren payı, Varsayımlar'daki emekli oranlarıyla hesaplanır.">Emekli mi?</th><th class="adv inh">Zam ayı (elle)</th><th class="adv inh" title="Boş: zam ayına göre (Eylül–Aralık tek zam, Ocak–Ağustos iki zam). Tek zam: bütçe döneminde yalnız zam ayında bir artış (ör. D. Eğitimi personeli Ocak + Tek zam). Elle yazılan net maaş her şeyin üstündedir.">Zam sayısı (elle)</th><th class="adv inh">${YIL(0)} net maaş (elle)</th><th class="adv inh">${YIL(1)} net maaş (elle)</th><th class="inh" title="Kurumun bugün ödediği aylık kira (bütçe yılından önceki Aralık). Beyannameden gelen net maaş önerisinden düşülür.">Aylık kira (mevcut, kurum öder)</th><th class="inh" title="${S.params.giderYontem === 'endeks' ? 'Kira bu ayda, önceki 12 ayın aylık enflasyonuyla (yıllık oranlar aylık bileşik artışa çevrilir) artar; 12 ay sonra yeniden.' : 'Kira bu ayda, önceki 12 ayın enflasyon tahminleriyle (her yılın oranı ÷ 12) artar; 12 ay sonra yeniden.'}">Kira artış ayı</th><th class="inh" title="Brüte dahil: kira bordroda ödenir, SGK ve vergiyle brütleşir. Dahil değil: ödenen kira aynen gider olur.">Kira brüte dahil mi?</th><th>${YIL(0)} kira (12 ay)</th></tr></thead>
 <tbody>${rows}<tr class="tot"><td></td><td>TOPLAM</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${outc('personelToplam.MD')}</td><td class="n">${outc('personelToplam.ED')}</td><td class="n">${outc('personelToplam.NB')}</td><td class="n">${outc('personelToplam.N')}</td><td class="n">${outc('personelToplam.O')}</td><td class="n">${outc('personelToplam.P')}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${outc('personelToplam.Y')}</td><td>${outc('personelToplam.kisi', 'int')} kişi</td><td></td><td class="adv"></td><td class="adv"></td><td class="adv"></td><td class="adv"></td><td></td><td></td><td></td><td class="n">${outc('personelToplam.kira', 'z')}</td></tr></tbody></table></div></div>`;
 }
 
@@ -1267,17 +1402,17 @@ function viewNorm() {
     const I = (path, t, c, o) => `<td class="inc">${inp(`norm.gorevler.${i}.${path}`, t, Object.assign({ g: 'nk', r: i, c }, o || {}))}</td>`;
     const Sx = (path, opts, c) => `<td class="inc">${sel(`norm.gorevler.${i}.${path}`, opts, { g: 'nk', r: i, c })}</td>`;
     return `<tr data-gi="${i}"><td class="inc">${inp(`norm.gorevler.${i}.ad`, 'text', { g: 'nk', r: i, c: 0 })}</td>${Sx('grup', ['Eğitim', 'İdari', 'Destek'], 1)}${Sx('yontem', ['Ders saati', 'Şube', 'Öğrenci', 'Sabit'], 2)}${I('olcut', 'num', 3)}${Sx('dagitim', DAG, 4)}${Sx('kalem', ['Eğitim', 'Takviye Ders', 'Yemek', 'Kitap-Kırtasiye'], 5)}
-<td class="n o">${outc(`norm.rows.${i}.G`, 'd1')}</td><td class="n o"><b>${outc(`norm.rows.${i}.H`, 'd2')}</b></td><td class="n o">${outc(`norm.rows.${i}.I`)}</td><td class="n o">${outc(`norm.rows.${i}.J`, 'd1')}</td><td class="n o">${outc(`norm.rows.${i}.K`, 'd2')}</td><td class="c o">${outc(`norm.rows.${i}.L`, 'txt')}</td><td class="n o">${outc(`norm.rows.${i}.M`, 'z')}</td><td class="n o">${outc(`norm.rows.${i}.N`, 'z')}</td>${I('birim', 'num', 14)}<td class="n o">${outc(`norm.rows.${i}.W`, 'z')}</td><td class="o">${outc(`norm.rows.${i}.X`, 'txt')}</td><td class="inc">${sel(`norm.gorevler.${i}.kapatma`, ['Yeni kadro', 'Ek ders'], { g: 'nk', r: i, c: 17 })}</td><td class="n o">${outc(`norm.rows.${i}.cap`, 'cap')}</td><td class="n o">${outc(`norm.rows.${i}.P`, 'z')}</td></tr>`;
+<td class="n o">${outc(`norm.rows.${i}.G`, 'd1')}</td><td class="n o"><b>${outc(`norm.rows.${i}.H`, 'd2')}</b></td><td class="n o">${outc(`norm.rows.${i}.I`)}</td><td class="n o">${outc(`norm.rows.${i}.J`, 'd1')}</td><td class="n o">${outc(`norm.rows.${i}.K`, 'd2')}</td><td class="c o">${outc(`norm.rows.${i}.L`, 'txt')}</td><td class="n o">${outc(`norm.rows.${i}.M`, 'z')}</td><td class="n o">${outc(`norm.rows.${i}.N`, 'z')}</td>${I('birim', 'num', 14, { phf: `norm.rows.${i}.W` })}<td class="n o">${outc(`norm.rows.${i}.W`, 'z')}</td><td class="o">${outc(`norm.rows.${i}.X`, 'txt')}</td><td class="inc">${sel(`norm.gorevler.${i}.kapatma`, ['Yeni kadro', 'Ek ders'], { g: 'nk', r: i, c: 17 })}</td><td class="n o">${outc(`norm.rows.${i}.cap`, 'cap')}</td><td class="n o">${outc(`norm.rows.${i}.P`, 'z')}</td></tr>`;
   }).join('');
   const gorev = `<div class="card"><h2>Görev tanımları ve norm ölçütleri</h2>
-<p class="sub">Her görev için norm yöntemi ve ölçüt girilir; norm kişi, açık ve açık maliyeti kendiliğinden hesaplanır. Son 3 satır yedektir.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Norm yöntemi – Ders saati:</b> norm kişi = yukarıdaki tabloda o göreve yazılan haftalık ders saati ÷ ölçüt. Ölçüt, bir öğretmenin haftalık toplam ders saatidir (maaşa dahil + ek ders).</li><li><b>Şube:</b> her ölçüt kadar şubeye 1 kişi. <b>Öğrenci:</b> her ölçüt kadar öğrenciye 1 kişi. <b>Sabit:</b> ölçüt kadar kişi.</li><li><b>Açık maliyeti</b> = açık ders saati × uygulanan birim maliyet × yıllık ders haftası + açık kişi × uygulanan birim maliyet.</li><li><b>Uygulanan birim maliyet</b> otomatiktir. Görevde personel girilmişse o personelin yıllık işveren maliyeti ortalamasıdır (ders saatlilerde TL / haftalık ders saati-yıl; diğerlerinde TL / kişi-yıl).</li><li>Görevde personel yoksa aynı gruptaki (Eğitim / İdari / Destek) personelin ortalaması kullanılır. O da yoksa elle yazılan varsayılan değer kullanılır.</li><li><b>Açığı kapatma yöntemi – Yeni kadro:</b> açık saat uygulanan birim maliyetle fiyatlanır.</li><li><b>Ek ders:</b> mevcut öğretmenlere ek ders verileceği varsayılır; açık saat ek ders birim maliyetiyle fiyatlanır (${outc('norm.ekDersBirim', 'd2')} TL / ders saati, işveren maliyeti).</li><li>Ek dersle kapatılacak açık, o görevdeki öğretmenlerin kapasitesini aşarsa kapasite hücresi kırmızı olur.</li></ul></details>
+<p class="sub">Her görev için norm yöntemi ve ölçüt girilir; norm kişi, açık ve açık maliyeti kendiliğinden hesaplanır. Son 3 satır yedektir.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Norm yöntemi – Ders saati:</b> norm kişi = yukarıdaki tabloda o göreve yazılan haftalık ders saati ÷ ölçüt. Ölçüt, bir öğretmenin haftalık toplam ders saatidir (maaşa dahil + ek ders).</li><li><b>Şube:</b> her ölçüt kadar şubeye 1 kişi. <b>Öğrenci:</b> her ölçüt kadar öğrenciye 1 kişi. <b>Sabit:</b> ölçüt kadar kişi.</li><li><b>Açık maliyeti</b> = açık ders saati × uygulanan birim maliyet × yıllık ders haftası + açık kişi × uygulanan birim maliyet.</li><li><b>Uygulanan birim maliyet</b> otomatiktir. Görevde personel girilmişse o personelin yıllık işveren maliyeti ortalamasıdır (ders saatlilerde TL / haftalık ders saati-yıl; diğerlerinde TL / kişi-yıl).</li><li>Görevde personel yoksa aynı gruptaki (Eğitim / İdari / Destek) personelin ortalaması kullanılır. O da yoksa elle yazılan değer olduğu gibi kullanılır; görevin ya da grubun ortalaması varken elle değerin etkisi yoktur (hangisinin kullanıldığı “Birim maliyet kaynağı” sütununda yazar).</li>${S.params.birimKurali === 'hesapla' ? "<li><b>Boş birim</b> hesaplanır: gruptaki kadrolu personelin ortalaması. Boş birim ve grup ortalaması asgari ücretlinin yıllık işveren maliyetinden (" + outc('derived.asgYillik', 'int') + ' TL) az olamaz.</li>' : '<li>Bu çalışmada <b>boş birim 0</b> sayılır. <button class="btn sm noprint" data-act="birim-uygula">Birimleri programa hesaplat</button></li>'}<li><b>Açığı kapatma yöntemi – Yeni kadro:</b> açık saat uygulanan birim maliyetle fiyatlanır.</li><li><b>Ek ders:</b> mevcut öğretmenlere ek ders verileceği varsayılır; açık saat ek ders birim maliyetiyle fiyatlanır (${outc('norm.ekDersBirim', 'd2')} TL / ders saati, işveren maliyeti).</li><li>Ek dersle kapatılacak açık, o görevdeki öğretmenlerin kapasitesini aşarsa kapasite hücresi kırmızı olur.</li></ul></details>
 <label class="noprint" style="font-size:13px"><input type="checkbox" data-ui="normGizle"${S.ui.normGizle ? ' checked' : ''}> Yalnız kullanılan görevleri göster (norm ihtiyacı ve personeli olmayan görevler gizlenir)</label>
 <div class="tw st" style="max-height:60vh"><table id="tblnorm"><thead><tr><th class="inh">Görev / branş</th><th class="inh">Grup</th><th class="inh">Norm yöntemi</th><th class="inh">Ölçüt (öğretmen toplam ders saati / şube / öğrenci / adet)</th><th class="inh">Varsayılan dağıtım</th><th class="inh">Ücret kalemi</th><th>Norm haftalık ders saati</th><th>NORM KİŞİ</th><th>Mevcut kişi</th><th>Mevcut haftalık ders saati</th><th>Fark (kişi)</th><th>Durum</th><th>Açık ders saati</th><th>Açık kişi</th><th class="inh">Birim maliyet – elle (varsayılan; otomatik veri yoksa)</th><th>Uygulanan birim maliyet</th><th>Birim maliyet kaynağı</th><th class="inh">Açığı kapatma yöntemi (ders saati görevlerinde)</th><th>Ek ders kapasitesi (haftalık saat)</th><th>AÇIK MALİYETİ</th></tr></thead>
 <tbody>${rows}<tr class="tot"><td>TOPLAM</td><td></td><td></td><td></td><td></td><td></td><td class="n">${outc('norm.top.G', 'd1')}</td><td class="n">${outc('norm.top.H', 'd2')}</td><td class="n">${outc('norm.top.I')}</td><td class="n">${outc('norm.top.J', 'd1')}</td><td></td><td></td><td class="n">${outc('norm.top.M')}</td><td class="n">${outc('norm.top.N')}</td><td></td><td></td><td></td><td></td><td></td><td class="n">${outc('norm.top.P')}</td></tr></tbody></table></div></div>`;
   const share = NK_DUZENLEME ? '' : `<div class="card noprint"><h2>Müdür yardımcılarıyla paylaş</h2>
 <p class="sub"><b>Düzenleme dosyası:</b> tek başına açılan bir dosyadır; çift tıklanınca doğrudan norm kadro çalışması açılır. Müdür yardımcıları yalnız norm kadroyu, ders planını, okutan atamalarını ve ders saatlerini düzeltir, “Değişiklikleri kaydet” ile aldıkları dosyayı size gönderir; siz onu yukarıdaki “Norm kadroyu içeri al” ile alırsınız. Personel adı, ücret ve maliyet dosyaya girmez.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li>Dosyayı e-posta ya da ortak klasörle gönderebilirsiniz; tarayıcıda açılır, boş dosya ya da içeri alma adımı yoktur.</li><li>Öğrenci ve şube sayıları bilgi olarak gelir, dosyada değiştirilmez.</li><li>Kaydedilen dosya alınırken ne değişeceği gösterilir; onaydan sonra “Geri al” ile dönülebilir; başka kurumun ya da yılın dosyası uyarıyla gelir.</li><li><b>Maliyet sütunlarıyla oluştur (yönetim için):</b> salt okunur rapor (ders planı, okutanlar, norm kadro ve açık maliyeti); yazdırılabilir.</li></ul></details>
 <div class="row"><button class="btn pri" data-act="nk-duzenleme">Müdür yardımcıları için düzenleme dosyası oluştur</button><button class="btn" data-act="share-norm-cost">Maliyet sütunlarıyla oluştur (yönetim için)</button></div></div>`;
-  return normAktarHtml() + share + plan + gorev;      // dışarı / içeri alma kartı (app_norm.js)
+  return '<div id="birimNorm"></div>' + normAktarHtml() + share + plan + gorev;      // dışarı / içeri alma kartı (app_norm.js)
 }
 // ---------------------------------------------------------------- görünüm: Senaryolar
 // ---------------------------------------------------------------- Gösterge ekranı (istek 09.12.2026)
@@ -1504,6 +1639,7 @@ RENDER.senaryo = function () {
 // yalnız branş öğretmenleri = “Ders saati” yöntemi): 30 (> 30), 24 (> 24), yoksa 0
 function normSaatUyari(g) { if (!g || g.yontem !== 'Ders saati' || E.blank(g.olcut)) return 0; const v = E.N(g.olcut); return v >= 30 ? 30 : (v > 24 ? 24 : 0); }
 RENDER.norm = function () {
+  const bn = $('#birimNorm'); if (bn) bn.innerHTML = NK_DUZENLEME ? '' : birimHtml('birimNormMsg');
   document.querySelectorAll('.cins-alan').forEach((el) => { if (!el.closest('#cins-kart')) el.style.display = E.N(S.params.cinsiyetAyri) === 1 ? '' : 'none'; });
   const tn = $('#tblnorm'); if (tn) { tn.classList.toggle('gz', !!S.ui.normGizle); $$('tr[data-gi]', tn).forEach((tr) => { const i = Number(tr.dataset.gi), r = R.norm.rows[i]; tr.classList.toggle('kullanilmaz', !E.blank(S.norm.gorevler[i].ad) && !(r.H > 0) && !(r.I > 0));
     tr.classList.toggle('nk-eksik', r.L === 'EKSİK'); tr.classList.toggle('nk-fazla', r.L === 'FAZLA');   // satır boyama (karar 09.12.2026)

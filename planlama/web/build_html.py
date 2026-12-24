@@ -17,6 +17,7 @@ Sm['params']['ekUcretYeni'] = None; Sm['params']['ekUcretSonraki'] = None
 for p in Sm['personel']: p['yeniNetOverride'] = None; p['sonrakiNetOverride'] = None; p['zamAyiOverride'] = None; p['zamSayisiOverride'] = None
 Sm['mizan'] = []; Sm['meta']['okul'] = 'Örnek Okul'
 if Sm['meta']['butceYili'] == D['meta']['butceYili']: Sm['params']['asgOcak1'] = D['params']['asgOcak1']      # örnek veride de açıklanan asgari ücret
+Sm['params']['gvLimit1'] = list(D['params']['gvLimit1'])      # ve vergi dilimi beklentisi (24.12.2026)
 # İşletme Giderleri yer tutucuları (kullanıcı hata bildirimi 17.12.2026): sc_normal'de ig satırlarının C sütunu 50.000, 51.000 … (Excel başvurusunun
 # deneme tutarları). Örnek veride bunlar satırı “elle” yapıyordu; sonradan aktarılan fatura / mizan verisi o satırlarda hiç kullanılmıyordu. Örnek
 # veride satırlar boş kalır, aynı tutarlar örnek MİZAN satırı olarak gelir (örneğin sonuçları değişmez); planlama, kayıtlı çalışmada ve veri
@@ -77,6 +78,12 @@ for _st in (D, Sm):
             for k, v in _dg.items(): _g[k] = v[1]
     _st['params']['gorevSurum'] = 2
     _st['params']['kiraSurum'] = 2
+    _st['params']['dilimKurali'] = 'enflasyon'
+# kişi bazlı görevlerin elle birim maliyeti (24.12.2026): eski varsayılanlar boşalır, motor hesaplar; örnek veride yeni çalışmayla aynı
+_BIRIM = {_g['ad']: _g['birim'] for _g in D['norm']['gorevler'] if _g.get('ad')}
+for _g in Sm['norm']['gorevler']:
+    if _g.get('ad') in _BIRIM and _BIRIM[_g['ad']] is None: _g['birim'] = None
+for _st in (D, Sm): _st['params']['birimKurali'] = 'hesapla'; _st['params']['indirimKurali'] = 'sinirla'; _st['params']['adsizKurali'] = 'sayilmaz'
 # branş öğretmeni ölçütü 22 → 24 (karar 11.12.2026; D. Eğitimi 20 kalır); sc_normal başvurusu değişmez
 for _st in (D, Sm):
     for _g in _st['norm']['gorevler']:
@@ -116,11 +123,18 @@ kar = [(str(i + 1), r[1], r[2]) for i, r in enumerate(kar)]
 kon = CAP['Kontroller']['rows'] + [
     ('–', 'Sınır dışı değer yazılmış kutu', 'Başlangıç’taki ya da Özet’teki bağlantıyla ekrana gidin; kırmızı kutunun üzerine gelince neden sınır dışı olduğu yazar.'),
     ('–', 'Yazım hatası olabilecek ücret / maaş', 'Aynı kademenin (maaşta aynı personel sınıfının) ortancasından üç kattan uzak değer. Bir sıfır fazla ya da eksik olabilir; değer doğruysa yanındaki “Doğru” düğmesine basın.'),
+    ('–', 'HATA: adı boş ama görevi ya da maaşı dolu personel satırı', 'Adı boş satır maliyete girmez, norm kadroda mevcut sayılmaz; açığın ne kadar arttığı uyarıda yazar. Kişi belli değilse “Öğretmen 1” gibi bir ad yazın; satır gereksizse boşaltın.'),
+    ('–', 'Mevcut net maaşı Ocak zammını içeriyor görünen personel', 'Mevcut net maaş, bütçe yılının Ocak zammından önceki Aralık maaşıdır. Zamlı maaş yazıldıysa Aralık maaşıyla değiştirin; yoksa zam iki kez hesaplanır. Ocak ya da sonrasının beyannamesinden gelen mavi netin üzerine Aralık netini yazın. Değer gerçekten Aralık maaşıysa Personel satırındaki “Doğru” düğmesine basın.'),
+    ('–', 'Net maaşı asgari ücretin altında kalan personel', 'Personel sayfasında kırmızı satırlara bakın; hangi dönemin maaşının altta kaldığı satırda yazar.'),
+    ('–', 'Norm kadro açığında birim maliyet boş ya da çok küçük / asgari ücretlinin yıllık maliyetinin altında', '“Birim maliyet kaynağı” sütununa bakın. “Elle” yazıyorsa yıllık (kişi başı) işveren maliyetini yazın ya da Norm Kadro › Ayrıntılar’daki “Birimleri programa hesaplat” düğmesini kullanın. “Görev ortalaması” ya da “Grup ortalaması” yazıyorsa elle değerin etkisi yoktur; o personelin maaşını ve çalışma türünü kontrol edin.'),
+    ('–', 'Burslu öğrencisi olup burs oranı boş olan sınıf', 'Öğrenci sayfasında o sınıfın burs oranını yazın; oran boşken burs indirimi 0 sayılır.'),
+    ('–', 'İndirimlerin toplamı %100’ü aşan sınıf', 'Aynı öğrenci birden çok indirimde sayılmış olabilir; her öğrenciyi tek indirimde sayın. Bu sınıfta gelir 0’ın altına inmez; önceden kaydedilmiş çalışmada ise Başlangıç’ta “Uygula” diyene kadar eksi indirimle hesaplanır (hangisi olduğu uyarıda yazar).'),
+    ('–', 'Diğer gelirlerde birim fiyatı yazılı, adedi boş satır', 'Adedi yazın; adedi olmayan gelirde adet 1 yazıp tutarı birim fiyata girin.'),
 ]
 soz = CAP['Sözlük']['rows']
 sin = [
-    ('1', 'Ocak 2027 asgari ücreti açıklanan net tutardır ({V:asgOcak1}). Ocak 2028 asgari ücreti ({V:asgOcak2}) ve 2027 gelir vergisi dilimleri (2026 + %20) tahmindir; resmî değerler açıklanınca güncellenmelidir. Asgari ücret uyarıları bu değerlere dayanır.'),
-    ('2', 'Kişiye özel ek ders saat ücreti ve ders saat ücretlinin saat ücreti girilen mevcut tutardan başlar ve program bunları enflasyon tahminleriyle artırır (kişiye özel ücret ek ders takvimiyle: Ocak ve Temmuz basamakları). Diğer aylık ek ödeme enflasyonla artırılmaz; girilen tutar bütün aylarda aynen uygulanır (yalnız Özet › Hızlı deneme’deki ek maaş oranı ona da yansır).'),
+    ('1', 'Ocak 2027 asgari ücreti açıklanan net tutardır ({V:asgOcak1}). Ocak 2028 asgari ücreti ({V:asgOcak2}) ve 2027 gelir vergisi dilimleri (240.000 / 500.000 / 1.900.000 / 6.700.000; yeniden değerleme oranı beklentisine göre) tahmindir; 2028 dilimleri 2027 enflasyon tahminiyle hesaplanır (önceden kaydedilmiş çalışmada siz seçene kadar sınırlar ve kural eski hâliyle kalır); resmî değerler açıklanınca güncellenmelidir. Asgari ücret uyarıları bu değerlere dayanır.'),
+    ('2', 'Kişiye özel ek ders saat ücreti ve ders saat ücretlinin saat ücreti girilen mevcut tutardan başlar ve program bunları enflasyon tahminleriyle artırır (kişiye özel ücret ek ders takvimiyle: Ocak ve Temmuz basamakları). Diğer aylık ek ödeme enflasyonla artırılmaz ve ek ders ay katsayısıyla ödenir: kadroluda Şubat ve Haziran’da yarım, Temmuz ve Ağustos’ta yok, diğer aylarda tam (yılda 9 aylık tutar); ders saat ücretlide Eylül–Haziran tam (10 aylık). 12 ay ödenen yardımı mevcut net maaşa ekleyin (yalnız Özet › Hızlı deneme’deki ek maaş oranı ona da yansır).'),
     ('3', 'Takviye için erken kayıt, kardeş ve burs indirimi uygulanmaz; yalnız personel çocuğu, peşin ödeme ve muafiyet uygulanır.'),
     ('4', 'Kademe bazında yöntemde yemek ücreti okul geneli tek rakamdır. Tek paket yönteminde yemek her sınıfta paketten kalandır; giriş sınıflarında eğitim tavanı yüksek olduğundan yemek düşük çıkabilir.'),
     ('5', 'Etüt alan öğrenci elle girilir ve sınıf mevcudundan azsa kademede Eğitim + Etüt toplamının eşitliği yaklaşık kalır; fark Yemek açığına yansır.'),

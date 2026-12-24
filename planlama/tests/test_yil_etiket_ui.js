@@ -59,7 +59,7 @@ setTimeout(() => {
   ev(`S.meta.butceYili = 2027; touch();`);
   ev(`go('yildevri')`);
   const yd = metin();
-  ok(yd.indexOf('Asgari ücret net – Ocak (2027 / 2028)') >= 0 && yd.indexOf('Asgari ücret net – Ocak (2028 / 2029)') >= 0 && yd.indexOf('Ağustos 2028 maaşına') >= 0,
+  ok(yd.indexOf('Asgari ücret net – Ocak (2027 / 2028)') >= 0 && yd.indexOf('Asgari ücret net – Ocak (2028 / 2029)') >= 0 && yd.indexOf('Aralık 2027 maaşına') >= 0,
     'yıl devri tablosu: iki sütunun yılları açık (2027 / 2028, 2028 / 2029)');
   ev(`ACT['roll-apply']()`); ev(`go('varsayim')`);
   ok(etiket('params.asgOcak1') === 'Asgari ücret net – 2028 Ocak', 'yıl devrinden sonra: ' + etiket('params.asgOcak1'));

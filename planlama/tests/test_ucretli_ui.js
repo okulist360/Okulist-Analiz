@@ -95,8 +95,8 @@ setTimeout(() => {
   ok(ev(`R.pers[${i}].S`) === 500 && ev(`R.pers[${i}].T`) === 625, 'elle yeni saat ücreti 500 → bir sonraki 500 × 1,25 = 625');
   ev(`S.personel[${i}].yeniNetOverride = null; touch();`);
   const n = J(`(() => { const n = yearRollover(S, R); return [n.personel[${i}].ucretliSaat, n.personel[${i}].mevcutNet, n.personel[${k}].mevcutNet]; })()`);
-  const sonAD = J(`R.bordro[${i}][19].AD`);
-  ok(n[0] === [350, 455, 569][sonAD - 1] && n[1] === 9999, 'yıl devri: ücretlinin saat ücreti yılın son ücretiyle devreder (' + n[0] + '), net maaşa dokunulmaz');
+  const araAD = J(`R.bordro[${i}][11].AD`);      // yılın Aralık'ı: sonraki Ocak zammı yeni yılda bir kez uygulanır (24.12.2026)
+  ok(n[0] === [350, 455, 569][araAD - 1] && n[0] === 455 && n[1] === 9999, 'yıl devri: ücretlinin saat ücreti Aralık ücretiyle devreder (' + n[0] + '), net maaşa dokunulmaz');
   ok(errors.length === 0, 'hata yok ' + JSON.stringify(errors.slice(0, 3)));
   console.log(fail ? `\n${fail} test BAŞARISIZ` : '\nDERS SAAT ÜCRETLİ TESTLERİ GEÇTİ');
   process.exit(fail ? 1 : 0);

@@ -341,5 +341,53 @@
       }
     ],
     "kaldirilan": []
+  },
+  "1.1.9": {
+    "tarih": "2026-12-24",
+    "eklenen": [
+      {
+        "metin": "Kayıt Ücreti Planlama › Başlangıç: kayıtlı çalışma sizin onayınız olmadan bu üç konuda değişmez. Norm kadro açığının birim maliyeti, gelir vergisi dilimleri ve %100’ü aşan indirimler için önerilen değişiklik, etkisiyle birlikte yazılır; “uygula” ya da “kalsın” dersiniz, kararınız kaydedilir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Kontroller: mevcut net maaşa zamlı maaş yazılmış görünen personel, adı boş personel satırı, asgari ücretin altındaki maaş, boş ya da çok küçük birim maliyet, burs oranı boş sınıf, %100’ü aşan indirim toplamı ve adedi boş diğer gelir için uyarı çıkar. Doğru yazılmış maaşın uyarısı satırındaki “Doğru” düğmesiyle kapanır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: asgari ücret, enflasyon ya da (ÜFE + TÜFE) / 2 oranı boşsa Başlangıç’ta “Eksik veri” yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: 2027 gelir vergisi dilimi beklentisi 240.000 / 500.000 / 1.900.000 / 6.700.000 TL’dir (tahmin); 2028 dilimleri 2027 enflasyon tahminine göre hesaplanır. Kayıtlı çalışmada sınırlar ve kural, Başlangıç’ta ya da Varsayımlar’da siz seçene kadar eski hâliyle kalır.",
+        "duzey": 0
+      }
+    ],
+    "degisen": [
+      {
+        "metin": "Geçen yılın çalışmasından devirle gelen ya da D. Eğitimi öğretmeni girilmemiş çalışmalarda sonuçları yeniden gözden geçirin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Norm Kadro: birim maliyeti boş görevde açığın maliyeti, gruptaki personelin ortalamasından ya da asgari ücretlinin yıllık işveren maliyetinden hesaplanır. Kayıtlı çalışmada bu hesap yalnız “Hesaplanan birimleri uygula” derseniz geçerli olur; hangi birimlerin değişeceği önce tek tek yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Yıl devri: personel, sonraki yılın zammından önceki Aralık maaşıyla taşınır; Ocak zammı bir kez uygulanır. Elle yazılmış “sonraki net maaş”, zam o bütçe dönemine düşüyorsa sonraki yılın elle net maaşına geçer. Önceden devredilmiş çalışmada Ocak zamlı personelin mevcut net maaşını kontrol edin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: adı boş personel satırı norm kadroda mevcut sayılmaz; maliyet hesabıyla aynı kural geçerlidir. Böyle bir satır varsa kadro açığı artar, ne kadar arttığı Kontroller’de yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: indirimlerin toplamı %100’ü aşan sınıfta gelir 0’ın altına inmez. Kayıtlı çalışmada böyle bir sınıf varsa Başlangıç’ta gelire, kâra ve ücretlere etkisiyle sorulur; “Uygula” demezseniz eski hesap kalır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: “Diğer aylık ek ödeme”nin hangi aylarda ödendiği başlıkta ve yardımda yazar.",
+        "duzey": 0
+      }
+    ],
+    "kaldirilan": []
   }
 }

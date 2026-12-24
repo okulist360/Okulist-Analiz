@@ -20,9 +20,9 @@ setTimeout(() => {
   ok(ev('S.params.asgOcak1') === 36521.1 && y(t[0].asgNet, 36521.10) && y(t[0].asgBrut, 42966), 'net 36.521,10 → brüt 42.966,00 (42.966 × 0,85)');
   ok(y(t[0].tavan, 386694), 'SGK tavanı 9 × 42.966 = 386.694,00');
   ok(y(t[0].dvIst, 326.11), 'damga vergisi istisnası 42.966 × %0,759 = 326,11');
-  // 2027 dilimi 228.000 (tahmin): Ocak–Haziran 36.521,10 × %15 = 5.478,17; Temmuz 5.478,17 + 27.647,70 × %5 = 6.860,55; Ağustos'tan sonra × %20 = 7.304,22
-  ok(y(t[0].gvIst, 5478.165) && y(t[6].gvIst, 6860.55) && y(t[7].gvIst, 7304.22), 'gelir vergisi istisnası 5.478,17 / 6.860,55 / 7.304,22');
-  ok(y(t.slice(0, 12).reduce((a, r) => a + r.gvIst, 0), 76250.64), 'yıllık istisna 228.000 × %15 + 210.253,20 × %20 = 76.250,64');
+  // 2027 dilimi 240.000 (tahmin): Ocak–Haziran 36.521,10 × %15 = 5.478,17; Temmuz 5.478,17 + 15.647,70 × %5 = 6.260,55; Ağustos'tan sonra × %20 = 7.304,22
+  ok(y(t[0].gvIst, 5478.165) && y(t[6].gvIst, 6260.55) && y(t[7].gvIst, 7304.22), 'gelir vergisi istisnası 5.478,17 / 6.260,55 / 7.304,22');
+  ok(y(t.slice(0, 12).reduce((a, r) => a + r.gvIst, 0), 75650.64), 'yıllık istisna 240.000 × %15 + 198.253,20 × %20 = 75.650,64');
   ok(ev('S.params.asgOcak0') === 28075.5 && ev('S.params.asgOcak2') === 53000, '2026 ve 2028 değerleri aynı');
 
   console.log('B) bordro');

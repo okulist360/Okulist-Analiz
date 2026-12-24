@@ -89,7 +89,7 @@ setTimeout(() => {
   ok(iM > 0 && th[iM + 1] === 'Ek ders saati (Haftalık)' && th[iM + 2] === 'Nöbet (Haftalık)' && th[iM + 3] === 'Takviye ders saati (Haftalık)' && th[iM + 4] === 'Toplam ders saati (Haftalık)' && th[iM + 5].indexOf('Ek ders saati (Haftalık') === 0,
      'sütunlar: Maaşa dahil – Ek ders – Nöbet – Takviye | Toplam – Ek ders (Haftalık)');
   const iU = th.indexOf('Ücretli: ders saati net ücreti');
-  ok(iU > 0 && th[iU + 1] === 'Kişiye özel ek ders ücreti (Merkezi Zümre vb.)' && th[iU + 2] === 'Diğer aylık ek ödeme' && th[iU + 3] === 'YILLIK İŞVEREN MALİYETİ',
+  ok(iU > 0 && th[iU + 1] === 'Kişiye özel ek ders ücreti (Merkezi Zümre vb.)' && th[iU + 2] === 'Diğer aylık ek ödeme (Temmuz–Ağustos hariç)' && th[iU + 3] === 'YILLIK İŞVEREN MALİYETİ',
      'ücret sütunları: Ücretli saat ücreti – Kişiye özel ek ders (Merkezi Zümre vb.) – Diğer aylık ek ödeme – Yıllık maliyet');
   const ust = (i) => { const u = thEl[i] && thEl[i].querySelector('.thust'); return u ? u.textContent : ''; };
   ok(ust(iU) === 'Mevcut tutarlar (program enflasyonla artırır)' && ust(iU + 1) === 'Mevcut tutarlar (program enflasyonla artırır)' && ust(iU + 2) === '' && ust(iU + 3) === '',

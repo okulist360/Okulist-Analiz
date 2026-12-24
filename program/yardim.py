@@ -257,7 +257,7 @@ _e("Kayıt Ücreti Planlama'da Varsayımlar sayfasındaki değerler nereden geli
    "**(ÜFE + TÜFE) / 2** Okulist Analiz programının BTSO'dan aldığı son orandır (**Bu ortalamayı uygula** düğmesi); **enflasyon önerisi** fatura "
    "verisinden, giderlerinizin son 12 aydaki artışından hesaplanır. **MEB katsayıları** mevzuattan gelir, değiştirilemez. Kayıtlı çalışmada "
    "sizin girdiğiniz değerler kalır; programın güncel tahminleri farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar. "
-   "2027 asgari ücreti açıklanan tutardır (net 36.521,10 TL, brüt 42.966,00 TL); sonraki yılın asgari ücreti ve vergi dilimleri tahmindir, resmî değerler açıklanınca güncelleyin. Her yıl değişenler sayfanın üstündeki **Bu yıl "
+   "2027 asgari ücreti açıklanan tutardır (net 36.521,10 TL, brüt 42.966,00 TL); sonraki yılın asgari ücreti ve gelir vergisi dilimleri tahmindir (2027 dilimleri yeniden değerleme oranı beklentisine, 2028 dilimleri enflasyon tahminine göre; önceden kaydedilmiş çalışmada siz seçene kadar sınırlar ve kural eski hâliyle kalır), resmî değerler açıklanınca güncelleyin. Her yıl değişenler sayfanın üstündeki **Bu yıl "
    "güncellenecekler** kartındadır; nadiren değişenler **Tüm parametreler** bölümündedir.", "kayitucreti", "analiz_kipi",
    "kayit ucreti planlama varsayimlar parametre deger nereden geliyor kaynak varsayilan tahmin enflasyon asgari ucret ufe tufe", sira=60)
 _e("Kayıt Ücreti Planlama'da işletme gideri tahmini nasıl hesaplanır?",
@@ -267,6 +267,20 @@ _e("Kayıt Ücreti Planlama'da işletme gideri tahmini nasıl hesaplanır?",
    "beklenenden 25 puandan çok sapan kalem Kontroller'de “tek seferlik alım ya da miktar değişimi olabilir” diye işaretlenir. Kaleme özel oran "
    "ve bütçe kararı her zaman önce gelir. Kayıtlı eski çalışmalar açılınca kendiliğinden bu yönteme geçer.", "kayitucreti", "analiz_kipi",
    "kayit ucreti isletme gideri tahmin enflasyon ogrenci endeks degisen pay aylik kayan buyume sapma tek seferlik", sira=61)
+_e("Kayıt Ücreti Planlama'da personelin mevcut net maaşına hangi maaş yazılır?",
+   "Bütçe yılının Ocak zammından **önceki Aralık maaşı** yazılır; zammı program ekler. Zamlı maaş yazılırsa zam iki kez hesaplanır. Bu yüzden Ocak "
+   "zamlı personelde asgari ücretin zamlı tutarı yazılmışsa ya da net maaş Ocak veya sonrasının beyannamesinden geldiyse Personel satırında ve "
+   "Kontroller'de uyarı çıkar; tutar kendiliğinden değişmez. Yazılan gerçekten Aralık maaşıysa satırdaki **Doğru** düğmesi uyarıyı kapatır. **Yıl devri** de personeli Aralık maaşıyla taşır. Adı boş satır maliyete girmez, norm kadroda "
+   "mevcut sayılmaz: kişi belli değilse “Öğretmen 1” gibi bir ad yazın.", "kayitucreti", "analiz_kipi",
+   "kayit ucreti personel mevcut net maas aralik ocak zam iki kez zamli beyanname yil devri adi bos satir", sira=61.3)
+_e("Kayıt Ücreti Planlama'da kadro açığının birim maliyeti nereden gelir?",
+   "Görevde personel girilmişse onların yıllık işveren maliyeti ortalamasından; yoksa aynı gruptaki personelin ortalamasından; o da yoksa Norm "
+   "Kadro'daki elle birim maliyetten gelir ve yazdığınız değer olduğu gibi kullanılır (ortalama varken elle değerin etkisi yoktur; hangisinin "
+   "kullanıldığı **Birim maliyet kaynağı** sütununda yazar). Elle değer boşsa program hesaplar: gruptaki kadrolu personelin ortalaması. Boş birim ve "
+   "grup ortalaması asgari ücretlinin yıllık işveren maliyetinin altında kalırsa bu tutar kullanılır. **Önceden kaydedilmiş çalışmada** bu hesap siz "
+   "**Hesaplanan birimleri uygula** diyene kadar geçerli değildir: birimler olduğu gibi kalır, boş birim 0 sayılır; Başlangıç ve Norm Kadro'da "
+   "değişecek görevler ve etkisi yazar. Birim boş ya da çok küçükse Kontroller'de uyarı çıkar.", "kayitucreti", "analiz_kipi",
+   "kayit ucreti norm kadro acik birim maliyet elle varsayilan asgari ucret taban ogretmen", sira=61.6)
 _e("Kayıt Ücreti Planlama'da Varsayımlar neleri etkiler?",
    "**Enflasyon tahminleri** işletme giderlerini ve kirayı büyütür: yıllık oranlar aylık bileşik artışa çevrilir, her ayın artışı geçen "
    "yılın aynı ayına göre aradaki 12 ayın düştüğü yılların oranlarıyla bulunur (yaz okulu fiyatında da kullanılır). **Asgari ücret** Ocak artışını belirler; personel sınıfının **ek puanı** bunun üstüne eklenerek yeni "
@@ -274,6 +288,8 @@ _e("Kayıt Ücreti Planlama'da Varsayımlar neleri etkiler?",
    "ücretleri** ek ders ve takviye maliyetini belirler. **(ÜFE + TÜFE) / 2 ve MEB katsayıları** artış sınırını (MEB tavanı) belirler: Fiyat "
    "Politikası'nda eğitim ve etüt ücreti bunu aşamaz. **Hedef kâr marjları** maliyetin üstüne eklenerek gerekli ücreti verir; **fiyat "
    "yuvarlama** ücretleri yuvarlar. **Kayıt dönemleri ve erken kayıt indirimi**, kardeş / personel indirimleri ve KDV net geliri belirler. "
+   "Bir sınıfta kardeş, burs ve personel çocuğu indirimlerinin toplamı %100'ü aşarsa gelir 0'ın altına inmez; önceden kaydedilmiş çalışmada bu, "
+   "Başlangıç'taki **Uygula** düğmesine basınca geçerli olur. "
    "**Diğer giderler** maliyete, **diğer gelirler** gelire eklenir (mahsup payı kadarı eğitim maliyetinden düşülür). **Nakit akışı** "
    "değerleri yalnız Nakit Akışı ekranını etkiler. Sonuçta hepsi Özet, Pano ve Veli Ücret Listesi'ne yansır.", "kayitucreti", "analiz_kipi",
    "kayit ucreti planlama varsayimlar neyi etkiler nereleri etkiler etkisi sonuc maliyet ucret tavan maas gider gelir", sira=62)

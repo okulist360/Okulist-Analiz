@@ -105,7 +105,7 @@ RENDER.baslangic = function () {
   ];
   const mark = { ok: '✔', no: '◻', bad: '⚠', opt: '—' };
   const diger = digerCalismalar();
-  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${asgariHtml()}${tahminHtml()}
+  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${asgariHtml()}${birimHtml('birimMsg')}${dilimHtml()}${indirimHtml()}${tahminHtml()}
 ${diger.length ? `<div class="msg i" id="depoMsg">Bu dosya <b>${esc((S.fatura && S.fatura.kurum) || S.meta.okul || 'bu')}</b> çalışmasını açtı. Bu tarayıcıda kayıtlı diğer çalışmalar: ${diger.map(esc).join(', ')} – her biri kendi kurumunun dosyasıyla açılır, birbirine karışmaz.</div>` : ''}
 <div class="card"><h2>${esc(S.meta.okul || 'Okul')} – ${R.V.yil}-${String(R.V.yil + 1).slice(2)} Eğitim-Öğretim Yılı</h2>
 <div class="msg ${u ? 'e' : 'i'}" style="font-size:15px;font-weight:600">${R.zorunluEksik.length ? `Eksik veri: ${R.zorunluEksik.length} (${R.zorunluEksik.join(', ')}) – girilince kâr / zarar hesaplanır${u ? `; ${u} kontrol uyarısı var` : ''}` : u ? `⚠ ${u} kontrol UYARI veriyor – Özet sayfasındaki Kontroller bölümüne bakın` : '✔ Tüm kontroller TAMAM'}</div>${girisKontrolHtml()}
@@ -711,6 +711,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
     S.ui = S.ui || {}; S.ui.belgeEklenen = ekl;
     if (n) ms.push(`${n} kişi beyannameden personel listesine eklendi (mavi; net maaş önerisi brütten; görev / branş meslek kodundan)`);
     if (ng) ms.push(`${ng} kişinin boş olan görev / branş alanı meslek kodundan dolduruldu`);
+    if (beyanOcakSonrasi(personel.ay)) ms.push(`<b>Dikkat:</b> beyanname ayı ${esc(personel.ay)} – netler Ocak ${yilSay(0)} zammını içeriyor olabilir. Mevcut net maaş zamdan ÖNCEKİ (Aralık) maaş olmalı; Ocak zamlı personelde Aralık netini mavi sayının üzerine yazın, yoksa zam iki kez hesaplanır`);
     if (k && k.belirsiz.length) ms.push(`aynı kısaltmaya düşen ${k.belirsiz.length} ad elle kontrol edilmeli (Personel ekranı)`);
   }
   if ((E.blank(S.meta.okul) || S.meta.okul === 'Örnek Okul') && F.kurum) S.meta.okul = F.kurum;
@@ -845,8 +846,18 @@ function yearRollover(S0, R0) {
   n.ucret.karar = n.ucret.karar.map(() => [null, null, null, null, null]);
   n.ucret.kitapUyg = (n.ucret.kitapUyg || []).map(() => null);
   n.ogr = n.ogr.map((o, i) => ({ ad: o.ad, kademe: o.kademe, giris: o.giris, mevcut: i === 0 ? 0 : R0.og[i - 1].R, yen: [null, null, null, null, null], yeni: [null, null, null, null, null], sube: o.sube, kardes: null, personelCocuk: null, idariCocuk: null, pesin: null, burslu: null, bursOran: o.bursOran, muaf: null, etutAlan: null, takviyeAlan: null }));
-  n.personel = n.personel.map((p, i) => { if (E.blank(p.ad)) return p; const row = R0.bordro[i][19], mat = [R0.pers[i].R, R0.pers[i].S, R0.pers[i].T][row.AD - 1]; if (R0.pers[i].ucretliZam) return Object.assign({}, p, { ucretliSaat: mat || null, yeniNetOverride: null, sonrakiNetOverride: null });   // ücretli: yılın son saat ücreti (07.12.2026)
-    return Object.assign({}, p, { mevcutNet: mat || null, yeniNetOverride: null, sonrakiNetOverride: null }); });
+  // Motorun “mevcut net”i bütçe yılından önceki Aralık'ın maaşıdır (24.12.2026): devreden değer bu yılın Aralık maaşıdır (bordronun 12. ayı). Eylül–
+  // Aralık zamlıda Ağustos maaşıyla aynıdır; Ocak–Ağustos zamlıda Ağustos maaşı sonraki yılın zammını içerir, yeni yılda ikinci kez uygulanırdı. Elle
+  // yazılmış “bir sonraki net” bu bütçe dönemine düşüyorsa yeni yılın “net maaş (elle)” alanına geçer. Ücretlide saat ücreti aynı kuralla.
+  n.personel = n.personel.map((p, i) => {
+    if (E.blank(p.ad)) return p;
+    const o = R0.pers[i], mat = [o.R, o.S, o.T][R0.bordro[i][11].AD - 1];
+    const elle = { yeniNetOverride: R0.bordro[i][19].AD === 3 && !E.blank(p.sonrakiNetOverride) ? p.sonrakiNetOverride : null, sonrakiNetOverride: null };
+    if (o.ucretliZam) return Object.assign({}, p, { ucretliSaat: mat || null }, elle);
+    // brüte dahil kira: yazılan net kira dahil sayılır ve hesapta düşülür; Aralık kirası eklenerek yazılır
+    const kira = mat > 0 && o.kiraAy && o.kiraBrut ? o.kiraAy[11] : 0;
+    return Object.assign({}, p, { mevcutNet: mat ? mat + kira : null }, elle);
+  });
   n.personel.forEach((p, i) => { const k = R0.pers[i] && R0.pers[i].kiraAy; if (!E.blank(p.ad) && k) p.kira = k[11]; });   // kira (09.12.2026)
   if (S0.params.ekTakvim === 'enflasyon') n.personel.forEach((p) => { if (!E.blank(p.ad) && E.N(p.ozelEkDers) > 0) p.ozelEkDers = ozelAralik(E.N(p.ozelEkDers)); });   // 09.12.2026
   // gider tutarları taşınmaz: yeni yılın giderleri Okulist Analiz verisinden (ya da mizandan) gelir; dağıtım anahtarı, ücret kalemi ve değişken pay kalır
@@ -880,7 +891,7 @@ ${engel ? `<div class="msg e" id="devirEngel">⚠ Yıl devri şimdi yapılamaz: 
 <h3>Varsayımlar</h3>
 <div class="tw"><table><thead><tr><th>Parametre</th><th>Bu yıl</th><th>Yeni yıl önerisi</th></tr></thead><tbody>
 <tr><td>Bütçe yılı</td>${td(y1, 'n')}${td(y2, 'n')}</tr><tr><td>Asgari ücret net – Ocak (şu an geçerli: ${y1 - 1} / ${y2 - 1})</td>${td(F(S.params.asgOcak0, 'd2'))}${td(F(n.params.asgOcak0, 'd2'))}</tr><tr><td>Asgari ücret net – Ocak (${y1} / ${y2})</td>${td(F(S.params.asgOcak1, 'd2'))}${td(F(n.params.asgOcak1, 'd2'))}</tr><tr><td>Asgari ücret net – Ocak (${y1 + 1} / ${y2 + 1})</td>${td(F(S.params.asgOcak2, 'd2'))}${td(F(n.params.asgOcak2, 'd2') + ' (tahmin; güncelleyin)')}</tr><tr><td>Mevcut ek ders saat ücreti</td>${td(F(S.params.ekUcret, 'int'))}${td(F(n.params.ekUcret, 'int'))}</tr><tr><td>Mevcut takviye ders saat ücreti (boşsa ek ders ücreti)</td>${td(E.blank(S.params.takUcret) ? '(boş)' : F(S.params.takUcret, 'int'))}${td(E.blank(n.params.takUcret) ? '(boş)' : F(n.params.takUcret, 'int'))}</tr></tbody></table></div>
-<p class="sub">Yıl devrinde verilerin bir bölümü yeni yıla taşınır, bir bölümü temizlenir. Bu yılın öğrenci sayısı ya da hesaplanan ücreti yoksa devir yapılmaz.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Taşınır – personel listesi:</b> mevcut net maaş, Ağustos ${y1 + 1} maaşına (bu bütçe döneminin son ayı) eşitlenir; istisnai yeni / sonraki net tutarları silinir.</li><li><b>Taşınır – ücretler:</b> bu yıl uygulanan ücretler yeni yılın “geçen yıl ilan edilen ücretleri” olur.</li><li><b>Taşınır – asgari ücret ve ek ders ücreti:</b> bir yıl kaydırılır. ${y1 + 1} enflasyon tahmini girilmişse yeni çalışmanın ilk enflasyon kutusuna geçer.</li><li><b>Taşınır – diğerleri:</b> kayıt dönemi tarihleri (bir yıl ileri), oranlar, norm kadro ve ders planı, gider kalemlerinin adı, dağıtım anahtarı ve değişken payı.</li><li><b>Temizlenir</b> (her yıl yeniden girilir ya da Okulist Analiz verisinden gelir): işletme giderlerinin bütün tutar sütunları (geçen yıl tam dönem, Eylül–Kasım, Ağustos), kaleme özel enflasyon ve karar, yapıştırma (mizan) alanı.</li><li><b>Temizlenir:</b> Diğer Giderler tutarları; Diğer Gelirler’in adet / fiyat / son gerçekleşen değerleri (satır adları kalır); fatura bilgisi; Aylık Dağılım tablosu; 1 Eylül nakit mevcudu (diğer nakit parametreleri kalır).</li><li><b>Temizlenir:</b> ücret kararları ve öğrenci sayıları (yenileme, yeni kayıt, indirimler). “Bu sınıfa geçecek mevcut öğrenci” bir alt sınıfın toplamından önerilir.</li></ul></details></div>`;
+<p class="sub">Yıl devrinde verilerin bir bölümü yeni yıla taşınır, bir bölümü temizlenir. Bu yılın öğrenci sayısı ya da hesaplanan ücreti yoksa devir yapılmaz.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>Taşınır – personel listesi:</b> mevcut net maaş (ücretlide saat ücreti), <b>Aralık ${y1} maaşına</b> – yeni yılın ilk zammından önceki maaşa – eşitlenir; Ocak ${y1 + 1} zammı yeni yılda bir kez uygulanır. Elle yazılmış ${y1 + 1} net maaşı yeni yılın “net maaş (elle)” alanına geçer; ${y1} için elle yazılan silinir.</li><li><b>Taşınır – ücretler:</b> bu yıl uygulanan ücretler yeni yılın “geçen yıl ilan edilen ücretleri” olur.</li><li><b>Taşınır – asgari ücret ve ek ders ücreti:</b> bir yıl kaydırılır. ${y1 + 1} enflasyon tahmini girilmişse yeni çalışmanın ilk enflasyon kutusuna geçer.</li><li><b>Taşınır – diğerleri:</b> kayıt dönemi tarihleri (bir yıl ileri), oranlar, norm kadro ve ders planı, gider kalemlerinin adı, dağıtım anahtarı ve değişken payı.</li><li><b>Temizlenir</b> (her yıl yeniden girilir ya da Okulist Analiz verisinden gelir): işletme giderlerinin bütün tutar sütunları (geçen yıl tam dönem, Eylül–Kasım, Ağustos), kaleme özel enflasyon ve karar, yapıştırma (mizan) alanı.</li><li><b>Temizlenir:</b> Diğer Giderler tutarları; Diğer Gelirler’in adet / fiyat / son gerçekleşen değerleri (satır adları kalır); fatura bilgisi; Aylık Dağılım tablosu; 1 Eylül nakit mevcudu (diğer nakit parametreleri kalır).</li><li><b>Temizlenir:</b> ücret kararları ve öğrenci sayıları (yenileme, yeni kayıt, indirimler). “Bu sınıfa geçecek mevcut öğrenci” bir alt sınıfın toplamından önerilir.</li></ul></details></div>`;
 };
 
 // ---------------------------------------------------------------- eylemler
@@ -938,6 +949,14 @@ const ACT = {
   },
   'tahmin-uygula'() { tahminFarklari().forEach(([k]) => { S.params[k] = DEFAULTS.params[k]; }); buildAll(); touch(); },
   'asgari-uygula'() { const k = asgariAlan(); if (k) S.params[k] = acikAsgari().net; buildAll(); touch(); },
+  'dilim-uygula'() { dilimUygula(S, dilimEskiMi()); buildAll(); touch(); },
+  'dilim-enflasyon'() { dilimUygula(S, false); buildAll(); touch(); },
+  'dilim-kapat'() { S.params.dilimKurali = 'asgari'; buildAll(); touch(); },
+  'birim-uygula'() { birimUygula(S); buildAll(); touch(); },
+  'birim-kalsin'() { S.params.birimKurali = 'kalsin'; buildAll(); touch(); },
+  'indirim-uygula'() { sinirUygula(S); buildAll(); touch(); },
+  'indirim-kalsin'() { S.params.indirimKurali = 'kalsin'; buildAll(); touch(); },
+  'net-onay'(el) { const i = Number(el.dataset.i); if (S.personel[i] && R.pers[i]) { S.personel[i].netOnay = E.N(R.pers[i].R); touch(); } },
   'asgari-kapat'() { S.ui = S.ui || {}; S.ui.asgariKapat = true; buildAll(); touch(); },
   'tahmin-kapat'() { S.ui = S.ui || {}; S.ui.tahminKapat = true; buildAll(); touch(); },
   'ufe-uygula'() { const u = S.fatura && S.fatura.ufeTufe; if (!ufeTufeGecerli(u)) return; S.params.tefeTufe = Math.round(E.N(u.ortalama) * 100) / 10000; buildAll(); touch(); },
