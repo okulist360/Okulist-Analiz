@@ -48,6 +48,11 @@ def oku(icerik, dosya_adi):
     elif ad.endswith(".xls"):
         raise ValueError("Eski .xls biçimi okunamıyor; dosyayı Excel'de açıp “.xlsx” olarak kaydedin.")
     else:
+        import dosya_aktar as da
+        try:
+            da.excel_denetle(icerik, 100000)
+        except da.Hata as e:
+            raise ValueError(str(e)) from None
         ham = pd.read_excel(io.BytesIO(icerik), header=None, dtype=str)
     ham = ham.dropna(how="all").reset_index(drop=True)
     # başlık: en çok dolu ve metin hücreli, içinde bilinen bir anahtar kelime geçen ilk satır

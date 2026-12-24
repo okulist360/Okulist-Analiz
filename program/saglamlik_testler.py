@@ -16,6 +16,7 @@ os.environ["FATURA_KURUM_SORUSU"] = "kapali"     # kurum tanımlanmadan yüklene
 os.environ["USERNAME"] = os.environ["USER"] = "deneme_kullanici"
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).parent))
+import modul as _md_sinama; _md_sinama.SINAMA = __import__("os").environ
 os.chdir(Path(__file__).parent)
 
 import veritabani as vt  # noqa: E402

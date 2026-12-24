@@ -725,8 +725,19 @@ def fatura_verisi(con, birim, butce_yili, bugun=None, olusturma=None):
         "dagilim": dagilim,
         "digerGelir": [{k: v for k, v in d.items() if k != "tutar"} for d in diger_gelirler(con, birim, y, bugun)],
         "satis": satis_ozeti(con, birim, y, bugun),
+        "vukSinir": _vuk_siniri(con, y),    # demirbaş sınırı (VUK md. 313) – sabit kıymet kararındaki tablodan, tek sayı
         "ufeTufe": _ufe_tufe(con),          # son açıklanan ÜFE / TÜFE on iki aylık ortalamaları (BTSO; planlamada öneri – 26.11.2026)
     }
+
+
+def _vuk_siniri(con, y):
+    """Bütçe yılının demirbaş sınırı; tabloda yoksa en yakın önceki yılınki (demirbas.yil_siniri ile aynı kural)."""
+    import demirbas
+    tablo = demirbas.sinirlar(con)
+    sinir = demirbas.yil_siniri(tablo, y)
+    if not sinir:
+        return None
+    return {"yil": y if y in tablo else max((k for k in tablo if k <= y), default=min(tablo)), "sinir": float(sinir)}
 
 
 def _ufe_tufe(con):

@@ -196,7 +196,7 @@ def kalem_durumu(con, birim, ay, ek=None, gercek=None):
     olan (henüz gerçekleşene girmemiş) gider; verilirse yalnız bu kodlar döner. gercek: önceden hesaplanmış aylik_gider.
     Dönen: {"plan": plan bilgisi ya da None, "donem", "ay", "satirlar": [{kod, ad, plan_ay, gercek_ay, yeni, sonra_ay,
     plan_ytd, gercek_ytd, sonra_ytd, plan_yil, durum}]}; durum: asim (aylık bütçe aşılıyor), donem_asim (ay içinde ama dönem
-    başından bugüne aşılıyor), yaklasti (aylık bütçenin %90'ı), plansiz (planda bu kalem yok / sıfır), uygun."""
+    başından bugüne aşılıyor), yaklasti (aylık bütçenin %90'ı), plansiz (planda bu kalem yok / sıfır), ileride (planda yalnız ileriki aylarda var), uygun."""
     y, m = int(ay[:4]), int(ay[5:7])
     donem = y if m >= 9 else y - 1
     pl = planlar(con, birim, donem)
@@ -219,7 +219,7 @@ def kalem_durumu(con, birim, ay, ek=None, gercek=None):
         plan_ytd, gercek_ytd = sum(pa[:i + 1]), sum(ga[:i + 1])
         sonra_ay, sonra_ytd = gercek_ay + yeni, gercek_ytd + yeni
         if plan_ay <= 0 and plan_ytd <= 0:
-            durum = "plansiz"
+            durum = "ileride" if sum(pa) > 0 else "plansiz"          # R-52: planda var ama yalnız ileriki aylarda
         elif sonra_ay > plan_ay + 0.005:
             durum = "asim"
         elif sonra_ytd > plan_ytd + 0.005:
@@ -283,6 +283,9 @@ def uyari_metni(s, ay, yeni_var=True):
     if s["durum"] == "yaklasti":
         return (f"**{ad}**: {ay_adi} bütçesinin {yuzde_iyelik(s['sonra_ay'] / s['plan_ay'] * 100)} kullanıldı "
                 f"({_tl(s['sonra_ay'])} / {_tl(s['plan_ay'])} TL).")
+    if s["durum"] == "ileride" and (s["sonra_ay"] or s["yeni"]):
+        return (f"**{ad}**: bütçe planında ileriki aylarda var ({_tl(s['plan_yil'])} TL), {ay_adi} ayına kadar ayrılan tutar yok; "
+                f"bu ay {_tl(s['sonra_ay'])} TL gider yazılıyor.")
     if s["durum"] == "plansiz" and (s["sonra_ay"] or s["yeni"]):
         return f"**{ad}** kalemi bütçe planında yok (ya da sıfır); bu ay {_tl(s['sonra_ay'])} TL gider yazılıyor."
     return None

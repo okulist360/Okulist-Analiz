@@ -41,6 +41,17 @@ def _madde(x):
     return str(x).strip(), 0
 
 
+def paket_icerigi(icerik, duzey=0):
+    """surum_notlari.json baytları → yalnız düzeyi ≤ duzey olan maddelerle aynı dosya (karar 23.12.2026): Okulist Analiz paketine
+    ve açık depoya ücretli bölümlerin notları girmez. Maddesi kalmayan sürüm boş bölümlerle kalır (sürüm sırası bozulmaz)."""
+    veri = json.loads(icerik.decode("utf-8"))
+    for n in veri.values():
+        if isinstance(n, dict):
+            for b, _ in BOLUMLER:
+                n[b] = [x for x in n.get(b) or [] if _madde(x)[0] and _madde(x)[1] <= duzey]
+    return (json.dumps(veri, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 def notlar(dosya=None, duzey=None):
     """{sürüm: {tarih, eklenen [..], degisen [..], kaldirilan [..]}}; dosya yoksa ya da bozuksa {} (program açılışı engellenmez).
     duzey: kurulu paketin düzeyi – verilirse yalnız o pakete ait maddeler (düzeyi ≤ duzey) kalır; None: bütün maddeler."""

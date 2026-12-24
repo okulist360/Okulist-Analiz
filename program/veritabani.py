@@ -58,6 +58,7 @@ VERI_KLASORU = Path(os.environ["FATURA_VERI_KLASORU"]) if os.environ.get("FATURA
 BASLANGIC = KLASOR / "baslangic"
 DB_YOLU = VERI_KLASORU / "faturalar.db"
 import goc  # noqa: E402
+import modul  # noqa: E402
 
 
 def _kayit_vt():
@@ -842,6 +843,40 @@ def sifre_dogrula(con, sifre):
         return False
 
 
+DENEME_AYARI = "giris_sifresi_denemeleri"
+DENEME_HAK, DENEME_PENCERE_DK, DENEME_KILIT_DK = 5, 15, 5          # Okulist Kayıt'ın girişiyle aynı (kayit_vt.GIRIS_*)
+
+
+def sifre_dene(con, sifre, adres="yerel", an=None):
+    """Okulist Analiz'in şifre denemesi, deneme sınırıyla (G2-5): aynı adresten 15 dakikada 5 yanlış → 5 dakika bekler. Deneme, şifre
+    hesabından önce yazılır; aynı anda gelen denemeler sınırı aşamaz. Dönen: None (doğru) ya da ekrana yazılacak ileti."""
+    import json
+    from datetime import datetime, timedelta
+    an = an or datetime.now()
+    z = lambda dk: (an - timedelta(minutes=dk)).isoformat(timespec="seconds")
+
+    def oku():
+        try:
+            return [x for x in json.loads(ayar_oku(con, DENEME_AYARI, "") or "[]") if x[1] >= z(DENEME_PENCERE_DK)]
+        except (ValueError, TypeError, IndexError):
+            return []
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    liste = oku()
+    benim = [x[1] for x in liste if x[0] == adres]
+    if len(benim) >= DENEME_HAK and max(benim) > z(DENEME_KILIT_DK):
+        con.commit()
+        return "Bu bilgisayardan çok sayıda yanlış deneme yapıldı. Birkaç dakika sonra yeniden deneyin."
+    ayar_yaz(con, DENEME_AYARI, json.dumps((liste + [[adres, an.isoformat(timespec="seconds")]])[-200:]))
+    con.commit()
+    if not sifre_dogrula(con, sifre):
+        return "Şifre yanlış."
+    con.execute("BEGIN IMMEDIATE")
+    ayar_yaz(con, DENEME_AYARI, json.dumps([x for x in oku() if x[0] != adres]))
+    con.commit()
+    return None
+
+
 def sifre_kaldir(con):
     con.execute("DELETE FROM ayar WHERE anahtar = ?", [SIFRE_AYARI])
     con.commit()
@@ -1202,7 +1237,7 @@ def girilenleri_sil(con, kurum=True, gruplar=True, ikazlar=True, kurallar=False)
         satis.yeniden_siniflandir(con)
         silinen["Kural ve sınırlar"] = "varsayılana döndü"
     if gruplar:
-        yeniden_grupla(con)  # grupları yeniden hesaplar ve değişikliği bildirir
+        yeniden_grupla(con, kullanici=True)  # grupları yeniden hesaplar ve değişikliği bildirir
     else:
         veri_degisti(con)
     return silinen, yedek
@@ -1259,7 +1294,7 @@ def _geri_yukle(con, veri):
         import satis
         satis.yeniden_siniflandir(con, kaydet=False)
     durumlari_uygula(con)
-    yeniden_grupla(con, bildir=False)
+    yeniden_grupla(con, bildir=False, kullanici=True)
     if "kisi_sube" in veri["tablolar"] or "isyeri_sube" in veri["tablolar"]:
         import muhtasar
         muhtasar.birimleri_uygula(con, commit=False)      # personel satırları geri yüklenen kişi / işyeri → şube seçimine göre
@@ -1298,8 +1333,8 @@ def firma_gecmisi(con, en_az_satir=5, oran=0.7):
     adet = collections.Counter()
     for vkn, grup, alt, t, n in con.execute(
             "SELECT satici_vkn, grup, alt_grup, SUM(ABS(COALESCE(tl_net_tutar, 0))), COUNT(*) "
-            "FROM satirlar WHERE grup_kaynak IN (?, ?) GROUP BY 1, 2, 3",
-            [g.KAYNAK_KURAL, g.KAYNAK_ELLE]):
+            "FROM satirlar WHERE grup_kaynak IN (?, ?) AND NOT (grup_kaynak = ? AND COALESCE(alt_grup, '') = ?) GROUP BY 1, 2, 3",
+            [g.KAYNAK_KURAL, g.KAYNAK_ELLE, g.KAYNAK_KURAL, g.OZEL_GUVENLIK]):      # özel güvenlik firmanın öbür satırlarına yayılmaz (gruplama.py)
         toplam[vkn][(grup, alt or "")] += t
         adet[vkn] += n
     sonuc = {}
@@ -1326,14 +1361,43 @@ def disk_siniri(con):
     return lambda tarih: demirbas.tarih_siniri(tablo, tarih) if tarih else None
 
 
-def yeniden_grupla(con, bildir=True):
-    """Bütün satırların grubunu baştan hesaplar; yalnızca değişenleri yazar.
+def korunan_faturalar(con):
+    """Gruplaması kendiliğinden değişmeyecek faturalar: “deftere kaydedildi” işaretli olanlar ve faturanın kendi ayı, kayıt ayı ya da
+    muhasebeye işlendiği ay kapalı olanlar (Ağustos'u kapanmış hesap döneminin bütün ayları dahil). Kapalı ay okunamazsa hepsi korunur."""
+    kv_ = _kayit_vt()
+    kapali = kv_.kapali_birim_aylari(VERI_KLASORU / "kayit.db", hata_yut=False) if kv_ else {}
+    islenen = kv_.fatura_hareket_aylari(VERI_KLASORU / "kayit.db") if kv_ else {}
+    son_agustos = {}
+    for b, a in kapali:
+        if a[5:7] == "08":
+            son_agustos[b] = max(a, son_agustos.get(b, ""))
+    kapali_mi = lambda birim, ay: bool(ay) and ((birim, ay) in kapali or ay < son_agustos.get(birim, ""))
+    return {u for u, birim, tarih, kaydedildi, kayit_ay in con.execute(
+        "SELECT f.uuid, f.birim, f.tarih, k.kaydedildi, k.kayit_ay FROM faturalar f LEFT JOIN fatura_kayit k ON k.uuid = f.uuid")
+        if kaydedildi or any(kapali_mi(birim, str(a or "")[:7]) for a in (tarih, kayit_ay, *islenen.get(u, ())))}
+
+
+def yeniden_grupla(con, bildir=True, yeni_id=None, kullanici=False):
+    """Satır gruplarını tamamlar; yalnızca değişenleri yazar. Kullanıcının elle ataması (kalem, firma, yalnız bu satır) ve kaldırdığı atama
+    her zaman uygulanır. Bunun dışında grubu olan satır yerinde kalır; kendiliğinden yalnız gruplanmamış satır gruplanır – o da kapalı
+    aya düşmüyorsa ve faturası deftere kaydedilmemişse (V.1.2 F1: kural sürümü değişince kapalı ayın mizanı ve verilmiş fiş değişiyordu).
+    kullanici=True: grup atamasını kullanıcı değiştirdi (atama, kaldırma, geri alma, atamaları silme, yedekten dönme). Kendi kuralıyla değil,
+    aynı faturadan ya da firmanın öbür kalemlerinden grup almış satır da yeniden hesaplanır (V.1.2 G1); korunan faturada yine yerinde kalır.
+    yeni_id: bu yüklemeden önceki son satır numarası; ondan sonra eklenen satırlar bütünüyle hesaplanır (firmanın bütün kalemleri görülünce).
     bildir=False: commit etmez, veri sürümünü artırmaz (çağıranın işleminin parçası – ör. yedekten geri yükleme).
     Firma geçmişi (“firmanın diğer kalemleri”) kayıtlı gruplardan okunduğu için kural değişince ilk geçiş eski gruplara dayanır;
     değişiklik olduysa geçiş yinelenir ve sonuç durulur (01.12.2026 ölçümü: ikinci geçişte 72 satır, üçüncüde 0). Dönen: değişen satır."""
+    try:
+        korunan = korunan_faturalar(con)
+    except sqlite3.Error:
+        korunan = None
+    serbest = {i for i, u, gr, kaynak in con.execute("SELECT id, fatura_uuid, grup, grup_kaynak FROM satirlar")
+               if (yeni_id is not None and i > yeni_id) or kaynak in (g.KAYNAK_ELLE, g.KAYNAK_SATIR)
+               or ((gr in (None, "", g.GRUPSUZ) or (kullanici and kaynak in (g.KAYNAK_FATURA, g.KAYNAK_GECMIS)))
+                   and korunan is not None and u not in korunan)}
     toplam = set()
     for _ in range(4):
-        degisen = _yeniden_grupla_gecis(con)
+        degisen = _yeniden_grupla_gecis(con, serbest)
         if not degisen:
             break
         toplam |= degisen
@@ -1342,7 +1406,7 @@ def yeniden_grupla(con, bildir=True):
     return len(toplam)
 
 
-def _yeniden_grupla_gecis(con):
+def _yeniden_grupla_gecis(con, serbest):
     bilgi = bilgi_yukle(con)
     unvanlar = dict(con.execute("SELECT vkn, unvan FROM saticilar"))
     degisen = []
@@ -1361,7 +1425,7 @@ def _yeniden_grupla_gecis(con):
         sonuc = [g.disk_sinir_karari(y, r[3], r[4], r[10], r[11], sinir(r[12])) for r, y in zip(satirlar, sonuc)]
         for r, yeni in zip(satirlar, sonuc):
             yeni = ozel.get((r[0], r[9]), yeni)
-            if tuple(yeni) != (r[6], r[7], r[8]):
+            if tuple(yeni) != (r[6], r[7], r[8]) and (r[1] in serbest or yeni[2] in (g.KAYNAK_ELLE, g.KAYNAK_SATIR)):
                 degisen.append((*yeni, r[1]))
     con.executemany("UPDATE satirlar SET grup = ?, alt_grup = ?, grup_kaynak = ? WHERE id = ?",
                     degisen)
@@ -1372,11 +1436,9 @@ KURAL_SURUMU_AYARI = "gruplama_kural_surumu"
 
 
 def _kurallar_degistiyse_grupla(con):
-    """Gruplama kuralları (g.KURAL_SURUMU) kayıtlı veri tabanının bildiğinden farklıysa bütün satırlar yeni kurallarla
-    yeniden gruplanır: güncelleme kurulan programda kayıtlı gruplar ilk açılışta kendiliğinden düzelir (01.12.2026;
-    önceden yalnız fatura yüklenince ya da elle atama yapılınca yeniden gruplanıyordu). Program açılışında bir kez
-    (baglan'ın tam yolu) çalışır. Yapı değişmez, satır silinmez; yalnız grubu değişen satırların grup sütunları yazılır.
-    Elle atamalar (aynı adlı kalemler, firma, yalnız bu satır) yeniden_grupla'da olduğu gibi korunur. Yazılamazsa
+    """Gruplama kuralları (g.KURAL_SURUMU) kayıtlı veri tabanının bildiğinden farklıysa gruplanmamış satırlar yeni
+    kurallarla gruplanır. Grubu olan satır, kapalı aydaki ve deftere kaydedilmiş faturanın satırı değişmez (yeniden_grupla; kural
+    sürümünün her artışında geçerlidir). Program açılışında bir kez (baglan'ın tam yolu) çalışır, sayısı işlem günlüğüne yazılır. Yazılamazsa
     (veri tabanı kilitli vb.) açılış engellenmez: sürüm yazılmaz, sonraki açılışta yeniden denenir. Dönen: değişen satır sayısı."""
     surum = str(g.KURAL_SURUMU)
     if ayar_oku(con, KURAL_SURUMU_AYARI) == surum:
@@ -1384,6 +1446,8 @@ def _kurallar_degistiyse_grupla(con):
     try:
         degisen = yeniden_grupla(con, bildir=False) if con.execute("SELECT 1 FROM satirlar LIMIT 1").fetchone() else 0
         ayar_yaz(con, KURAL_SURUMU_AYARI, surum)
+        if degisen:
+            gunluk(con, "Gruplanmamış satırlar gruplandı", f"{degisen} satır", None, "program güncellendi (gruplama kuralları)", commit=False)
         con.commit()
     except sqlite3.Error:
         con.rollback()
@@ -1398,7 +1462,7 @@ def kalem_grubu_yaz(con, mal_adi, grup, alt_grup):
     """Aynı adlı bütün kalemler bu gruba girer (Gruplar sayfasındaki kalem kuralıyla aynı)."""
     con.execute("INSERT OR REPLACE INTO kalem_gruplari (mal_adi, grup, alt_grup) VALUES (?, ?, ?)",
                 [mal_adi, grup, alt_grup or ""])
-    return yeniden_grupla(con)
+    return yeniden_grupla(con, kullanici=True)
 
 
 def satir_grubu_yaz(con, fatura_uuid, sira, grup, alt_grup):
@@ -1408,7 +1472,7 @@ def satir_grubu_yaz(con, fatura_uuid, sira, grup, alt_grup):
                     [fatura_uuid, int(sira), grup, alt_grup or "", datetime.now().isoformat(timespec="seconds")])
     else:
         con.execute("DELETE FROM satir_grup WHERE fatura_uuid = ? AND sira = ?", [fatura_uuid, int(sira)])
-    return yeniden_grupla(con)
+    return yeniden_grupla(con, kullanici=True)
 
 
 def satir_haric_yaz(con, fatura_uuid, sira, haric, aciklama=None):
@@ -1987,8 +2051,8 @@ class Kaydedici:
         # Karar 11.12.2026: iki tarafı da kesin kurum olmayan fatura için kurumun hangi taraf olduğu tahmin edilmez.
         # Bu faturalar yazılmaz; en çok faturada taraf olan VKN için (eşitlikte hepsi) “sizin kurumunuz mu?” sorusu hazırlanır. Hayır
         # denmiş VKN yeniden sorulmaz; aday kalmazsa faturalar yine yazılmaz (kurum Şubeler'de tanımlanınca yeniden yüklenir).
-        # FATURA_KURUM_SORUSU=kapali yalnız testlerde (kurumu baştan tanımlamayan eski senaryolar; soru fatura_yon_testler'de sınanır)
-        belirsiz = [] if os.environ.get("FATURA_KURUM_SORUSU") == "kapali" else \
+        # FATURA_KURUM_SORUSU sınama ayarı yalnız testlerde (kurumu baştan tanımlamayan eski senaryolar; soru fatura_yon_testler'de sınanır)
+        belirsiz = [] if modul.sinama("FATURA_KURUM_SORUSU") == "kapali" else \
             [b for b in bekleyen if b.get("satici_vkn") not in self.kesin and b.get("alici_vkn") not in self.kesin
              and b.get("alici_vkn") not in self.kurum_vknleri and b.get("satici_vkn") not in self.kurum_vknleri]
         if belirsiz:
@@ -2241,6 +2305,7 @@ def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False):
              "irsaliyeler": [],   # dosyaların arasındaki e-İrsaliyeler (okunmuş hâli; yemekhane modülü kaydeder). Analiz verisine girmez.
              "tutarsiz": []}      # tutarsiz: (dosya, fatura no, firma, açıklama) – tutarları kendi içinde tutmayan alış faturaları
     kaydedici = Kaydedici(con, klasorden=klasorden, ertele=True)
+    ilk_satir_id = con.execute("SELECT COALESCE(MAX(id), 0) FROM satirlar").fetchone()[0]
     if not klasorden:
         kaynaklar = [(yukleme_adi(ad), oku) for ad, oku in kaynaklar]
     bekletilen_uyumsuz = []       # yönü okuma sonunda belli olacak, tutarları tutmayan faturalar
@@ -2371,7 +2436,7 @@ def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False):
     ilerleme(1.0, "Şubeler ve gruplar tamamlanıyor…")
     sonuc["sube_tamamlanan"] = sb.tamamla(con)
     satis.birimleri_esitle(con)
-    yeniden_grupla(con)  # firmaların tanınan kalemlerine bakarak kalanları tamamlar
+    yeniden_grupla(con, yeni_id=ilk_satir_id)  # firmaların tanınan kalemlerine bakarak kalanları tamamlar
     # kayıtlı bozuk tarih (eski sürümden) kur adımını durdurmaz: yalnız geçerli tarihler dikkate alınır
     ilk_fatura = kurlar.ilk_fatura_tarihi(con)
     son_fatura = con.execute("SELECT MAX(tarih) FROM faturalar WHERE tarih >= '2000' AND tarih < '2200'").fetchone()[0]

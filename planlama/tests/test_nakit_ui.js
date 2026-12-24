@@ -90,7 +90,7 @@ setTimeout(() => {
   ok(Rn.bilgi.enDusukAy === scN.expected.nakitBilgi.enDusukAy, 'en düşük ay Excel’le aynı: ' + Rn.bilgi.enDusukAy);
   ev(`go('nakit')`);
   const ekran = w.document.querySelector('#v-nakit');
-  ok(ekran.querySelectorAll('table.nakit tbody tr').length === ev('NAKIT_SATIR.length') && ekran.querySelectorAll('svg').length === 1, 'Nakit Akışı ekranı: tablo (' + ev('NAKIT_SATIR.length') + ' satır, 26 akış + 3 bölüm) ve grafik');
+  ok(ekran.querySelectorAll('table.nakit tbody tr').length === ev('nakitSatirlari().length') && ekran.querySelectorAll('svg').length === 1, 'Nakit Akışı ekranı: tablo (' + ev('nakitSatirlari().length') + ' satır, 26 akış + 3 bölüm) ve grafik');
   ok(ekran.querySelectorAll('td.redc').length === Rn.satir.kumulatif.filter((v) => v < -0.5).length, 'eksi kümülatif aylar kırmızı: ' + ekran.querySelectorAll('td.redc').length);
   ok(ekran.textContent.indexOf('Nakit açığı') >= 0, 'nakit açığı bilgi satırı');
   ev(`go('ozet')`); ok(w.document.querySelector('#v-ozet').textContent.indexOf('Nakit açığı') >= 0, 'Özet’te nakit açığı bilgi satırı');

@@ -1,8 +1,8 @@
-"""Açık / Koyu görünüm (Kullanılabilirlik turu 3.3, V.1.1.6).
+"""Açık / Koyu / Okul Yılı görünümü (Kullanılabilirlik turu 3.3, V.1.1.6; Okul Yılı V.1.2).
 
 Seçim Ayarlar › Görünüm'dedir; varsayılan Açık. Kullanıcı girişi olan kipte her kullanıcının kendi seçimi, kullanıcısız kipte
 (şifresiz Okulist Analiz, Okulist Analiz) kurulumun seçimi saklanır. Saklama var olan `ayar` tablosundadır (veritabanı yapısı
-değişmez): anahtar `tema|<kullanıcı adı>` ya da `tema`, değer "acik" / "koyu".
+değişmez): anahtar `tema|<kullanıcı adı>` ya da `tema`, değer "acik" / "koyu" / "okul_yili".
 
 Nasıl uygulanır:
 - Açık görünüm programın bugünkü temasıdır (.streamlit/config.toml [theme]); Koyu, aynı dosyanın [theme.dark] bölümüdür. Streamlit
@@ -12,6 +12,7 @@ Nasıl uygulanır:
   `KOYU_CSS` ile koyu karşılıklarına çevrilir. Açık seçiliyken sayfaya stil eklenmez.
 - Tarayıcının (işletim sisteminin) koyu tercihi kullanılmaz: kayıt yoksa ("Auto") ve işletim sistemi koyuysa `OTOMATIK_JS` kaydı
   "Light" yapar (varsayılan Açık); yalnız programdaki seçim koyuya geçirir.
+- Okul Yılı, tarayıcıda Açık temadır (Streamlit üçüncü tema tanımaz); üstüne okul_yili.py'nin stil ve yerleşim katmanı konur.
 - Çıktılar (Word, PDF, Excel, sözleşme, makbuz, Luca dosyası, yazdırma görünümü) temadan etkilenmez: bu modül yalnız ekrana yazar.
 """
 
@@ -19,10 +20,11 @@ import json
 
 import veritabani as vt
 
-ACIK, KOYU = "acik", "koyu"
-ADLAR = {ACIK: "Açık", KOYU: "Koyu"}
+ACIK, KOYU, OKUL_YILI = "acik", "koyu", "okul_yili"
+ADLAR = {ACIK: "Açık", KOYU: "Koyu", OKUL_YILI: "Okul Yılı"}
 AYAR = "tema"
 _OTURUM = "_tema_koyu"          # bu çalıştırmada koyu mu (logolar, grafik yazı renkleri)
+_OTURUM_OY = "_tema_okul_yili"  # bu çalıştırmada Okul Yılı mı (yerleşim çerçevesi)
 
 
 def anahtar(kullanici=None):
@@ -66,6 +68,14 @@ def koyu_mu():
     return tarayici_koyu() if deger is None else bool(deger)
 
 
+def okul_yili_mi():
+    """Bu çalıştırmada Okul Yılı görünümü mü (seçim bilinmiyorsa – giriş ekranı – hayır)."""
+    try:
+        return bool(_st().session_state.get(_OTURUM_OY))
+    except Exception:          # noqa: BLE001 – testler / bağlam yok
+        return False
+
+
 def css_katmani():
     """Tarayıcı koyu çiziyorsa sabit renkleri çeviren CSS ('' = Açık: hiçbir şey eklenmez)."""
     return KOYU_CSS if tarayici_koyu() else ""
@@ -102,9 +112,12 @@ def uygula(con, kullanici=None, bilinen=True):
     st = _st()
     if not bilinen:
         st.session_state.pop(_OTURUM, None)
+        st.session_state.pop(_OTURUM_OY, None)
         return
-    koyu = secim(con, kullanici) == KOYU
+    deger = secim(con, kullanici)
+    koyu = deger == KOYU
     st.session_state[_OTURUM] = koyu
+    st.session_state[_OTURUM_OY] = deger == OKUL_YILI
     if koyu != tarayici_koyu():
         st.html(gecis_betigi(koyu), unsafe_allow_javascript=True)
 
@@ -195,7 +208,7 @@ details.fo-aciklama summary span { color: #9cc3e8; }
 
 
 def secim_kutusu(kullanici=None, on="tema"):
-    """Ayarlar › Görünüm (ve Ayarlar'a giremeyen rollerde Şifremi değiştir) içindeki Açık / Koyu seçimi; değişince hemen kaydedilir."""
+    """Ayarlar › Görünüm (ve Ayarlar'a giremeyen rollerde Şifremi değiştir) içindeki Açık / Koyu / Okul Yılı seçimi; değişince hemen kaydedilir."""
     st = _st()
     c = vt.baglan()
     try:
@@ -203,7 +216,8 @@ def secim_kutusu(kullanici=None, on="tema"):
         sahibi = "yalnız sizin hesabınız için" if anahtar(kullanici) != AYAR else "bu kurulumun bütün açılışları için"
         yeni = st.radio("Renk düzeni", list(ADLAR), index=list(ADLAR).index(mevcut), format_func=ADLAR.get, horizontal=True,
                         key=f"{on}_secim",
-                        help=f"Ekranların açık ya da koyu zeminli görünmesi; seçim {sahibi} saklanır. Word, PDF, Excel çıktıları, "
+                        help=f"Açık ve Koyu ekranların zeminini değiştirir. Okul Yılı açık zeminlidir: bölümler solda dar bir çubukta (telefonda "
+                             f"altta), bölümün sayfaları üstte durur. Seçim {sahibi} saklanır. Word, PDF, Excel çıktıları, "
                              "sözleşme, makbuz ve yazdırma görünümü her zaman açık zeminlidir. Seçim değişince sayfa bir kez yenilenir.")
         if yeni != mevcut:
             kaydet(c, yeni, kullanici)

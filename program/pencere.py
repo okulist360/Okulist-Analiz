@@ -579,7 +579,7 @@ def main():
             with open(GUNLUK, "ab") as gunluk:
                 sunucu = subprocess.Popen(
                     [str(python), *PY_YALITIM, "-m", "streamlit", "run", "app.py", "--server.enableStaticServing", "true",
-                     "--client.showErrorDetails", "none"],          # hata dökümü / dosya yolu ekranda görünmez (V.1.1.4)
+                     "--client.showErrorDetails", "none", "--client.showErrorLinks", "false"],          # hata dökümü / dosya yolu ekranda görünmez (V.1.1.4)
                     cwd=str(KLASOR), stdout=gunluk, stderr=subprocess.STDOUT, creationflags=GIZLI)
             son = time.time() + ACILIS_BEKLEME
             while time.time() < son:
@@ -789,7 +789,7 @@ def sunucu_kipi():
                 return subprocess.Popen([str(python), *PY_YALITIM, "-m", "streamlit", "run", "app.py", "--server.address", "0.0.0.0",
                                          "--server.enableStaticServing", "true",
                                          "--server.sslCertFile", str(sd["crt"]), "--server.sslKeyFile", str(sd["key"]), *izinli_adlar(),
-                                         "--client.showErrorDetails", "none"],
+                                         "--client.showErrorDetails", "none", "--client.showErrorLinks", "false"],
                                         cwd=str(KLASOR), stdout=gunluk, stderr=subprocess.STDOUT, creationflags=GIZLI)
         sunucu = baslat()
         son = time.time() + ACILIS_BEKLEME

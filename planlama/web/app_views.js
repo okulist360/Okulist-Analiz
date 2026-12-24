@@ -47,9 +47,8 @@ function barChart(o) {
 }
 
 // ---------------------------------------------------------------- Başlangıç
-RENDER.baslangic = function () {
-  const nIl = S.ucret.ilan.reduce((a, r) => a + r.filter((x) => !E.blank(x)).length, 0), nKr = S.ucret.karar.reduce((a, r) => a + r.filter((x) => !E.blank(x)).length, 0);
-  const nIg = R.ig.rows.filter((r) => r.tip === 'veri' && r.C > 0).length, nOg = R.og.filter((o) => o.R > 0).length, u = R.ozet.uyariSayisi;
+// Eksik zorunlu veriler: Başlangıç'taki liste
+function eksikVeriler() {
   const eksik = [], ek = (t, go) => eksik.push([t, go]), adlar = (a) => a.slice(0, 5).join(', ') + (a.length > 5 ? ` (+${a.length - 5})` : '');
   if (E.blank(S.meta.okul)) ek('Okul adı girilmemiş', 'varsayim');
   if (!(R.ogrToplam > 0)) ek('Öğrenci sayıları girilmemiş', 'ogrenci');
@@ -79,19 +78,25 @@ RENDER.baslangic = function () {
   const nv = S.norm.native, nS = R.plan && R.plan.native;
   if (nv && nS && [[0], [1, 2, 3, 4], [5, 6, 7, 8]].some((js, k) => kadOgr[k] > 0 && js.some((j) => nS[j] > 0) && E.blank(nv['okutan' + (k + 1)]))) okt.push('İngilizce – Native öğretmen');
   if (okt.length) ek('Dersi okutan görev seçilmemiş: ' + adlar(okt), 'norm');
+  return eksik;
+}
+RENDER.baslangic = function () {
+  const nIl = S.ucret.ilan.reduce((a, r) => a + r.filter((x) => !E.blank(x)).length, 0), nKr = S.ucret.karar.reduce((a, r) => a + r.filter((x) => !E.blank(x)).length, 0);
+  const nIg = R.ig.rows.filter((r) => r.tip === 'veri' && r.C > 0).length, nOg = R.og.filter((o) => o.R > 0).length, u = R.ozet.uyariSayisi;
+  const eksik = eksikVeriler();
   const pk = R.paket && R.paket.aktif;
   const paketOzet = pk && R.paket.gruplar.length ? R.paket.gruplar.map((g) => `${g.ad}: ${NF0.format(g.paket)} TL`).join(' · ') : '';
   const fg = S.fatura && S.fatura.gider;
-  // Ana akış: beş adım. Diğer ekranlar "Ayrıntılar"da; gerektiğinde açılır.
+  // Ana akış: altı adım. Diğer ekranlar "Ayrıntılar"da; gerektiğinde açılır.
   const st = [
     ['Giriş', 'Program verisi', 'baslangic', S.fatura ? ['ok', `${S.fatura.kurum || 'Kurum'} · ${fmtDate(S.fatura.yuklenme)} tarihinde yüklendi${fg ? ` · gider tahmini ${fg.kalemler.length} hesap kodu` : ''}`] : ['no', 'Okulist Analiz programının verisini yükleyin (yoksa giderleri Ayrıntılar › İşletme Giderleri’ne girin)'], 'Okulist Analiz programının “Bütçe › Kayıt Ücreti” sayfasından indirilen dosya. Giderler (bu yılın beklenen gideri), aylık dağılım, diğer gelirler ve satış faturalarından öğrenci, ücret, KDV bilgisi tek seferde gelir; elle girdikleriniz korunur. <a class="lnk" data-act="fatura-yukle">Program verisini yükle ▸</a>'],
-    ['1', 'Varsayımlar', 'varsayim', S.meta.okul === 'Örnek Okul' || E.blank(S.meta.okul) ? ['no', 'Okul adını girin ve parametreleri gözden geçirin'] : ['ok', 'Okul adı girildi (parametreleri yılda bir gözden geçirin)'], 'Ekonomik göstergeler (enflasyon, asgari ücret, (ÜFE + TÜFE) / 2), kayıt dönemleri ve indirim oranları, KDV, SGK ve vergi.'],
+    ['1', 'Varsayımlar', 'varsayim', S.meta.okul === 'Örnek Okul' || E.blank(S.meta.okul) ? ['no', 'Okul adını girin ve parametreleri gözden geçirin'] : indirimOnaysiz() ? ['no', 'İndirim oranlarını gözden geçirin (programın başlangıç oranları duruyor)'] : ['ok', 'Okul adı girildi (parametreleri yılda bir gözden geçirin)'], 'Ekonomik göstergeler (enflasyon, asgari ücret, (ÜFE + TÜFE) / 2), kayıt dönemleri ve indirim oranları, KDV, SGK ve vergi.'],
     ['2', 'Öğrenci', 'ogrenci', R.ogrToplam > 0 ? ['ok', `${nOg} / 9 sınıfta öğrenci var`] : ['no', 'Sınıf bazında öğrenci sayılarını girin'], 'Mevcut öğrenci, yenileme ve yeni kayıt, şube, indirimli ve muaf öğrenci sayıları.'],
     ['3', 'Norm Kadro', 'norm', R.plan.toplam.every((t) => Math.round(t * 1e6) / 1e6 === 40) ? ['ok', 'Tüm sınıflarda ders planı 40 saat'] : ['bad', 'Bazı sınıflarda ders planı 40 saat değil'], 'Okula özgü ders planı, okutan atamaları ve görev ölçütleri.'],
     ['4', 'Personel', 'personel', R.personelToplam.kisi > 0 ? ['ok', `${R.personelToplam.kisi} personel girildi`] : ['no', 'Personelleri girin'], 'Ad, personel sınıfı, görev, tür, ders saatleri ve mevcut net maaş. Norm kadro ve ders planları Ayrıntılar’dadır.'],
     ['5', 'İşletme Giderleri', 'ig', nIg > 0 ? ['ok', fg ? 'Fatura verisinden (tek sütun)' : `${nIg} kalemde tutar var`] : ['no', 'Program verisini yükleyin ya da giderleri girin'], 'Program verisi varsa yalnız kontrol edin; yoksa tutarları girin ya da Ayrıntılar › Mizan’a mizanı yapıştırın. Personel gideri buraya girilmez (Personel sayfasından gelir).'],
     ['6', 'Fiyatlar', 'fiyat', nIl > 0 ? ['ok', R.fiyatKurali === 'mebbis' ? 'Ücret esaslı (MEB tavanından)' : pk ? `Maliyet esaslı, tek paket – ${paketOzet}` : 'Maliyet esaslı, kademe bazında'] : ['no', 'Geçen yıl ilan edilen ücretleri girin (MEB tavanının dayanağı)'], 'Geçen yıl MEBBİS’e bildirilen ücretler girilir; program MEB tavanını hesaplar ve üst sınırı denetler. Kayıt dönemlerine göre ücret listesi de buradadır.'],
-    ['Özet', 'Kâr / zarar', 'sonuc', u === 0 ? ['ok', `${R.ozet.vok < 0 ? 'Zarar' : 'Kâr'} ${NF0.format(R.ozet.vok)} TL · kontroller TAMAM`] : ['bad', `${u} uyarı`], 'Gelir, gider, kâr / zarar; kalem bazında kâr; “şöyle olsaydı” denemeleri (maaş, öğrenci, ücret). Pano, Yönetim Özeti, Veli Ücret Listesi ve Nakit Akışı “Çıktılar”dadır.'],
+    ['Özet', 'Kâr / zarar', 'sonuc', R.zorunluEksik.length ? ['no', `Eksik veri: ${R.zorunluEksik.join(', ')}`] : u === 0 ? ['ok', `${R.ozet.vok < 0 ? 'Zarar' : 'Kâr'} ${NF0.format(R.ozet.vok)} TL · kontroller TAMAM`] : ['bad', `${u} uyarı`], 'Gelir, gider, kâr / zarar; kalem bazında kâr; “şöyle olsaydı” denemeleri (maaş, öğrenci, ücret). Pano, Yönetim Özeti, Veli Ücret Listesi ve Nakit Akışı “Çıktılar”dadır.'],
   ];
   const ay = [
     ['Fiyat Politikası (ayrıntı)', 'ucret', ['opt', 'Hesabın ayrıntısı; tek paket / kademe bazında kurallar'], 'Dağıtım anahtarları, maliyet havuzları, önerilen ücretler; eski fiyat kurallarıyla çalışan dosyaların ayarları.'],
@@ -100,10 +105,10 @@ RENDER.baslangic = function () {
   ];
   const mark = { ok: '✔', no: '◻', bad: '⚠', opt: '—' };
   const diger = digerCalismalar();
-  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${tahminHtml()}
+  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${asgariHtml()}${tahminHtml()}
 ${diger.length ? `<div class="msg i" id="depoMsg">Bu dosya <b>${esc((S.fatura && S.fatura.kurum) || S.meta.okul || 'bu')}</b> çalışmasını açtı. Bu tarayıcıda kayıtlı diğer çalışmalar: ${diger.map(esc).join(', ')} – her biri kendi kurumunun dosyasıyla açılır, birbirine karışmaz.</div>` : ''}
 <div class="card"><h2>${esc(S.meta.okul || 'Okul')} – ${R.V.yil}-${String(R.V.yil + 1).slice(2)} Eğitim-Öğretim Yılı</h2>
-<div class="msg ${u ? 'e' : 'i'}" style="font-size:15px;font-weight:600">${u ? `⚠ ${u} kontrol UYARI veriyor – Özet sayfasındaki Kontroller bölümüne bakın` : '✔ Tüm kontroller TAMAM'}</div>
+<div class="msg ${u ? 'e' : 'i'}" style="font-size:15px;font-weight:600">${R.zorunluEksik.length ? `Eksik veri: ${R.zorunluEksik.length} (${R.zorunluEksik.join(', ')}) – girilince kâr / zarar hesaplanır${u ? `; ${u} kontrol uyarısı var` : ''}` : u ? `⚠ ${u} kontrol UYARI veriyor – Özet sayfasındaki Kontroller bölümüne bakın` : '✔ Tüm kontroller TAMAM'}</div>${girisKontrolHtml()}
 <h3>Ana akış</h3>
 <div class="tw"><table class="chk"><thead><tr><th>Adım</th><th>Bölüm</th><th>Durum</th><th>Ne girilir / yapılır</th></tr></thead><tbody>
 ${st.map((s) => `<tr><td class="c"><b>${s[0]}</b></td><td><a class="lnk" data-go="${s[2]}">${s[1]} ▸</a></td><td class="st1 s-${s[3][0]}">${mark[s[3][0]]}  ${esc(s[3][1])}</td><td style="white-space:normal">${s[4]}</td></tr>`).join('')}
@@ -121,7 +126,7 @@ ${eksik.length ? `<ul class="eksik">${eksik.map((x) => `<li><a class="lnk" data-
 RENDER.pano = function () {
   const oz = R.ozet, g = oz.gosterge, m = R.motor;
   const cards = [['ÖĞRENCİ SAYISI', F(g.ogr, 'int'), ''], ['TOPLAM GELİR (TL)', F(oz.topGelir, 'int'), ''], ['TOPLAM GİDER (TL)', F(oz.topGider, 'int'), ''], ['VERGİ ÖNCESİ KÂR (TL)', F(oz.vok, 'int'), oz.vok < 0 ? 'neg' : ''],
-    ['KÂR / MALİYET ORANI', F(g.marjMaliyet, 'pct'), g.marjMaliyet < 0 ? 'neg' : ''], ['HEDEFE GÖRE FARK (TL)', F(oz.fark, 'int'), oz.fark < -0.5 ? 'neg' : ''], ['ORT. PAKET ARTIŞI', oz.tabloTop.paketArtis === '' ? '—' : F(oz.tabloTop.paketArtis, 'pct'), typeof oz.tabloTop.paketArtis === 'number' && oz.tabloTop.paketArtis < 0 ? 'neg' : ''], ['KONTROL DURUMU', oz.uyariSayisi ? `${oz.uyariSayisi} UYARI ⚠` : 'TAMAM ✔', oz.uyariSayisi ? 'neg' : 'good']];
+    ['KÂR / MALİYET ORANI', F(g.marjMaliyet, 'pct'), g.marjMaliyet < 0 ? 'neg' : ''], ['HEDEFE GÖRE FARK (TL)', F(oz.fark, 'int'), oz.fark < -0.5 ? 'neg' : ''], ['ORT. PAKET ARTIŞI', oz.tabloTop.paketArtis === '' ? '—' : F(oz.tabloTop.paketArtis, 'pct'), typeof oz.tabloTop.paketArtis === 'number' && oz.tabloTop.paketArtis < 0 ? 'neg' : ''], ['KONTROL DURUMU', oz.uyariSayisi ? `${oz.uyariSayisi} UYARI ⚠` : R.zorunluEksik.length ? 'EKSİK VERİ' : 'TAMAM ✔', oz.uyariSayisi ? 'neg' : R.zorunluEksik.length ? '' : 'good']];
   const cats = m.map((o) => o.A);
   const c1 = barChart({ title: 'Eğitim ücreti: geçen yıl · uygulanan · MEB tavanı', cats, series: [{ name: 'Geçen yıl eğitim ücreti', color: '#9BC2E6', vals: m.map((o) => o.J) }, { name: 'Uygulanan eğitim ücreti', color: '#1F4E79', vals: m.map((o) => o.R) }, { name: 'MEB tavanı', color: '#FFD966', vals: m.map((o) => o.K) }] });
   const c2 = barChart({ title: 'Ücret paketi bileşenleri (KDV dahil, TL)', cats, stacked: true, series: [{ name: 'Eğitim', color: '#1F4E79', vals: m.map((o) => o.R) }, { name: 'Etüt', color: '#9BC2E6', vals: m.map((o) => (o.E === 0 ? 0 : o.Y)) }, { name: 'Yemek', color: '#3A7D44', vals: m.map((o) => o.AO) }, { name: 'Kitap-Kırtasiye', color: '#FFD966', vals: m.map((o) => o.AW) }] });
@@ -183,13 +188,15 @@ RENDER.yonetim = function () {
 <div class="yon-2"><div><h3>Bütçe sonucu (TL)</h3><div class="tw"><table><tbody>${br('Net öğrenci geliri (indirim ve KDV sonrası)', oz.netOgr)}${br('Diğer gelirler', oz.diger)}${br('TOPLAM GELİR', oz.topGelir, true)}${br('Personel giderleri', oz.personel)}${br('Norm kadro açığı', oz.normAcik)}${br('Genel işletme giderleri', oz.isletme)}${br('TOPLAM GİDER', oz.topGider, true)}${br('VERGİ ÖNCESİ KÂR / ZARAR', oz.vok, true)}${br('Hedeflenen vergi öncesi kâr', oz.hedefVok)}${br('Hedefe göre fark', oz.fark)}</tbody></table></div>
 <h3>İndirimlerin gelire maliyeti (KDV hariç, TL)</h3><div class="tw"><table><thead><tr><th>İndirim</th><th>Vazgeçilen gelir</th><th>Net gelire oranı</th></tr></thead><tbody>${indTbl || '<tr><td colspan="3">İndirim girilmemiş</td></tr>'}</tbody></table></div><p class="sub" style="margin:4px 0 0">Her satır, o indirim hiç uygulanmasaydı aynı ücretlerle elde edilecek ek gelirdir. İndirimler birbirini etkilediği için satırların toplamı toplam indirim tutarından farklıdır.</p></div>
 <div><h3>Riskler ve dikkat edilecekler</h3><ul class="yon-r">${risk.map((x) => `<li>${x}</li>`).join('')}</ul><h3>Ders planı</h3><p class="sub" style="margin:0">${plan}</p></div></div>
-<p class="sub yon-f">Efektif indirim oranı ${F(g.efektifIndirim, 'pct')} · Öğrenci başı toplam maliyet ${F(g.ogrMaliyet, 'int')} TL · Tahmini değerler (asgari ücret, vergi dilimleri, ÜFE-TÜFE ortalaması) resmî değerler açıklanınca güncellenmelidir.</p></div>`;
+<p class="sub yon-f">Efektif indirim oranı ${F(g.efektifIndirim, 'pct')} · Öğrenci başı toplam maliyet ${F(g.ogrMaliyet, 'int')} TL · Tahmini değerler (sonraki yılın asgari ücreti, vergi dilimleri, ÜFE-TÜFE ortalaması) resmî değerler açıklanınca güncellenmelidir.</p></div>`;
 };
 
 // ---------------------------------------------------------------- Özet
 function trOz(t, i) { return `<tr><td class="l">${esc(t.sinif)}</td>${td(F(t.ogr, 'int'))}${td(F(t.sube, 'int'))}${td(F(t.gecenYil, 'z'))}${td(F(t.tavan, 'z'))}${td(F(t.gerekli, 'int'))}${td('<b>' + F(t.uygulanan, 'int') + '</b>')}${td(F(t.artis, 'pct'))}<td class="c${String(t.durum).indexOf('TAVAN') >= 0 ? ' amber' : ''}">${esc(t.durum)}</td>${td(F(t.etut, 'z'))}${td(F(t.takviye, 'z'))}${td(F(t.yemek, 'z'))}${td(F(t.kitap, 'z'))}${td('<b>' + F(t.paket, 'int') + '</b>')}${td(F(t.paketArtis, 'pct'))}</tr>`; }
 // Tek kâr oranı (karar 09.12.2026): tek paket kipinde Varsayımlar'da yalnız okul geneli hedef kâr oranı; kalem oranları ve diğer gelir payı gizli
 RENDER.varsayim = function () {
+  const vs = $('#vukSinirNot'), fv = S.fatura && S.fatura.vukSinir, y26 = R.ig.top.y26;
+  if (vs) vs.textContent = fv ? (Math.abs(E.N(y26.sinir) - fv.sinir) >= 1 ? `Okulist Analiz’deki sınır ${fmt(fv.sinir, 'int')} TL (${fv.yil}); buradaki farklı. İkisi aynı olmalıdır.` : `Okulist Analiz’deki sınır (${fv.yil}). Boş bırakılırsa o kullanılır.`) : 'Boşsa sınır aranmaz. 260 / 264 planlanan alımında kullanılır.';
   const pk = S.params.fiyatKurali !== 'kademe';
   $$('#v-varsayim .kalem-marj').forEach((el) => { el.style.display = pk ? 'none' : ''; });
   const et = $('#hedefMarjEt'); if (et) et.textContent = pk ? 'Hedef kâr oranı – okul geneli, bütün kalemler (toplam gider üzerine; diğer gelirlerin tamamı sayılır)' : 'Hedef kâr marjı – eğitim ve takviye ders (toplam maliyet üzerine)';
@@ -231,11 +238,11 @@ ${ogrFaturaHtml()}</div>
 <div class="grid2">
 <div class="card"><h2>Bütçe sonucu (uygulanan ücretlerle, KDV hariç)</h2><div class="tw"><table><thead><tr><th>Kalem</th><th>Tutar (TL)</th><th>Öğrenci başı</th></tr></thead><tbody>
 ${brow('Brüt öğrenci geliri – liste fiyatıyla (KDV dahil)', oz.brut)}${brow('İndirimler (erken kayıt, sadakat, kardeş, burs, personel çocuğu, peşin, muaf)', oz.indirim)}${brow('Hesaplanan KDV (−)', oz.kdv)}${brow('NET ÖĞRENCİ GELİRİ', oz.netOgr, 'tot')}${brow('Diğer gelirler (yaz okulu, kıyafet, servis, vade geliri vb.)', oz.diger)}${brow('TOPLAM GELİR', oz.topGelir, 'tot')}
-<tr class="sec"><td colspan="3">GİDERLER</td></tr>${brow('Personel giderleri (bordro, isim bazında)', oz.personel)}${brow('Norm kadro açığı (planlanan ilave)', oz.normAcik)}${brow('Genel işletme giderleri (sabit kıymet alımları ve Diğer Giderler dahil)', oz.isletme)}${brow('TOPLAM GİDER', oz.topGider, 'tot')}
+<tr class="sec"><td colspan="3">GİDERLER</td></tr>${brow('Personel giderleri (bordro, isim bazında)', oz.personel)}${brow('Norm kadro açığı (planlanan ilave)', oz.normAcik)}${brow(`Genel işletme giderleri (sabit kıymet alımları${R.ig.top.t26 > 0 ? ', 260 / 264 amortismanı' : ''} ve Diğer Giderler dahil)`, oz.isletme)}${brow('TOPLAM GİDER', oz.topGider, 'tot')}
 ${brow('VERGİ ÖNCESİ KÂR / ZARAR', oz.vok, 'tot')}${brow('Hedeflenen vergi öncesi kâr (marjlar + mahsup edilmeyen diğer gelir)', oz.hedefVok)}<tr><td>Hedefe göre fark (− = MEB tavanı / karar nedeniyle açık)</td><td class="n ${oz.fark < -0.5 ? 'redc' : ''}">${F(oz.fark, 'int')}</td>${td(F(oz.perOgr(oz.fark), 'int'))}</tr>${kvSatirlari()}${brow('Kurumlar vergisi (−)', oz.kv)}${brow('VERGİ SONRASI KÂR / ZARAR', oz.vsk, 'tot')}</tbody></table></div></div>
 <div class="card"><h2>Göstergeler</h2><div class="tw"><table><tbody>
 <tr><td>Öğrenci sayısı</td>${td(F(g.ogr, 'int'))}</tr><tr><td>Şube sayısı / şube başı öğrenci</td>${td(F(g.sube, 'int') + ' / ' + F(g.subeBasi, 'd1'))}</tr><tr><td>Personel sayısı / öğretmen sayısı (Eğitim grubu)</td>${td(F(g.personel, 'int') + ' / ' + F(g.ogretmen, 'int'))}</tr><tr><td>Öğretmen başına öğrenci</td>${td(F(g.ogretmenBasi, 'd1'))}</tr><tr><td>Personel gideri / toplam gelir</td>${td(F(g.personelGelir, 'pct'))}</tr><tr><td>Öğrenci başı toplam maliyet (KDV hariç)</td>${td(F(g.ogrMaliyet, 'int'))}</tr><tr><td>Vergi öncesi kâr marjı: gelire göre / maliyete göre (hedef marjla aynı tanım)</td>${td(F(g.marj, 'pct') + ' / ' + F(g.marjMaliyet, 'pct'))}</tr><tr><td>Hedeflenen kâr / toplam gider (maliyete göre hedef oranı)</td>${td(F(g.hedefOran, 'pct'))}</tr><tr><td>Efektif indirim oranı</td>${td(F(g.efektifIndirim, 'pct'))}</tr><tr><td>MEB tavanı nedeniyle sınırlanan sınıf × kalem</td>${td(F(g.tavanSinirli, 'int'))}</tr><tr><td>Etüt alan / takviye ders alan öğrenci</td>${td(F(g.etutAlan, 'int') + ' / ' + F(g.takviyeAlan, 'int'))}</tr><tr><td>Norm kadro – eksik kişi (şube / öğrenci / sabit ölçütlü)</td>${td(F(g.normEksik, 'int'))}</tr><tr><td>Norm kadro – açık / fazla haftalık ders saati (branş)</td>${td(F(g.normAcikSaat, 'int') + ' / ' + F(g.normFazlaSaat, 'int'))}</tr><tr><td>Norm kadro açığının yıllık maliyeti</td>${td(F(oz.normAcik, 'int'))}</tr><tr><td>Eğitim / idari / destek personeli sayısı</td>${td(F(g.egitimPersonel, 'int') + ' / ' + F(g.idariPersonel, 'int') + ' / ' + F(g.destekPersonel, 'int'))}</tr></tbody></table></div></div></div>
-<div class="card"><h2>Kontroller – tümü TAMAM olmalıdır</h2><div class="tw"><table><thead><tr><th>Kontrol</th><th>Değer</th><th>Durum</th></tr></thead><tbody>
+<div class="card"><h2>Kontroller – tümü TAMAM olmalıdır</h2>${girisKontrolHtml()}<div class="tw"><table><thead><tr><th>Kontrol</th><th>Değer</th><th>Durum</th></tr></thead><tbody>
 ${oz.kontrol.map((k) => `<tr><td style="white-space:normal">${esc(k.ad)}</td>${td(F(k.v, 'int'))}<td class="c ${k.ok ? 's-ok' : 's-bad'}"><b>${k.ok ? 'TAMAM' : 'UYARI'}</b></td></tr>`).join('')}
 <tr><td style="white-space:normal">Nakit açığı: en düşük kümülatif nakit (ay sonu) – bilgi, uyarı sayısına girmez (<a class="lnk" data-go="nakit">Nakit Akışı</a>)</td>${td(F(R.nakit.bilgi.enDusuk, 'int'))}<td class="c"><b>${R.nakit.bilgi.enDusuk < 0 ? 'BİLGİ: ' + esc(R.nakit.bilgi.enDusukAy) : 'TAMAM'}</b></td></tr>
 <tr class="tot"><td>UYARI sayısı</td>${td(F(oz.uyariSayisi, 'int'))}<td></td></tr></tbody></table></div></div>`;
@@ -565,7 +572,7 @@ function planVerisi(S0, R0) {
     personel: { tutar: r2(R0.personelGider), aylik: ay.map((m) => r2(bs(m + 9))), kisi: R0.personelToplam.kisi },
     // kurumun görev / branş adları: Okulist Analiz programı meslek kodu → görev eşlemesinde bu listeyi de seçenek olarak sunar
     gorevler: S0.norm.gorevler.filter((g) => !E.blank(g.ad)).map((g) => String(g.ad).trim()),
-    normAcik: r2(R0.ozet.normAcik), digerGider: r2(R0.ig.top.diger),
+    normAcik: r2(R0.ozet.normAcik), digerGider: r2(R0.ig.top.diger), ...(R0.ig.top.t26 > 0 ? { amortisman26: r2(R0.ig.top.t26) } : {}),
     // norm kadro açığı kişi ve haftalık saat olarak (ders programı modülünde ders programıyla karşılaştırılır)
     norm: { eksik: r2((R0.ozet.gosterge || {}).normEksik || 0), acikSaat: r2((R0.ozet.gosterge || {}).normAcikSaat || 0),
       fazlaSaat: r2((R0.ozet.gosterge || {}).normFazlaSaat || 0) },
@@ -677,6 +684,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   const mizanProg = PROGRAM_MIZAN || (S.fatura && Array.isArray(S.fatura.mizan) ? S.fatura.mizan : null); PROGRAM_MIZAN = null;
   S.fatura = { kimlik: F.kimlik || null, kurum: F.kurum || null, butceYili: F.butceYili || null, olusturma: F.olusturma || null, yuklenme: new Date().toISOString().slice(0, 10), satis: F.satis || null, gider, personel,
     mizan: mizanProg,     // programın son mizanı (“Programın mizanına dön” için; karar 14.12.2026)
+    vukSinir: F.vukSinir && E.N(F.vukSinir.sinir) > 0 ? { yil: E.N(F.vukSinir.yil), sinir: E.N(F.vukSinir.sinir) } : null,   // demirbaş sınırı (Okulist Analiz'in tablosu)
     ufeTufe: ufeTufeGecerli(F.ufeTufe) ? F.ufeTufe : null };   // son açıklanan ÜFE / TÜFE on iki aylık ortalamaları (BTSO; yalnız öneri)
   if (personel) {    // beyannamede olup planda olmayan kişiler boş satırlara eklenir (bir kez; silinen yeniden eklenmez)
     // Aynı kısaltmaya düşen kişiler AYRI satırlar olarak eklenir (brüt ücretleri bellidir); adı boş kayıt eklenmez; satır yetmezse
@@ -745,6 +753,7 @@ function dagilimDurum(i) {
   const x = S.dagilim[i]; if (!x || E.blank(x.kod)) return ['', ''];
   const t = x.a.reduce((s, v) => s + E.N(v), 0), es = R.nakit.kod.some((c) => c.kod === String(x.kod));
   if (String(x.kod).trim() === '391') return [tutarYazi(t), 'Satış KDV’si'];
+  if (/^26[04]/.test(String(x.kod).trim())) return [tutarYazi(t), 'Yatırım (260 / 264)'];
   return [tutarYazi(t), es ? 'Eşleşti' : 'Eşleşmedi'];
 }
 function viewDagilim() {
@@ -762,12 +771,13 @@ RENDER.dagilim = function () {
 
 // ---------------------------------------------------------------- Nakit Akışı
 const NAKIT_SATIR = [['b', 'GİRİŞLER'], ['pesin', 'Peşin tahsilat (KDV hariç)'], ['taksit', 'Taksit tahsilatı (KDV hariç)'], ['satisKdv', 'Tahsil edilen satış KDV’si'], ['digerGelir', 'Diğer gelirler (yıllık ÷ 12)'], ['giris', 'TOPLAM GİRİŞ', 'tot'],
-  ['b', 'ÇIKIŞLAR'], ['net', 'Personel net ödemeleri'], ['sgk', 'SGK primleri (işçi + işveren; önceki ay)'], ['muhtasar', 'Muhtasar (gelir vergisi + damga; önceki ay)'], ['norm', 'Norm kadro açığı'], ['g740', '740 Hizmet üretim giderleri'], ['g760', '760 Pazarlama, satış ve dağıtım'], ['g770', '770 Genel yönetim'], ['g780', '780 Finansman'], ['g25', '253–255 Sabit kıymet alımları'], ['digerGider', 'Diğer Giderler (faturasız)'], ['alisKdv', 'Alış KDV’si'], ['kdvOdeme', 'KDV ödemesi (önceki ayın ödenecek KDV’si)'], ['cikis', 'TOPLAM ÇIKIŞ', 'tot'],
+  ['b', 'ÇIKIŞLAR'], ['net', 'Personel net ödemeleri'], ['sgk', 'SGK primleri (işçi + işveren; önceki ay)'], ['muhtasar', 'Muhtasar (gelir vergisi + damga; önceki ay)'], ['norm', 'Norm kadro açığı'], ['g740', '740 Hizmet üretim giderleri'], ['g760', '760 Pazarlama, satış ve dağıtım'], ['g770', '770 Genel yönetim'], ['g780', '780 Finansman'], ['g25', '253–255 Sabit kıymet alımları'], ['g26', '260 / 264 Yatırım (planlanan alım)'], ['digerGider', 'Diğer Giderler (faturasız)'], ['alisKdv', 'Alış KDV’si'], ['kdvOdeme', 'KDV ödemesi (önceki ayın ödenecek KDV’si)'], ['cikis', 'TOPLAM ÇIKIŞ', 'tot'],
   ['netAkis', 'NET NAKİT AKIŞI', 'tot'], ['donemBasi', 'Ay başı nakit'], ['kumulatif', 'KÜMÜLATİF NAKİT (ay sonu)', 'tot kum'],
   ['b', 'KDV DURUMU'], ['kdvSatis', 'Hesaplanan satış KDV’si (fatura ayında)'], ['kdvAlis', 'Alış KDV’si'], ['kdvDevIn', 'Önceki aydan devreden KDV'], ['kdvOdenecek', 'Ay sonu: ödenecek KDV'], ['kdvDevOut', 'Ay sonu: devreden KDV']];
+const nakitSatirlari = () => NAKIT_SATIR.filter(([k]) => k !== 'g26' || R.nakit.toplam.g26 > 0);
 RENDER.nakit = function () {
   const n = R.nakit, b = n.bilgi, Z = (v) => (v === null || v === undefined ? '' : F(v, 'neg'));
-  const rows = NAKIT_SATIR.map(([k, lab, cls]) => (k === 'b' ? `<tr class="sec"><td colspan="14">${lab}</td></tr>`
+  const rows = nakitSatirlari().map(([k, lab, cls]) => (k === 'b' ? `<tr class="sec"><td colspan="14">${lab}</td></tr>`
     : `<tr class="${cls || ''}"><td>${lab}</td>${n.satir[k].map((v) => `<td class="n${(k === 'kumulatif' && v < -0.5) ? ' redc' : ''}">${Z(v)}</td>`).join('')}<td class="n"><b>${Z(n.toplam[k])}</b></td></tr>`)).join('');
   const ch = barChart({ title: 'Aylık net nakit akışı ve kümülatif nakit (TL)', cats: n.aylar.map((a) => a.slice(0, 3) + a.slice(-2)), series: [{ name: 'Net nakit akışı', color: '#9BC2E6', vals: n.satir.netAkis }, { name: 'Kümülatif nakit', color: '#1F4E79', vals: n.satir.kumulatif }], h: 280 });
   $('#v-nakit').innerHTML = `<div class="card"><h2>Aylık nakit akışı – ${R.V.yil}-${String(R.V.yil + 1).slice(2)} (Eylül–Ağustos)</h2>
@@ -841,6 +851,12 @@ function yearRollover(S0, R0) {
   if (S0.params.ekTakvim === 'enflasyon') n.personel.forEach((p) => { if (!E.blank(p.ad) && E.N(p.ozelEkDers) > 0) p.ozelEkDers = ozelAralik(E.N(p.ozelEkDers)); });   // 09.12.2026
   // gider tutarları taşınmaz: yeni yılın giderleri Okulist Analiz verisinden (ya da mizandan) gelir; dağıtım anahtarı, ücret kalemi ve değişken pay kalır
   n.ig = n.ig.map((r) => (r.tip === 'veri' ? Object.assign({}, r, { c: null, d: null, e: null, da: null, ea: null, enf: null, karar: null }) : r));
+  // 260 / 264: süren alımların amortismanı önceki yıllara, planlanan alım yeni yılın “bu yılki alım”ına geçer
+  const y26 = R0.ig.top.y26;
+  P.amort26Onceki = Math.round((y26.onceki + y26.satir.reduce((t, x) => t + (x.omur > 2 ? x.amortAlim : 0), 0)) * 100) / 100 || null;
+  y26.satir.forEach((x) => { P['alim' + x.kod] = x.plan > 0 && !x.altinda ? x.plan : null; P['plan' + x.kod] = null; });
+  if (!E.blank(S0.params.omur264) || !E.blank(S0.params.kalanKira264)) P.omur264 = y26.satir[1].omurPlan;
+  P.kalanKira264 = null; P.planAy26 = null; P.vukSinir = null;
   P.digerGider = (S0.params.digerGider || []).map((d) => ({ ad: d.ad, tutar: null }));   // her yıl yeniden girilir (adlar kalır)
   P.digerGelir = (S0.params.digerGelir || []).map((d) => ({ ad: d.ad, adet: null, fiyat: null, gAdet: null, gFiyat: null, gDonem: null, gYilFarki: null }));   // diğer gelir de her yıl yeniden (faturadan) girilir
   n.fatura = null;
@@ -921,8 +937,11 @@ const ACT = {
     location.reload();
   },
   'tahmin-uygula'() { tahminFarklari().forEach(([k]) => { S.params[k] = DEFAULTS.params[k]; }); buildAll(); touch(); },
+  'asgari-uygula'() { const k = asgariAlan(); if (k) S.params[k] = acikAsgari().net; buildAll(); touch(); },
+  'asgari-kapat'() { S.ui = S.ui || {}; S.ui.asgariKapat = true; buildAll(); touch(); },
   'tahmin-kapat'() { S.ui = S.ui || {}; S.ui.tahminKapat = true; buildAll(); touch(); },
   'ufe-uygula'() { const u = S.fatura && S.fatura.ufeTufe; if (!ufeTufeGecerli(u)) return; S.params.tefeTufe = Math.round(E.N(u.ortalama) * 100) / 10000; buildAll(); touch(); },
+  'kat-26'() { ['260', '264'].forEach((k) => { if (ONERI26(k) > 0) S.params['alim' + k] = ONERI26(k); }); buildAll(); touch(); },
   'enf-oneri'() { const fg = S.fatura && S.fatura.gider; if (!fg || fg.kurumBuyume === null || fg.kurumBuyume === undefined) return; S.params.enflasyon = Math.round(E.N(fg.kurumBuyume) * 10000) / 10000; buildAll(); touch(); },
   sample() { if (confirm('Örnek okul verisi şu anki verilerinizin YERİNE yüklenecek; bu geri alınamaz. Önce “Yedek al” ile yedek almanız önerilir. Yine de yüklensin mi?')) { loadObj(clone(SAMPLE)); } },
   'depo-oku'() { DEPO_KAPALI = true; clearTimeout(SAVE_T); location.reload(); },
@@ -944,7 +963,7 @@ const ACT = {
       ['Sınıf'].concat(...S.params.donem.map((d, i) => [`${i + 1}. dönem (${donemAralik(i)}; indirim %${(E.N(d.indirim) * 100).toLocaleString('tr-TR')}) Eğitim + Etüt`, `${i + 1}. dönem Paket`]))])
     .concat(donemFiyatlari().map((r) => [r.sinif].concat(...r.donem.map((x) => [Math.round(x.egEt * 100) / 100, Math.round(x.paket * 100) / 100]))))), 'text/csv'); },
   'dagilim-clear'() { if (confirm('Aylık Dağılım tablosundaki tüm satırlar silinecek.')) { S.dagilim = S.dagilim.map(DAGILIM_BOS); $$('[data-g="ad"]').forEach((el) => { el.value = ''; }); touch(); } },
-  'csv-nakit'() { const n = R.nakit; download(`Nakit_Akisi_${stamp()}.csv`, csv([['Kalem'].concat(n.aylar, ['Toplam'])].concat(NAKIT_SATIR.filter((x) => x[0] !== 'b').map(([k, lab]) => [lab].concat(n.satir[k].map((v) => Math.round(v)), [n.toplam[k] === null ? '' : Math.round(n.toplam[k])])))), 'text/csv'); },
+  'csv-nakit'() { const n = R.nakit; download(`Nakit_Akisi_${stamp()}.csv`, csv([['Kalem'].concat(n.aylar, ['Toplam'])].concat(nakitSatirlari().filter((x) => x[0] !== 'b').map(([k, lab]) => [lab].concat(n.satir[k].map((v) => Math.round(v)), [n.toplam[k] === null ? '' : Math.round(n.toplam[k])])))), 'text/csv'); },
   'mizan-geri': mizanGeri,
   'mizan-programa-don'() { mizanProgramaDon(); },
   'mizan-clear'() {
@@ -1047,6 +1066,7 @@ ACT['ogr-basit'] = () => {
   if (S.ui.ogrMod === 'basit') return;
   S.basit = basitFromDetail(S); S.ui.ogrMod = 'basit'; $('#v-ogrenci').innerHTML = viewOgr(); touch();
 };
+ACT['uc-onay'] = (el) => { const y = el.dataset.yol; S.ui.ucOnay = Object.assign({}, S.ui.ucOnay, { [y]: gp(S, y) }); touch(); };   // “Doğru”: değer değişmedikçe yeniden sorulmaz
 ACT['ogr-ayrinti'] = () => { if (S.ui.ogrMod === 'ayrinti') return; S.ui.ogrMod = 'ayrinti'; $('#v-ogrenci').innerHTML = viewOgr(); touch(); };
 const persDagit = (tum) => {
   if (tum && !confirm('Tüm öğretmenlerin ders saatleri (maaşa dahil + ek ders) ders planına göre yeniden dağıtılacak ve mevcut değerlerin üzerine yazılacak. Devam edilsin mi?')) return;
@@ -1183,8 +1203,8 @@ function init() {
     try { if (!S.fatura || S.fatura.kimlik !== FV.kimlik) { FATURA_MSG = faturaUygula(FV); S = normalize(S); } }
     catch (x) { FATURA_MSG = { hata: true, metin: 'Gömülü program verisi okunamadı: ' + esc(x.message) }; }
   }
-  $('#nav').innerHTML = `<div class="brand">Kayıt Ücreti Planlama<small id="ttl"></small></div>` + NAV.map((n) => (n[0] === 'g' ? `<div class="grp">${n[1]}</div>` : `<a data-v="${n[0]}"><span class="ic">${n[2]}</span>${n[1]}<span class="bd" style="display:none"></span></a>`)).join('') + `<div class="foot"><span id="savest">Henüz kaydedilmedi</span><br>Verileriniz yalnızca bu tarayıcıda saklanır.</div>`;
-  $$('#nav a').forEach((a) => a.addEventListener('click', () => go(a.dataset.v)));
+  $('#nav').innerHTML = `<div class="brand">Kayıt Ücreti Planlama<small id="ttl"></small></div>` + NAV.map((n) => (n[0] === 'g' ? `<div class="grp">${n[1]}</div>` : `<a href="#${n[0]}" data-v="${n[0]}"><span class="ic">${n[2]}</span>${n[1]}<span class="bd" style="display:none"></span></a>`)).join('') + `<div class="foot"><span id="savest">Henüz kaydedilmedi</span><br>Verileriniz yalnızca bu tarayıcıda saklanır.</div>`;
+  $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); go(a.dataset.v); }));
   nkNavSadelestir();
   // yardım metnindeki {Y-1} / {Y} / {Y+1} / {D-1} / {D} çalışmanın bütçe yılıyla yazılır (açık yıl etiketleri, karar 09.12.2026)
   $('#v-yardim').innerHTML = HELP_HTML.replace(/\{([YD])([+-]\d)?\}/g, (m, t, k) => (t === 'Y' ? YIL(Number(k || 0)) : DONEM(Number(k || 0))));

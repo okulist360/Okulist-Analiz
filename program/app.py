@@ -42,7 +42,8 @@ if not getattr(st.data_editor, "_bos_yer_tutucu", False):
                 a = (_veri, *a[1:])
             else:
                 k["data"] = _veri
-        return _asil_data_editor(*a, **k)
+        k, _sinirlar = arayuz.tablo_tarih_sinirlari(k)          # V.1.2 (E3): tablodaki tarih sütunları da ortak tarih denetiminden geçer
+        return arayuz.tablo_tarih_denetle(_asil_data_editor(*a, **k), _sinirlar, k)
 
     _data_editor._bos_yer_tutucu = True
     st.data_editor = _data_editor
@@ -107,6 +108,7 @@ import fatura_gorunum
 import fatura_parser
 import secici
 import gorunum
+import okul_yili
 import tema
 import gruplama as g
 import ikaz
@@ -129,6 +131,7 @@ import guncelleme as gn
 kme = bolumler.yukle("kayit_menu")           # ücretli menü iskeleti ve rol adları
 ykt = bolumler.yukle("yardim_kayit")         # kayıt / eğitim / ürün kılavuz metinleri
 mhs = bolumler.yukle("muhasebe_sayfa")       # Fatura muhasebe dökümü (muhasebe bölümü; 15.12.2026)
+ysr = bolumler.yukle("yil_seridi")           # Okul Yılı görünümünün yıl şeridi (kayıt bölümünün dört sayfasında)
 zms = bolumler.yukle("zimmet_sayfa")         # Sabit kıymet › Zimmet (zimmet bölümü, Kayıt ve üstü; kullanılabilirlik 3.1)
 import muhtasar
 import kurlar
@@ -165,7 +168,7 @@ def _yarim_kurulum_ilk_acilis():
         return yarim, False
     if not vt.DB_YOLU.exists():
         return yarim, True
-    _t = os.environ.get("MAB_ERISIM_TESTI")
+    _t = modul.sinama("MAB_ERISIM_TESTI")
     yerel = (_t == "yerel") if _t in ("yerel", "uzak") else getattr(st.context, "ip_address", None) in (None, "127.0.0.1", "::1", "localhost")
     try:
         c = gn.salt_okunur_baglan(vt.DB_YOLU)
@@ -273,6 +276,19 @@ st.markdown(f"""<style>
 {gorunum.TEMA_CSS}
 {arayuz.CSS}
 </style>""", unsafe_allow_html=True)
+# Yazdırma (V.1.2, R-38): Ctrl+P'de menü, üst çubuk, düğmeler ve arka plan basılmaz; listenin tamamı için Excel'e yönlendiren not basılır
+# (tablo kutusu yalnız ekranda görünen satırları çizer, yazdırma kuralı bunu değiştiremez).
+st.html("""<style>@media print {
+ [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stExpandSidebarButton"], [data-testid="stHeader"], [data-testid="stToolbar"],
+ [data-testid="stStatusWidget"], [data-testid="stButton"], [data-testid="stDownloadButton"], [data-testid="stFileUploader"] { display: none !important; }
+ html, body, .stApp, .stApp::before, .stApp::after, [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
+  background: #fff !important; background-image: none !important; box-shadow: none !important; }
+ .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { position: static !important; height: auto !important; overflow: visible !important; }
+ [data-testid="stMainBlockContainer"] { max-width: none !important; padding: 0 !important; }
+ [data-testid="stMainBlockContainer"]::before { content: "Tabloların yalnız ekranda görünen satırları basılır. Listenin tamamı için ekrandaki Excel ya da yazdırılacak sayfa düğmesini kullanın.";
+  display: block; font-size: 9pt; color: #333; margin-bottom: 8pt; }
+ [data-testid="stDataFrame"], [data-testid="stMetric"], [data-testid="stVegaLiteChart"] { break-inside: avoid; }
+}</style>""")
 # Telefon (istek 27.11.2026):
 # (1) Dar ekranda menüden bir sayfa seçilince menü kendiliğinden kapanır (yoksa sayfanın üstünde açık kalıyordu).
 # (2) iPhone / iPad: Safari, küçük yazılı bir giriş kutusuna dokunulunca sayfayı kendiliğinden büyütüp öyle bırakıyordu (ilk
@@ -369,11 +385,12 @@ KISAYOL_JS = """<script>
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey) {
       var f = a && a.closest ? a.closest('[data-testid="stForm"]') : null, hedef = null;
       if (f) hedef = Array.prototype.find.call(f.querySelectorAll('[data-testid^="stBaseButton-primary"], [data-testid="stBaseButton-secondaryFormSubmit"]'), gorunur);
+      if (!f && !yaziKutusu(a)) return;     // V.1.2 (R-11): imleç yazı kutusunda değilken ana düğmeye basılmaz
       if (!hedef) {
         var p = Array.prototype.filter.call(anaAlan().querySelectorAll('[data-testid="stBaseButton-primary"]'), gorunur);
         if (p.length === 1) hedef = p[0];
       }
-      if (!hedef) return;
+      if (!hedef || hedef.closest('[class*="st-key-onay-"],[class*="st-key-sf_onayla"],[class*="st-key-sfd_onayla"],[class*="st-key-dgo-"],[class*="st-key-lc_uret"]')) return;     // sözleşme onayı ve Luca dosyası: yalnız tıklanarak
       e.preventDefault();
       if (a && a.blur) a.blur();
       setTimeout(function () { tikla(hedef); }, 350);
@@ -1848,6 +1865,8 @@ def sabit_onay_listesi(con, surum, f):
                     f"kaynak: {vo.KAYNAK}): program ürün adından listenin kalemini önerir, emin değilse boş bırakır. Özel maliyette kira süresi "
                     "girilirse o süre, girilmezse listedeki 5 yıl (56); haklarda sözleşme süresi, süresizse 15 yıl (55). Süre kutusu her zaman "
                     "önce gelir.")
+    if st.session_state.get("sk_ileti"):
+        st.success(st.session_state.pop("sk_ileti"))
     if not bek.empty:
         tablo = pd.DataFrame({"Tarih": bek["tarih"].map(gun_ay_yil).tolist(), "Şube": bek["birim"].tolist(), "Fatura No": bek["fatura_no"].tolist(),
                               "Firma": bek["firma"].tolist(), "Mal / Hizmet": bek["mal_adi"].tolist(), "Grup": bek["grup"].tolist(),
@@ -1856,7 +1875,9 @@ def sabit_onay_listesi(con, surum, f):
                               "Önerilen VUK kalemi": bek["kalem_oneri"].map(vo.etiket).tolist()})
         if "kilit" in bek and (bek["kilit"] != "").any():        # sınama F-31: Luca'ya aktarılmış / kapalı aydaki fatura
             tablo["Durum"] = ["Luca'ya aktarıldı" if k_.startswith("Bu fatura Luca") else "Kapalı ay" if k_ else "" for k_ in bek["kilit"]]
-        sec = st.dataframe(tablo, hide_index=True, width="stretch", key="sk_onay", on_select="rerun", selection_mode="multi-row",
+        sec = st.dataframe(tablo, hide_index=True, width="stretch", on_select="rerun", selection_mode="multi-row",
+                           # V.1.2 (R-12): karardan sonra seçim sıfırlanır; kalan satırlara kaymaz
+                           key="sk_onay|" + hashlib.md5("|".join(f"{a_}:{b_}" for a_, b_ in zip(bek["fatura_uuid"], bek["sira"])).encode()).hexdigest()[:10],
                            column_config={c: PARA for c in ("Birim Maliyet (TL)", "Tutar (TL)", "VUK Sınırı")})
         secili = [bek.iloc[i] for i in (sec.selection.rows if sec else [])]
         c1, c2, c3 = st.columns([3, 1, 2])
@@ -1898,6 +1919,7 @@ def sabit_onay_listesi(con, surum, f):
             except ValueError as e:
                 st.error(str(e))
             else:
+                st.session_state["sk_ileti"] = f"{len(secili)} satırın kararı kaydedildi: {demirbas.KARAR_ADI.get(karar, karar)}."
                 st.rerun()
     if not verilen.empty:
         with st.expander(f"Verilen kararlar ({len(verilen)})"):
@@ -2102,8 +2124,8 @@ def sayfa_ikazlar(con, surum, durum, f):
         return
     k1, k2, k3 = st.columns([2, 2, 2])
     turler = k1.multiselect("Tür", list(ikaz.TURLER.values()), placeholder="Hepsi")
-    siddetler = k2.multiselect("Şiddet", list(ikaz.SIDDET_ADI.values()), placeholder="Hepsi",
-                               default=[ikaz.SIDDET_ADI[ikaz.KIRMIZI], ikaz.SIDDET_ADI[ikaz.TURUNCU]])
+    st.session_state.setdefault("ikaz_siddet", [ikaz.SIDDET_ADI[ikaz.KIRMIZI], ikaz.SIDDET_ADI[ikaz.TURUNCU]])
+    siddetler = k2.multiselect("Şiddet", list(ikaz.SIDDET_ADI.values()), placeholder="Hepsi", key="ikaz_siddet")
     durumlar = k3.multiselect("Durum", ["Açık", "İncelendi, makul", "İncelendi, sorunlu"],
                               default=["Açık"], placeholder="Hepsi")
     g_t = tablo.copy()
@@ -2121,12 +2143,20 @@ def sayfa_ikazlar(con, surum, durum, f):
               ("🟨 Düşük", int(sayac.get(ikaz.SARI, 0)))])
     st.caption(f"Gösterilen: {len(g_t)} ikaz.", help="Türlere göre: " + " · ".join(
         f"{ikaz.TURLER[t]} {n}" for t, n in tablo.groupby("tur").size().items()))
+    # U4: menüdeki, ana sayfadaki ve buradaki “açık ikaz” sayısı aynı ölçüyle (yüksek + orta); düşükler sayısıyla söylenir
+    _dusuk = int(((tablo["siddet"] == ikaz.SARI) & (tablo["durum"] == "Açık")).sum())
+    if _dusuk and siddetler and ikaz.SIDDET_ADI[ikaz.SARI] not in siddetler:
+        st.button(f"{_dusuk} düşük ikaz gizli – göster", key="ikaz_dusuk_goster", type="tertiary",
+                  on_click=lambda: st.session_state.update(ikaz_siddet=list(ikaz.SIDDET_ADI.values())))
 
     _it, _id = ikaz.tarih_donem(g_t["tarih"])      # 15.12.2026: gün → tarih sütunu (04.09.2025, kronolojik), dönem → metin
     gosterim = g_t.assign(usd=ikaz.usd_yuvarla(g_t["usd"]), Tarih=_it.values, Dönem=_id.values).rename(columns={
         "birim": "Şube", "baslik": "İkaz", "usd": "Tutar (USD)",
         "durum": "Durum"})[["Şiddet", "Tür", "Şube", "İkaz", "Tarih", "Dönem", "Tutar (USD)", "Durum"]]
-    secim = st.dataframe(gosterim, hide_index=True, width="stretch", height=420, on_select="rerun",
+    if g_t.empty:
+        st.info("Seçtiğiniz süzgeçlere uyan ikaz yok.")
+        return
+    secim = st.dataframe(gosterim, hide_index=True, width="stretch", height=min(420, 38 + 35 * len(gosterim)), on_select="rerun",
                          selection_mode="single-row", key=f"ikaz_tablosu|{turler}|{siddetler}|{durumlar}",
                          column_config={"Tutar (USD)": TAM, "Tarih": st.column_config.DateColumn(format="DD.MM.YYYY"),
                                         "İkaz": st.column_config.TextColumn(width="large")})
@@ -2198,7 +2228,7 @@ def sayfa_gruplar(con, surum, durum, f):
         f1, f2, f3 = st.columns([2, 2, 2])
         gosterim = f1.selectbox("Göster", [
             "Tahminle gruplananlar", "Gruplanmamış kalemler", "Anahtar kelimeyle gruplananlar",
-            "Elle atadıklarım", "Tüm kalemler"])
+            "Elle atadıklarım", "Tüm kalemler"], key="grup_goster")
         grup_suzgeci = f2.selectbox("Grup", ["Tümü"] + tum)
         kelime = f3.text_input("Mal / hizmet adında ara", key="grup_arama")
 
@@ -2250,7 +2280,7 @@ def sayfa_gruplar(con, surum, durum, f):
                     else:
                         con.execute("INSERT OR REPLACE INTO kalem_gruplari (mal_adi, grup, alt_grup) "
                                     "VALUES (?, ?, ?)", [r[0], r[4], r[5] or ""])
-                vt.yeniden_grupla(con)
+                vt.yeniden_grupla(con, kullanici=True)
                 st.session_state["grup_sayaci"] = sayac + 1
                 st.rerun()
 
@@ -2288,7 +2318,7 @@ def sayfa_gruplar(con, surum, durum, f):
                 yeni = None if r[4] == FIRMA_GRUBU_YOK else r[4]
                 con.execute("UPDATE saticilar SET elle_grup = ?, elle_alt = ? WHERE vkn = ?",
                             [yeni, r[5] or "", r[0]])
-            vt.yeniden_grupla(con)
+            vt.yeniden_grupla(con, kullanici=True)
             st.session_state["grup_sayaci"] = sayac + 1
             st.rerun()
 
@@ -2340,7 +2370,7 @@ def sayfa_faturalar(con, surum, durum, f):
         "f.para_birimi AS 'Para', f.odenecek AS 'Ödenecek', f.tl_gider AS 'Gider (TL)' "
         "FROM faturalar f LEFT JOIN saticilar sa ON sa.vkn = f.satici_vkn "
         f"WHERE {' AND '.join(kosul)}", con, params=deger), on="uuid")
-    acik_sayisi = int(ikazli["acik"].sum()) if not ikazli.empty else 0
+    acik_sayisi = int((ikazli["acik"] & (ikazli["siddet"] >= ikaz.TURUNCU)).sum()) if not ikazli.empty else 0          # U4: yüksek + orta
     t_tum, t_ikaz = st.tabs(["Tüm faturalar", f"⚠️ İkazlı faturalar ({acik_sayisi} açık)"])
     with t_tum:
         if len(df) > GOSTERIM_SINIRI:
@@ -2538,7 +2568,6 @@ def fatura_ayrintisi(con, uuid, tam=False, ek="", dugme=True):
 
 def fatura_goruntusu(con, uuid, ek="", sade_otomatik=False, yalin=False):
     """Faturanın kendi görünüm şablonuyla görüntüsü; olmuyorsa uyarı + sade görünüm (sade_otomatik: sormadan)."""
-    import streamlit.components.v1 as components
     try:
         sayfa = fatura_gorunum.gorunum(con, uuid)
     except fatura_gorunum.GorunumYok as e:
@@ -2552,8 +2581,7 @@ def fatura_goruntusu(con, uuid, ek="", sade_otomatik=False, yalin=False):
     except OSError as e:
         st.warning(f"XML dosyası açılamadı: {e}")
         return
-    components.html(fatura_gorunum.yazdirma_dugmesi_ekle(sayfa, sigdir=yalin), height=1250 if yalin else 1000,
-                    scrolling=True)
+    st.iframe(fatura_gorunum.yazdirma_dugmesi_ekle(sayfa, sigdir=yalin), height=1250 if yalin else 1000)
     if yalin:
         return
     st.download_button("Görüntüyü indir (HTML)", sayfa.encode("utf-8"), file_name=f"fatura_{uuid[:12]}.html",
@@ -2766,7 +2794,7 @@ def sayfa_arama(con, surum, durum, f):
     q = (st.session_state.get("arama_sorgu") or "").strip()
     st.title("Arama")
     if not q:
-        st.info("Soldaki arama kutusuna öğrenci ya da veli adı, sözleşme no, fatura numarası, firma adı ya da mal / hizmet adı yazın.")
+        st.info(("Üstteki" if OKUL_YILI else "Soldaki") + " arama kutusuna öğrenci ya da veli adı, sözleşme no, fatura numarası, firma, mal / hizmet, tutar ya da sayfa adı yazın.")
         return
     sekmeler = list(kys.kayit_arama_sekmeleri(q)) if KAYIT_ACIK else []
     fatura_aranir = (not KAYIT_ACIK or ANALIZ_YETKISI) and durum["fatura"]
@@ -2775,8 +2803,14 @@ def sayfa_arama(con, surum, durum, f):
     st.caption(f"“{q}” için sonuçlar. Türkçe harf ve büyük / küçük harf fark etmez."
                + (" " + SAG_TIK_IPUCU if fatura_aranir else "")
                + (" Fatura yüklenmediği için fatura araması yapılmadı." if (not KAYIT_ACIK or ANALIZ_YETKISI) and not durum["fatura"] else ""))
+    sayfalar = [(SAYFA[a], ad, simge) for _, og in MENU for a, ad, simge, *_ in og if g.anahtar(q) in g.anahtar(ad)] if len(q) >= 2 else []
+    if sayfalar:          # U8: aranan söz bir sayfa adıysa bağlantısı en üstte
+        with st.container(border=True):
+            st.markdown("**Sayfalar**")
+            for s_, ad, simge in sayfalar[:8]:
+                st.page_link(s_, label=ad, icon=simge)
     if not sekmeler or not any(n for _, n, _ in sekmeler):
-        st.info("Sonuç bulunamadı.")
+        st.info("Başka sonuç yok." if sayfalar else "Sonuç bulunamadı.")
         return
     adlar = [f"{ad} ({n})" for ad, n, _ in sekmeler]
     ilk = next(a for a, (_, n, _) in zip(adlar, sekmeler) if n)
@@ -2798,8 +2832,8 @@ def arama_fatura_sekmeleri(con, q, f):
     faturalar = pd.read_sql_query(
         "SELECT f.tarih AS 'Tarih', f.fatura_no AS 'Fatura No', sa.unvan AS 'Firma', f.birim AS 'Şube', "
         "f.odenecek AS 'Ödenecek', f.para_birimi AS 'Para', f.tl_gider AS 'Gider (TL)' FROM faturalar f "
-        "LEFT JOIN saticilar sa ON sa.vkn = f.satici_vkn WHERE (f.fatura_no LIKE ? OR ANAHTAR(sa.unvan) LIKE ?)" + kb +
-        " ORDER BY f.tarih DESC LIMIT 300", con, params=[f"%{q}%", desen] + db)
+        "LEFT JOIN saticilar sa ON sa.vkn = f.satici_vkn WHERE (f.fatura_no LIKE ? OR ANAHTAR(sa.unvan) LIKE ? OR ABS(f.odenecek) BETWEEN ? AND ?)" + kb +
+        " ORDER BY f.tarih DESC LIMIT 300", con, params=[f"%{q}%", desen, *(x / 100 for x in arayuz.tutar_araligi(q) or (100, 0))] + db)
     kalemler = pd.read_sql_query(
         "SELECT s.tarih AS 'Tarih', f.fatura_no AS 'Fatura No', sa.unvan AS 'Firma', s.mal_adi AS 'Mal / Hizmet', "
         "s.grup AS 'Grup', s.miktar AS 'Miktar', s.tl_net_tutar AS 'Gider (TL)' FROM satirlar s "
@@ -2885,7 +2919,9 @@ def _fark_rengi(v):
 def oran_uyarisi(con, baglanti=False):
     # 07.12.2026: yeni yılın parametreleri girilmemişse önceki yılınki sessizce kullanılmasın
     for _yil, _yerine in muhtasar.eksik_parametre_yillari(con):
-        st.warning(f"**{_yil} yılının parametreleri girilmemiş** (brüt asgari ücret, günlük asgari ücret desteği). İşveren payı ve SGK tavanı "
+        st.warning(f"**{_yil} yılının parametreleri girilmemiş** (brüt asgari ücret, günlük asgari ücret desteği). "
+                   + (f"Brüt asgari ücret ve SGK tavanı açıklanan tutarla ({arayuz.tutar_metni(muhtasar.ACIKLANAN_ASGARI[_yil])} TL), " if _yil in muhtasar.ACIKLANAN_ASGARI else "")
+                   + ("günlük destek ve işveren oranları " if _yil in muhtasar.ACIKLANAN_ASGARI else "İşveren payı ve SGK tavanı ")
                    + (f"{_yerine} yılının değerleriyle" if _yerine else "eksik değerlerle")
                    + f" hesaplanıyor; sonuç yanlış olabilir. **Personel › Ayarlar** sekmesindeki “Yıl parametreleri” tablosuna {_yil} satırını ekleyin.",
                    icon=":material/warning:")
@@ -2927,7 +2963,9 @@ def personel_yukle(con, kurumlar):
                          horizontal=True, key="muhtasar_durum",
                          help="Ön veri: bordro kapanınca alınan taslak. Kesin: verilen beyanname; aynı ayın ön verisinin yerine geçer.")
     if not kurumlar:
-        st.info("Önce faturaları yükleyin; işyerleri kurum / şubelere bağlanır.")
+        st.info("Beyannamedeki işyerleri kurum ve şubelere bağlanır. Henüz kurum yok: Veri › Fatura yükle'den bir fatura yükleyin; kurum adı oradan gelir.")
+        if "yukle" in (st.session_state.get("kayit_sayfalar") or {}) and st.button("Fatura yükle", key="bos_personel", type="primary"):
+            st.switch_page(st.session_state["kayit_sayfalar"]["yukle"])
         return
     esl = muhtasar.isyeri_esleme(con)
     for i, d in enumerate(dosyalar or []):
@@ -3385,7 +3423,9 @@ def sayfa_butce_takip(con, surum, durum, f):
             st.success(st.session_state.pop("plan_mesaj"))
     tum = butce_takip.planlar(con)
     if not tum:
-        st.info("Henüz plan yüklenmedi.")
+        st.info("Henüz plan yüklenmedi. Planı Kayıt Ücreti Planlama'da hazırlayıp “Planı indir (JSON)” ile indirin, sonra yukarıdaki kutuya bırakın.")
+        if "kayitucreti" in SAYFA and st.button("Kayıt Ücreti planını hazırla", type="primary", icon=":material/calculate:", key="takip_plan_hazirla"):
+            st.switch_page(SAYFA["kayitucreti"])
         return
     k1, k2, k3 = st.columns([2, 1, 2])
     birimler_p = sorted({p["birim"] for p in tum})
@@ -3654,7 +3694,7 @@ def beklenen_bolumu(con, birim, yil):
                             [ga["mal_adi"], *ga["onceki"]])
             else:
                 con.execute("DELETE FROM kalem_gruplari WHERE mal_adi = ?", [ga["mal_adi"]])
-            vt.yeniden_grupla(con)
+            vt.yeniden_grupla(con, kullanici=True)
         elif ga["tur"] == "satir":
             vt.satir_grubu_yaz(con, ga["uuid"], ga["sira"], *(ga["onceki"] or (None, None)))
         else:
@@ -4376,9 +4416,10 @@ def sayfa_ayarlar(con, surum, durum, f):
         yeni2 = s3.text_input("Yeni şifre (tekrar)", type="password", key="giris_sifre_yeni2", autocomplete="new-password")
         kaydet_s = st.form_submit_button("Şifreyi kaydet", type="primary")     # “Şifreyi kaldır” yok (Okulist 14.12.2026)
     if kaydet_s:
-        if var and not vt.sifre_dogrula(con, eski):
+        _red = vt.sifre_dene(con, eski, getattr(st.context, "ip_address", None) or "yerel") if var else None
+        if _red:
             time.sleep(1.5)
-            st.error("Mevcut şifre yanlış.")
+            st.error("Mevcut şifre yanlış." if _red == "Şifre yanlış." else _red)
         elif yeni1 != yeni2:
             st.error(ao.sifre_farki(yeni1, yeni2))
         elif len(yeni1) < vt.SIFRE_EN_AZ:
@@ -4432,15 +4473,26 @@ def sayfa_ayarlar(con, surum, durum, f):
         else:
             yuklenen = st.file_uploader("Yedek dosyası (.json)", type=["json"], key="yedek_dosya")
             if yuklenen:
-                icerik = yuklenen.getvalue().decode("utf-8")
+                try:
+                    icerik = yuklenen.getvalue().decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    st.error("Bu dosya okunamadı: Okulist yedeği (.json) değil ya da bozuk.")
         onay = st.checkbox("Eminim, şu anki bilgilerin yerine geçsin", key="yedek_onay")
         if not YONETIM_YETKISI():
             st.caption(":material/lock: Okulist modülleri açıkken yedekten geri yüklemeyi yalnız Yönetici yapar.")
         if st.button("Geri yükle", disabled=not (icerik and onay and YONETIM_YETKISI()), key="yedek_geri"):
             try:
-                vt.geri_yukle(con, json.loads(icerik))
-            except (ValueError, KeyError) as e:
+                try:
+                    _yedek = json.loads(icerik)
+                except ValueError:
+                    _yedek = None
+                if not isinstance(_yedek, dict):
+                    raise ValueError("dosya Okulist yedeği (.json) değil ya da bozuk. Şu anki bilgiler değişmedi.")
+                vt.geri_yukle(con, _yedek)
+            except ValueError as e:
                 st.error(f"Geri yüklenemedi: {e}")
+            except (KeyError, TypeError, AttributeError, IndexError):
+                st.error("Geri yüklenemedi: yedek dosyası eksik ya da bozuk. Şu anki bilgiler değişmedi.")
             else:
                 st.success("Yedek geri yüklendi.")
                 st.rerun()
@@ -4601,6 +4653,8 @@ def gorunum_bolumu(con):
     """Ayarlar > Görünüm: arka plan deseni / kendi görseli ve görünürlüğü."""
     st.subheader("Görünüm", anchor="gorunum")
     tema.secim_kutusu(KULLANICI if KAYIT_ACIK else None)
+    if OKUL_YILI:
+        st.info("Okul Yılı görünümünde zemin düzdür; aşağıdaki arka plan seçimi yalnız Açık ve Koyu görünümde görünür.")
     st.caption("Sayfaların arkasındaki desen ya da görsel. Seçim hemen uygulanır.",
                help="İçerik beyaz bir sayfanın üstündedir. Belirginlik arka planın ne kadar koyu olacağını, saydamlık sayfanın arkasını ne kadar "
                     "göstereceğini ayarlar. Seçim yedeğe girer; kendi görseliniz girmez (yalnız bu bilgisayarda, “veri\\gorunum” klasöründe durur).")
@@ -4722,12 +4776,20 @@ def ogrenci_sayisi(surum, birimler):
     return sum(o["ogrenci"] for o in ozetler), aylar
 
 
+def gruplanmamis_payi(con, birimler, bas, son):
+    """Verilen aralıktaki harcamanın yüzde kaçı “Gruplanmamış” (M9)."""
+    k, p = (f" AND birim IN ({','.join('?' * len(birimler))})", list(birimler)) if birimler else ("", [])
+    toplam, bos = con.execute("SELECT SUM(ABS(tl_net_tutar)), SUM(CASE WHEN grup = ? THEN ABS(tl_net_tutar) ELSE 0 END) FROM satirlar "
+                              "WHERE analiz = 1 AND tarih BETWEEN ? AND ?" + k, [g.GRUPSUZ, str(bas)[:10], str(son)[:10], *p]).fetchone()
+    return 100 * (bos or 0) / toplam if toplam else 0
+
+
 def acik_ikazlar(surum, f):
-    """İkazlar sayfasıyla aynı hesap (aynı önbellek): açık ikaz ve açık mükerrer şüphesi sayısı.
+    """İkazlar sayfasıyla aynı hesap (aynı önbellek): açık (yüksek ve orta) ikaz ve açık mükerrer şüphesi sayısı.
     Açılışı hızlandırmak için iki sayı veri tabanında da saklanır: veri, gün ve ikaz kuralları (ikaz.py) değişmedikçe
     program yeniden açıldığında bütün ikazlar baştan hesaplanmaz. İkazlar sayfası her zaman tam hesabı yapar."""
     import json
-    anahtar = f"{surum}|{f[0]}|{date.today().isoformat()}|{int(Path(ikaz.__file__).stat().st_mtime)}"
+    anahtar = f"yo|{surum}|{f[0]}|{date.today().isoformat()}|{int(Path(ikaz.__file__).stat().st_mtime)}"
     bag = vt.baglan()
     try:
         try:
@@ -4740,7 +4802,7 @@ def acik_ikazlar(surum, f):
         if tablo.empty:
             sonuc = (0, 0)
         else:
-            acik = tablo[tablo["durum"] == "Açık"]
+            acik = tablo[(tablo["durum"] == "Açık") & (tablo["siddet"] >= ikaz.TURUNCU)]
             sonuc = (len(acik), int((acik["tur"] == "mukerrer").sum()))
         try:
             vt.ayar_yaz(bag, "ikaz_sayisi_onbellek", json.dumps({"anahtar": anahtar, "acik": sonuc[0], "mukerrer": sonuc[1]}))
@@ -4764,7 +4826,7 @@ def surum_notu_metni(n):
 
 def _surum_notu_surumu():
     # MAB_SURUM_NOTU_TESTI: yalnız testlerde kurulu sürümün yerine geçer (surum.txt geliştirme klasöründe yoktur)
-    return os.environ.get("MAB_SURUM_NOTU_TESTI") or vt.PROGRAM_SURUMU
+    return modul.sinama("MAB_SURUM_NOTU_TESTI") or vt.PROGRAM_SURUMU
 
 
 def surum_haberi_kutusu(con):
@@ -4927,6 +4989,8 @@ def son_12_ay_grafigi(oz, be, grup_sayisi=5):
 
 def saat_uyari_kutusu(con):
     """Bilgisayar saati bariz yanlışsa ana sayfada uyarı (t23, 13.12.2026): son fatura yüklemesi ve kayıt günlüğünün son satırıyla karşılaştırılır."""
+    if modul.etkin_durum()["saat_ileti"]:      # sayfanın üstünde modül süresinin saat uyarısı var (V.1.2, S7): ikinci kez yazılmaz
+        return
     try:
         zamanlar = [con.execute("SELECT MAX(yuklenme_zamani) FROM faturalar").fetchone()[0]]
         if KAYIT_ACIK:
@@ -4966,7 +5030,12 @@ def sayfa_ana(con, surum, durum, f):
         if not ANALIZ_YETKISI:
             return
         st.divider()
-        st.subheader("Harcama özeti")
+        if alis_sayisi or satis_birimleri:
+            # U12 / H2: iş listesi önce gelir; harcama özeti kapalı bölümdür ve ancak açılınca hesaplanır
+            with (ozet_ := st.expander("Harcama özeti", key="ana_harcama_ozeti", on_change="rerun", icon=":material/bar_chart:")):
+                if ozet_.open:
+                    harcama_ozeti(con, surum, durum, f, yukleme, alis_sayisi, satis_birimleri)
+            return
     else:
         st.title("Hoş geldiniz")
     if not alis_sayisi and not satis_birimleri:
@@ -4976,6 +5045,11 @@ def sayfa_ana(con, surum, durum, f):
         if st.button("Fatura yükle", type="primary", icon=":material/upload_file:", key="ana_ilk_yukle"):
             st.switch_page(SAYFA["yukle"])
         return
+    harcama_ozeti(con, surum, durum, f, yukleme, alis_sayisi, satis_birimleri)
+
+
+def harcama_ozeti(con, surum, durum, f, yukleme, alis_sayisi, satis_birimleri):
+    """Ana sayfanın harcama kartları, kısayolları ve son 12 ay grafiği."""
     kurum_sayisi = len(set(tum_birimler) | set(satis_birimleri))
     parca = [f"Son yükleme {gun_ay_yil(yukleme)}", f"{tl(alis_sayisi)} fatura", f"{kurum_sayisi} kurum"]
     satis_sayisi = con.execute("SELECT COUNT(*) FROM satis_faturalar").fetchone()[0]
@@ -5015,9 +5089,9 @@ def sayfa_ana(con, surum, durum, f):
         ogrenci, aylar = ogrenci_sayisi(surum, ogr_birimleri)
         ogr_alt = ("Son tam ayın eğitim faturası adedi"
                    + (f" ({', '.join(satis.ay_adi(x) for x in aylar)})" if aylar else ""))
-        kartlar.append(gorunum.kart("Öğrenci", tl(ogrenci) if aylar else "-", ogr_alt))
+        kartlar.append(gorunum.kart("Faturası kesilen öğrenci", tl(ogrenci) if aylar else "-", ogr_alt))
     elif satis_birimleri:
-        kartlar.append(gorunum.kart("Öğrenci", "-", "Seçili kurumda satış faturası yok"))
+        kartlar.append(gorunum.kart("Faturası kesilen öğrenci", "-", "Seçili kurumda satış faturası yok"))
     st.markdown(f'<div class="fo-kartlar">{"".join(kartlar)}</div>', unsafe_allow_html=True)
     if "sabit" in SAYFA and durum["fatura"]:
         _ob = hesapla(surum, "demirbas", "onay_bekleyenler", f[0])
@@ -5028,6 +5102,14 @@ def sayfa_ana(con, surum, durum, f):
                        "Karar verilene dek programın önerisi geçerlidir.")
             if i2.button("Kararları ver", key="ana_sabit_onay", width="stretch"):
                 st.switch_page(SAYFA["sabit"])
+
+    pay = gruplanmamis_payi(con, f[0], oz["donem_bas"], oz["son"]) if oz["son"] else 0
+    if pay >= 1 and "gruplar" in SAYFA:          # M9
+        i1, i2 = st.columns([4, 1], vertical_alignment="center")
+        i1.info(f"Bu dönem harcamasında gruplanmamış pay: **%{tl(pay, 1)}**. Grubunu verdiğiniz kalem sonraki faturalarda da tanınır.")
+        if i2.button("Grupları düzelt", key="ana_grupsuz", width="stretch"):
+            st.session_state["grup_goster"] = "Gruplanmamış kalemler"
+            st.switch_page(SAYFA["gruplar"])
 
     d1, d2, d3, d4, d5 = st.columns(5)
     if d1.button("Yeni fatura yükle", icon=":material/upload_file:", width="stretch", key="ana_yukle"):
@@ -5151,7 +5233,7 @@ def bosta_kilidi(bosta):
             "var yazildi = '', kilitte = false;"
             "document.addEventListener('input', function(e){ var t = e.target; if (e.isTrusted && t && (t.tagName === 'TEXTAREA' ||"
             " (t.tagName === 'INPUT' && /^(text|number|email|tel|search|password|)$/.test(t.type || ''))) && t.closest('[data-testid=\"stMain\"]')"
-            " && !t.closest('[data-baseweb=\"select\"]') && t.getAttribute('role') !== 'combobox')"
+            " && !t.closest('.st-key-oy_ust') && !t.closest('[data-baseweb=\"select\"]') && t.getAttribute('role') !== 'combobox')"
             " { yazildi = location.pathname; } }, true);"
             "document.addEventListener('click', function(e){ if (e.target && e.target.closest && e.target.closest('button') && !e.target.closest('#mab-kilit-uyari')) { yazildi = ''; } }, true);"
             "window.addEventListener('beforeunload', function(e){ if (yazildi && yazildi === location.pathname && !kilitte) { e.preventDefault();"
@@ -5415,6 +5497,11 @@ def giris_denetimi():
         return
     if not vt.sifre_var(con):
         # Okulist Analiz (karar 14.12.2026): ilk girişte şifre zorunludur, kaldırılamaz
+        if not YEREL_ERISIM:          # G2-5: ilk şifreyi ağdan bağlanan biri koyamaz
+            st.subheader(PROGRAM_ADI)
+            st.info("Giriş şifresi henüz belirlenmemiş. İlk şifre, programın kurulu olduğu bilgisayarda belirlenir.")
+            con.close()
+            st.stop()
         ilk_sifre_formu()
     st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'] { display: none !important; }"
                 "</style>", unsafe_allow_html=True)
@@ -5429,7 +5516,8 @@ def giris_denetimi():
         if kilitlendi:
             st.info("Bir süre işlem yapılmadığı için oturum kapatıldı. Devam etmek için şifrenizi yeniden girin.")
         if gonder:
-            if vt.sifre_dogrula(con, sifre):
+            _red = vt.sifre_dene(con, sifre, getattr(st.context, "ip_address", None) or "yerel")
+            if not _red:
                 anahtar = secrets.token_urlsafe(24)
                 _acik_oturumlar().add(anahtar)
                 _analiz_oturum_zamani()[anahtar] = time.time()
@@ -5437,7 +5525,7 @@ def giris_denetimi():
                 st.session_state["giris_cerezi"] = st.session_state["giris_anahtari"] = anahtar
                 st.rerun()
             time.sleep(1.5)          # deneme-yanılmayı yavaşlatır
-            st.error("Şifre yanlış.")
+            st.error(_red)
         # V.1.1.4 (sınama K-10): Okulist Analiz'de şifre kaldırılamaz – ilk açılış ekranıyla aynı söz
         st.caption("Şifreyi unuttuysanız: programın “veri” klasörüne “sifre_sifirla.txt” adlı boş bir dosya koyup programı "
                    "yeniden açın; " + ("eski şifre silinir ve yeni şifre belirlemeniz istenir." if modul.etkin_durum()["duzey"] == 0
@@ -5453,7 +5541,7 @@ KAYIT_ACIK = kv.acik_mi(con)
 # “Okulist Analiz” olarak salt okunur açılır (kayıt, öğrenci, öğretmen, satış ve muhasebe sayfaları yoktur; değişiklik yapılamaz).
 # Ağdan / telefondan bağlanan her zaman kullanıcı adı ve şifreyle girer. Menüdeki “giriş” düğmesi giriş ekranını açar.
 MODUL_ACIK, SIFRESIZ_ANALIZ = KAYIT_ACIK, False
-_erisim_testi = __import__("os").environ.get("MAB_ERISIM_TESTI")          # yalnız testler: "yerel" | "uzak" (bağlantı adresini canlandırır)
+_erisim_testi = modul.sinama("MAB_ERISIM_TESTI")          # yalnız testler: "yerel" | "uzak" (bağlantı adresini canlandırır)
 YEREL_ERISIM = (_erisim_testi == "yerel") if _erisim_testi in ("yerel", "uzak") else     getattr(st.context, "ip_address", None) in (None, "127.0.0.1", "::1", "localhost")
 # Kullanılabilirlik turu 1.1 (21.12.2026): Okulist Kayıt ve üstünde (modül anahtarı düzey ≥ 1) program açılışta doğrudan GİRİŞ ekranını
 # gösterir; şifresiz Okulist Analiz görünümü giriş ekranındaki “← Şifresiz Okulist Analiz'e dön” düğmesiyle açılır (giris_iste = False).
@@ -5496,6 +5584,10 @@ giris_denetimi()
 KULLANICI = st.session_state.get("kullanici") if KAYIT_ACIK else None
 # Açık / Koyu (V.1.1.6): girişli kipte kullanıcının, kullanıcısız kipte kurulumun seçimi; tarayıcı farklı çiziyorsa bir kez yenilenir
 tema.uygula(con, KULLANICI if KAYIT_ACIK else None, bilinen=bool(KULLANICI) or not KAYIT_ACIK)
+# Okul Yılı (V.1.2): stil katmanı ve yerleşim çerçevesi yalnız seçiliyken; sağ tıkla açılan fatura penceresinde (yalnız fatura) yoktur
+OKUL_YILI = tema.okul_yili_mi() and st.query_params.get("gorunum") != "1"
+if OKUL_YILI:
+    okul_yili.css_yaz()
 # tarayıcı sınaması (14.12.2026): çerez betikleri her çalıştırmada var olan sabit yerlere yazılır. Önceden betik öğesi yalnız girişten
 # sonraki ilk çizimde vardı; sonraki çalıştırmada kalkınca altındaki bütün öğelerin sırası kayıyor, sayfa baştan kuruluyor ve yazılan
 # kutudan odak düşüyordu (Kullanıcılar ve roller'de Tab "Çıkış"a gidiyordu).
@@ -5521,7 +5613,7 @@ if st.session_state.get("giris_cerezi"):      # girişten sonraki ilk çizimde �
                        unsafe_allow_javascript=True)
 
 # Sol menü: st.navigation (gizli) + bölüm başlıklı st.page_link listesi. Sayfa fonksiyonları aynen çalışır.
-VERISIZ_ACILAN = {"ana", "yukle", "kurum", "satis", "kayitucreti", "ayarlar", "merkez"}   # fatura yokken de açılan sayfalar
+VERISIZ_ACILAN = {"ana", "yukle", "kurum", "satis", "personel", "kayitucreti", "ayarlar", "merkez"}   # fatura yokken de açılan sayfalar
 MENU = [  # (bölüm başlığı, [(anahtar, menü adı, simge, sayfa fonksiyonu, adres)])
     (None, [("ana", "Ana sayfa", ":material/home:", sayfa_ana, "ana-sayfa")]),
     # Analiz / Bütçe / Veri / Ayarlar
@@ -5648,6 +5740,8 @@ def _sayfa_calistirici(anahtar, fonk):
             # Okulist modül anahtarı (14.12.2026): süre bitti / başka bilgisayar / bozuk her sayfada; ek süre ana sayfada ve oturumun ilk
             # sayfasında (kırmızı); yaklaşan bitiş (30 gün) yalnız ana sayfada (sarı)
             _md = modul.etkin_durum()
+            if _md["saat_ileti"] and anahtar == "ana":
+                st.warning(_md["saat_ileti"])
             if (_md["evre"] in ("bitti", "baska_bilgisayar", "bozuk") or (_md["evre"] == "uyari" and anahtar == "ana")
                     or (_md["evre"] == "ek_sure" and (anahtar == "ana"
                                                       or st.session_state.setdefault("_modul_uyarisi_sayfasi", anahtar) == anahtar))):
@@ -5695,61 +5789,75 @@ if ARAMA_YETKISI:
     SAYFA["arama"] = st.Page(_sayfa_calistirici("arama", sayfa_arama), title="Arama", icon=":material/search:", url_path="arama")
 secili_sayfa = st.navigation(list(SAYFA.values()), position="hidden")
 
-with st.sidebar:
-    ust_kutu = st.container()     # program adı + kurum adı; süzgeçler okunduktan sonra doldurulur
-    if KULLANICI:
-        ku1, ku2 = st.columns([3, 1.4], vertical_alignment="center")
-        ku1.caption(f"👤 **{KULLANICI['tam_ad']}** · {kv.ROLLER[KULLANICI['rol']]}")
-        if ku2.button("Çıkış", key="cikis_dugmesi", width="stretch"):
-            cikis_yap()
-            st.rerun()
-    elif SIFRESIZ_ANALIZ:
-        st.caption("Şifresiz görüntüleme (yalnız bu bilgisayarda)")
-        if st.button("🔐 Kullanıcı adıyla giriş", key="giris_iste_dugme", width="stretch"):
-            st.session_state["giris_iste"] = True
-            st.rerun()
+# Okul Yılı'nda kenar menüsü yoktur: aynı öğeler çerçevenin yerlerine yazılır (_yer); Açık ve Koyu'da _yer hiçbir şey değiştirmez
+_OY = okul_yili.cerceve(KULLANICI["tam_ad"] if KULLANICI else "Seçenekler") if OKUL_YILI else None
+
+
+def _yer(ad):
+    return getattr(_OY, ad) if _OY else contextlib.nullcontext()
+
+
+with (_OY.betik if _OY else st.sidebar):
+    ust_kutu = _OY.logo if _OY else st.container()     # program adı + kurum adı; süzgeçler okunduktan sonra doldurulur
+    with _yer("hesap"):
+        if KULLANICI:
+            ku1, ku2 = st.columns([3, 1.4], vertical_alignment="center")
+            ku1.caption(f"👤 **{KULLANICI['tam_ad']}** · {kv.ROLLER[KULLANICI['rol']]}")
+            if ku2.button("Çıkış", key="cikis_dugmesi", width="stretch"):
+                cikis_yap()
+                st.rerun()
+        elif SIFRESIZ_ANALIZ:
+            st.caption("Şifresiz görüntüleme (yalnız bu bilgisayarda)")
+            if st.button("🔐 Kullanıcı adıyla giriş", key="giris_iste_dugme", width="stretch"):
+                st.session_state["giris_iste"] = True
+                st.rerun()
     def _arama_degisti():
         # kullanılabilirlik 1.3 (21.12.2026): sonuçtan başka sayfaya geçince kutunun değeri bir an boş gelip eski sorguyla geri dolar;
         # bu “değişiklik” aramaya geri atlatmasın – yalnız son aranandan FARKLI yazı aramaya götürür
         if (st.session_state.get("genel_arama") or "").strip() != st.session_state.get("arama_sorgu"):
             st.session_state["arama_git"] = True
-    if ARAMA_YETKISI:
-        genel_arama = st.text_input("Ara", key="genel_arama", label_visibility="collapsed",
-                                    on_change=_arama_degisti,
-                                    placeholder=("🔍 Öğrenci, veli, fatura ara" if ANALIZ_YETKISI else "🔍 Öğrenci ya da veli ara")
-                                    if KAYIT_ACIK else "🔍 Fatura no, firma ya da kalem ara")
-    else:
-        genel_arama = ""
-    if KAYIT_ACIK and KULLANICI and kys is not None:      # kullanılabilirlik 2.5: kapalı açılır bölüm, menünün sırası değişmez
-        kys.son_acilanlar_bolumu()
-    if ANALIZ_YETKISI:
-        secili_birimler = st.multiselect("Kurum / şube", tum_birimler, placeholder="Kurum / şube: hepsi",
-                                         key="birim_secimi", label_visibility="collapsed")
-    else:
-        secili_birimler = []
+    with _yer("arama"):
+        if ARAMA_YETKISI:
+            genel_arama = st.text_input("Ara", key="genel_arama", label_visibility="collapsed",
+                                        on_change=_arama_degisti,
+                                        placeholder=(("🔍 Öğrenci, veli, fatura ara" if ANALIZ_YETKISI else "🔍 Öğrenci ya da veli ara")
+                                        if KAYIT_ACIK else "🔍 Fatura no, firma ya da kalem ara")[2 if _OY else 0:])
+        else:
+            genel_arama = ""
+    with _yer("son"):
+        if KAYIT_ACIK and KULLANICI and kys is not None:      # kullanılabilirlik 2.5: kapalı açılır bölüm, menünün sırası değişmez
+            kys.son_acilanlar_bolumu()
+    with _yer("kurum"):
+        if ANALIZ_YETKISI:
+            secili_birimler = st.multiselect("Kurum / şube", tum_birimler, placeholder="Kurum / şube: hepsi",
+                                             key="birim_secimi", label_visibility="collapsed")
+        else:
+            secili_birimler = []
     menu_kutu = st.container()    # menü
-    st.divider()
-    if ANALIZ_YETKISI:              # fatura analizi görmeyen rollere (Kayıt, Ön kayıt) TL/USD seçimi ve kur bilgisi gösterilmez
-        olcu_adi = st.radio("Tutarlar", list(OLCULER), key="olcu",
-                            help="USD ve bugünkü TL, enflasyonun etkisini gidererek yıllar arası "
-                                 "karşılaştırmayı anlamlı kılar.")
-    else:
-        olcu_adi = list(OLCULER)[0]
+    with _yer("hesap"):
+        st.divider()
+        if ANALIZ_YETKISI:              # fatura analizi görmeyen rollere (Kayıt, Ön kayıt) TL/USD seçimi ve kur bilgisi gösterilmez
+            olcu_adi = st.radio("Tutarlar", list(OLCULER), key="olcu",
+                                help="USD ve bugünkü TL, enflasyonun etkisini gidererek yıllar arası "
+                                     "karşılaştırmayı anlamlı kılar.")
+        else:
+            olcu_adi = list(OLCULER)[0]
     f = (tuple(sorted(secili_birimler)), OLCULER[olcu_adi], guncel)
     durum = a(surum, "genel_durum", f)
-    if ANALIZ_YETKISI:
+    with _yer("hesap"):
+        if ANALIZ_YETKISI:
+            st.divider()
+            if durum["fatura"]:
+                st.caption(f"{tl(durum['fatura'])} fatura · {arayuz.tr_tarih(durum['ilk'])} – {arayuz.tr_tarih(durum['son'])}")
+            else:
+                st.caption("Henüz fatura yüklenmedi.")
+            if guncel_tarih:
+                st.caption(f"Güncel kur: {tl(guncel, 4)} TL ({arayuz.tr_tarih(guncel_tarih)})")
         st.divider()
-        if durum["fatura"]:
-            st.caption(f"{tl(durum['fatura'])} fatura · {arayuz.tr_tarih(durum['ilk'])} – {arayuz.tr_tarih(durum['son'])}")
-        else:
-            st.caption("Henüz fatura yüklenmedi.")
-        if guncel_tarih:
-            st.caption(f"Güncel kur: {tl(guncel, 4)} TL ({arayuz.tr_tarih(guncel_tarih)})")
-    st.divider()
-    with st.popover("❓ Nasıl kullanılır, terimler", width="stretch"):
-        # rolün göreceği bölümler (kayıt bölümünün yardım dosyası); bölüm yoksa yalnız analiz metni
-        st.markdown(ykt.nasil_kullanilir(kv, KULLANICI, ANALIZ_YETKISI, yardim_metni()) if KAYIT_ACIK and ykt else yardim_metni())
-    st.caption(f"© {date.today().year} Dijital Eğitim. {SAHIPLIK} · Sürüm {vt.PROGRAM_SURUMU}")
+        with (st.expander if _OY else st.popover)("❓ Nasıl kullanılır, terimler", width="stretch"):      # açılır kutu içinde açılır kutu olmaz
+            # rolün göreceği bölümler (kayıt bölümünün yardım dosyası); bölüm yoksa yalnız analiz metni
+            st.markdown(ykt.nasil_kullanilir(kv, KULLANICI, ANALIZ_YETKISI, yardim_metni()) if KAYIT_ACIK and ykt else yardim_metni())
+        st.caption(f"© {date.today().year} Dijital Eğitim. {SAHIPLIK} · Sürüm {vt.PROGRAM_SURUMU}")
     st.html(SAG_TIK_JS, unsafe_allow_javascript=True)
     st.html(KISAYOL_JS, unsafe_allow_javascript=True)
     st.html(TURKCE_JS, unsafe_allow_javascript=True)
@@ -5782,7 +5890,10 @@ with ust_kutu:
     else:
         kurum_adi = "Henüz kurum yok"
     _ulogo = urun_logo_yolu()
-    if _ulogo:          # ürün logosu (adı içinde); altında kurum adı
+    if _OY:
+        okul_yili.logo_yaz(_OY.logo, modul.logo_yolu(PROGRAM_ADI, True), PROGRAM_ADI)
+        _OY.kurum_adi.markdown(f'<p class="fo-kurum">{html.escape(kurum_adi)}</p>', unsafe_allow_html=True)
+    elif _ulogo:        # ürün logosu (adı içinde); altında kurum adı
         st.markdown(f'<div class="fo-ust-logo" style="padding:.1rem .3rem .3rem .3rem"><img src="data:image/png;base64,'
                     f'{base64.b64encode(_ulogo.read_bytes()).decode()}" alt="{html.escape(PROGRAM_ADI)}" title="{html.escape(PROGRAM_ADI)}" '
                     f'style="width:100%;max-width:230px;height:auto;display:block">'
@@ -5847,14 +5958,22 @@ def _bolum_acik(bolum, ogeler):
 
 with menu_kutu:
     bekleyen_ikaz = acik_ikazlar(surum, f)[0] if durum["fatura"] and ANALIZ_YETKISI else 0
+
+    def _menu_etiketi(anahtar, ad):
+        return f"{ad} :red-background[{bekleyen_ikaz}]" if anahtar == "ikazlar" and bekleyen_ikaz else ad
+    if _OY:              # aynı (izinlerle süzülmüş) MENU: bölümler çubukta, açık bölümün sayfaları üst sekmede
+        okul_yili.menu_ciz(_OY, MENU, SAYFA, secili_sayfa, _menu_etiketi)
+        if KAYIT_ACIK and KULLANICI:      # yıl şeridi: tarih kutuları çizilmeden önce, yalnız Okul Yılı'nda
+            ysr.ciz(_OY.serit, next((a_ for a_ in SAYFA if SAYFA[a_].url_path == secili_sayfa.url_path), None), kv, KULLANICI)
     _tum = {a: (ad, simge) for _, og in MENU for a, ad, simge, *_ in og}
-    if SIK:
-        with st.container(key="menusik"):
-            st.markdown('<div class="fo-menu-baslik">⭐ Sık kullanılanlar</div>', unsafe_allow_html=True)
-            for anahtar in SIK:
-                if anahtar in _tum:
-                    st.page_link(SAYFA[anahtar], label=_tum[anahtar][0], icon=_tum[anahtar][1])
-    for b_no, (bolum, ogeler) in enumerate(MENU):
+    with _yer("sik"):
+        if SIK:
+            with st.container(key="menusik"):
+                st.markdown('<div class="fo-menu-baslik">⭐ Sık kullanılanlar</div>', unsafe_allow_html=True)
+                for anahtar in SIK:
+                    if anahtar in _tum:
+                        st.page_link(SAYFA[anahtar], label=_tum[anahtar][0], icon=_tum[anahtar][1])
+    for b_no, (bolum, ogeler) in enumerate([] if _OY else MENU):
         with st.container(key=gorunum.menu_bolum_anahtari(bolum)):
             acik_mi_ = _bolum_acik(bolum, ogeler)
             if bolum and ACILIR_MENU and bolum != "Yardım":
@@ -5868,21 +5987,22 @@ with menu_kutu:
             if not acik_mi_:
                 continue
             for anahtar, ad, simge, _, _ in ogeler:
-                etiket = f"{ad} :red-background[{bekleyen_ikaz}]" if anahtar == "ikazlar" and bekleyen_ikaz else ad
+                etiket = _menu_etiketi(anahtar, ad)
                 if SAYFA[anahtar].url_path == secili_sayfa.url_path:     # etkin sayfa vurgulanır
                     with st.container(key=f"menuaktif_{anahtar}"):
                         st.page_link(SAYFA[anahtar], label=etiket, icon=simge)
                 else:
                     st.page_link(SAYFA[anahtar], label=etiket, icon=simge)
     _etkin = next((a for a in SAYFA if SAYFA[a].url_path == secili_sayfa.url_path), None)
-    if _etkin and _etkin in _tum and _etkin != "ana" and not SIFRESIZ_ANALIZ:
-        if _etkin in SIK:
-            if st.button("★ Sık kullanılanlardan çıkar", key="sik_dugme_cikar", type="tertiary", width="stretch"):
-                sik_yaz([a for a in SIK if a != _etkin]); st.rerun()
-        elif len(SIK) < SIK_EN_COK:
-            if st.button("☆ Bu sayfayı sık kullanılanlara ekle", key="sik_dugme_ekle", type="tertiary", width="stretch",
-                         help=f"Menünün üstünde en çok {SIK_EN_COK} sayfa sabitlenir."):
-                sik_yaz(SIK + [_etkin]); st.rerun()
+    with _yer("sik"):
+        if _etkin and _etkin in _tum and _etkin != "ana" and not SIFRESIZ_ANALIZ:
+            if _etkin in SIK:
+                if st.button("★ Sık kullanılanlardan çıkar", key="sik_dugme_cikar", type="tertiary", width="stretch"):
+                    sik_yaz([a for a in SIK if a != _etkin]); st.rerun()
+            elif len(SIK) < SIK_EN_COK:
+                if st.button("☆ Bu sayfayı sık kullanılanlara ekle", key="sik_dugme_ekle", type="tertiary", width="stretch",
+                             help=f"Menünün üstünde en çok {SIK_EN_COK} sayfa sabitlenir."):
+                    sik_yaz(SIK + [_etkin]); st.rerun()
 
 if vt.ayar_oku(con, "eski_veri_silindi") == "1":
     st.warning("Program güncellendi. Yeni analizler için faturaların bir kez daha okunması "

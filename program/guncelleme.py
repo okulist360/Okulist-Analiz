@@ -82,6 +82,13 @@ class GuncellemeHatasi(Exception):
 ZIP_HATALARI = (zipfile.BadZipFile, zlib.error, EOFError, OSError, NotImplementedError, RuntimeError)
 BOZUK_PAKET_ILETISI = ("Paket dosyası okunamadı: ZIP bozuk ya da yarım inmiş olabilir. Paketi yeniden indirip tekrar deneyin. "
                        "Hiçbir şey değişmedi.")
+DISK_DOLU_ILETISI = "Diskte yer kalmadı; güncelleme hazırlanamadı. Yer açıp paketi yeniden yükleyin. Hiçbir şey değişmedi."
+
+
+def paket_hata_iletisi(e):
+    """Paket okunurken çıkan hatanın kullanıcı iletisi: disk doluysa paket suçlanmaz (V.1.2, R-55)."""
+    dolu = isinstance(e, OSError) and (getattr(e, "errno", None) == 28 or getattr(e, "winerror", None) in (39, 112))
+    return DISK_DOLU_ILETISI if dolu else BOZUK_PAKET_ILETISI
 
 
 # ------------------------------------------------------------------ sürüm
@@ -313,9 +320,9 @@ def hazirla(zip_dosyasi, kurulum=KURULUM):
                 yer.write_bytes(z.read(ON_EK + yol))
             (gecici / MANIFEST).write_bytes(z.read(MANIFEST))          # imzalı baytlar aynen: kurulurken imza yeniden denetlenir
             (gecici / IMZA).write_bytes(z.read(IMZA))
-    except ZIP_HATALARI:
+    except ZIP_HATALARI as e:
         shutil.rmtree(gecici, ignore_errors=True)
-        raise GuncellemeHatasi(BOZUK_PAKET_ILETISI) from None
+        raise GuncellemeHatasi(paket_hata_iletisi(e)) from None
     shutil.rmtree(hedef, ignore_errors=True)
     (kurulum / GERI_AL_ISARETI).unlink(missing_ok=True)
     _yeniden_adlandir(gecici, hedef)
@@ -475,11 +482,19 @@ def yedekleri_buda(veri, en_cok_gun=YEDEK_EN_COK_GUN, koru=None):
 
 
 def yedekleri_sil(veri):
-    """Kişisel veri imhasında (KVKK) güncelleme öncesi kopyaların hepsi silinir: imha bütün kayıt ortamlarını kapsar."""
-    kok = Path(veri) / YEDEK_KLASORU
-    if kok.is_dir():
-        for p in kok.iterdir():
-            shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    """Kişisel veri imhasında (KVKK) güncelleme öncesi kopyaların hepsi silinir: imha bütün kayıt ortamlarını kapsar. Yapı yükseltmesinden
+    önce alınan veri tabanı kopyaları da (veri\\yedek_kayit\\yukseltme_oncesi_*, veri\\faturalar_yukseltme_oncesi_*) hemen silinir
+    (karar 23.12.2026, R-33). Dönen: silinemeyen kopyaların adları (boş liste: hepsi silindi)."""
+    veri, kalan = Path(veri), []
+    kok = veri / YEDEK_KLASORU
+    adaylar = list(kok.iterdir()) if kok.is_dir() else []
+    adaylar += list((veri / "yedek_kayit").glob("yukseltme_oncesi_*")) + list(veri.glob("faturalar_yukseltme_oncesi_*"))
+    for p in adaylar:
+        try:
+            shutil.rmtree(p) if p.is_dir() else p.unlink(missing_ok=True)
+        except OSError:
+            kalan.append(p.name)
+    return kalan
 
 
 def _yeniden_adlandir(kaynak, hedef, deneme=6):
@@ -702,20 +717,22 @@ def geri_al_iste(kurulum=KURULUM, veri=None):
 
 
 def _geri_al(kurulum, veri, gunluk):
-    (kurulum / GERI_AL_ISARETI).unlink(missing_ok=True)
+    # V.1.2 (R-32): işaret dönüş bitince kalkar; süreç yarıda kesilirse sonraki açılış dönüşü baştan tamamlar (eski dosyalar onceki_surum'da durur)
     tamam, aciklama, eski = geri_al_durumu(kurulum, veri)
     yeni = kurulu_surum(kurulum)
     urun_ = _onceki_urun(kurulum, _liste_oku(kurulum / ONCEKI / "bilgi.json") or {})
     kaldirilan = URUN_ADLARI.get(kurulu_duzey(kurulum), "Eklenen")
     if not tamam:
+        (kurulum / GERI_AL_ISARETI).unlink(missing_ok=True)
         _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=aciklama)
         return
     try:
         veri_yedegi(veri, f"{yeni or '?'}_geri_donus_oncesi")
         _onceki_geri_koy(kurulum, kurulum / ONCEKI)
     except Exception as e:
-        _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=f"Önceki sürüme dönülemedi: {e}")
+        _sonuc_yaz(veri, durum="hata", eski=yeni, yeni=eski, mesaj=f"Önceki sürüme dönülemedi: {e}. Program yeniden açılınca bir kez daha denenir.")
         return
+    (kurulum / GERI_AL_ISARETI).unlink(missing_ok=True)
     alt = kurulum / ONCEKI / ALT_ONCEKI
     if alt.is_dir():          # bölüm eklemeden önceki geri dönüş bilgisi yerine konur (K-12)
         tasinan = kurulum / TASINAN

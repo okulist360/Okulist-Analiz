@@ -626,6 +626,44 @@ def _tarih_kutusu(asil):
     return date_input
 
 
+def tablo_tarih_sinirlari(k):
+    """st.data_editor ayarlarındaki tarih sütunlarının sınırı ayardan çıkarılır (tarayıcı sınır dışı yazımı sunucuya göndermiyor) ve
+    burada denetlenir (V.1.2, E3). Dönen: (yeni ayarlar, {sütun: (en erken, en geç)}). Sınır verilmeyen sütun: 1950 – bugünden 10 yıl sonrası."""
+    cc, sinir = dict(k.get("column_config") or {}), {}
+    if k.get("disabled") is True:
+        return k, sinir
+    kapali = set(k.get("disabled") or []) if isinstance(k.get("disabled"), (list, tuple, set)) else set()
+    for s, c in cc.items():
+        tc = (c.get("type_config") or {}) if isinstance(c, dict) else {}
+        if tc.get("type") != "date" or s in kapali or c.get("disabled"):
+            continue
+        en = [_date.fromisoformat(str(tc[a])[:10]) if tc.get(a) else None for a in ("min_value", "max_value")]
+        sinir[s] = (en[0] or _date(1950, 1, 1), en[1] or _on_yil(_date.today(), 1), c.get("label") or s)
+        cc[s] = {**c, "type_config": {**tc, "min_value": None, "max_value": None}}
+    return ({**k, "column_config": cc} if sinir else k), sinir
+
+
+def tablo_tarih_denetle(sonuc, sinirlar, k):
+    """Tablodaki sınır dışı günler satır numarasıyla tablonun altına yazılır ve bu sayfada kaydetme durur (tarih_engeli)."""
+    if not sinirlar or not isinstance(sonuc, pd.DataFrame):
+        return sonuc
+    iletiler = []
+    for s, (alt_, ust_, ad) in sinirlar.items():
+        for i, x in enumerate(sonuc[s] if s in sonuc.columns else [], 1):
+            if x is None or (not isinstance(x, str) and pd.isna(x)) or not str(x).strip():
+                continue
+            try:
+                m = tarih_siniri_iletisi(ad, _date.fromisoformat(str(x)[:10]), alt_, ust_)
+            except ValueError:
+                m = f"“{ad}” sütunundaki tarih okunamadı. Tarihi düzeltin; düzeltilene kadar kayıt yapılmaz."
+            if m:
+                iletiler.append(f"{i}. satır, " + m.replace("” kutusunda ", "” sütununda "))
+    if iletiler:
+        st.error("  \n".join(re.sub(r"^(\d+)\.", r"\1\\.", x) for x in iletiler[:12]))
+        st.session_state[_TARIH_ENGEL] = {**(st.session_state.get(_TARIH_ENGEL) or {}), f"tablo|{k.get('key')}": " ".join(iletiler[:12])}
+    return sonuc
+
+
 # Yarım tarih (gün / ay / yıl eksik ya da yıl dört hane değil) sunucuya gitmez; kutudan çıkınca önceki gün geri gelir. Kaydet'e doğrudan
 # basılırsa ekranda yarım tarih dururken önceki güne kayıt olurdu: düğme basışı durdurulur ve ne yapılacağı yazılır.
 TARIH_JS = """<script>
@@ -851,6 +889,16 @@ def _hizli_uygula(kb, kt):
 
 def _elle_yap(kb):
     st.session_state[kb + "|hizli"] = "Elle"
+
+
+def tutar_araligi(q):
+    """Arama kutusuna yazılan tutar → (en az, en çok) kuruş; tutar değilse None. “12.500” ve “12500” kuruşlu tutarları da bulur (12.500,00–12.500,99)."""
+    q = (q or "").strip().removesuffix("TL").strip()
+    if not re.fullmatch(r"(\d{1,3}(\.\d{3})+|\d{3,9})(,\d{1,2})?", q):
+        return None
+    tam, _, kr_ = q.replace(".", "").partition(",")
+    alt = int(tam) * 100 + int((kr_ or "0").ljust(2, "0"))
+    return alt, alt if kr_ else alt + 99
 
 
 def tarih_araligi(kb, kt, bas0, bit0=None, *, tumu=False, ek=0, kap=None, **k):

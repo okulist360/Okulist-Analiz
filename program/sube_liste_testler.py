@@ -11,6 +11,7 @@ os.environ["FATURA_VERI_KLASORU"] = _gecici.name
 os.environ["KAYIT_DISK_DENETIMI"] = "kapali"
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).parent))
+import modul as _md_sinama; _md_sinama.SINAMA = __import__("os").environ
 os.chdir(Path(__file__).parent)
 
 import pandas as pd  # noqa: E402

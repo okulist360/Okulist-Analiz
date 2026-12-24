@@ -116,14 +116,14 @@ const F = {
   const FY = Object.assign({}, F, { digerGelir: [{ ad: 'Yaz okulu', adet: 19, fiyat: 34338.74, donem: 'Temmuz–Ağustos 2026', yilFarki: 2 }, { ad: 'Kıyafet satışı', adet: 131, fiyat: 4161.76, donem: 'Eylül–Ekim 2026', yilFarki: 1 }] });
   d.ev(`faturaDosyasi(${JSON.stringify(FY)})`);
   const de = d.ev('E.N(S.params.enflasyon)'), de2 = d.ev('E.N(S.params.enflasyon2)'), dd = d.J('R.derived.digerGelir');
-  ok(de === 0.27 && de2 === 0.4 && d.ev('S.params.asgOcak1') === 36500 && d.ev('S.params.asgOcak2') === 53000,
-     'yeni çalışmanın tahminleri (12.12.2026): enflasyon %27 / sonraki yıl %40, asgari ücret 28.075,5 / 36.500 / 53.000');
+  ok(de === 0.27 && de2 === 0.4 && d.ev('S.params.asgOcak1') === 36521.1 && d.ev('S.params.asgOcak2') === 53000,
+     'yeni çalışmanın tahminleri (12.12.2026): enflasyon %27 / sonraki yıl %40, asgari ücret 28.075,5 / 36.521,10 / 53.000');
   ok(d.ev('S.params.digerGelir[0].gYilFarki') === 2 && dd[0].fiyat === Math.round(34338.74 * (1 + de) * (1 + de2)),
      `yaz okulu fiyatı 2 yıl: bütçe yılı %27 × sonraki yıl %40: ${dd[0].fiyat}`);
   d.ev('S.params.enflasyon2 = null; touch();');
   ok(d.J('R.derived.digerGelir')[0].fiyat === Math.round(34338.74 * Math.pow(1 + de, 2)), 'sonraki yıl tahmini boşsa iki yıl da genel enflasyon');
   const yd2 = d.J('(function(){ S.params.enflasyon2 = 0.4; const n = yearRollover(S, R); return [n.params.enflasyon, n.params.enflasyon2, n.params.asgOcak0, n.params.asgOcak1]; })()');
-  ok(yd2[0] === 0.4 && yd2[1] === null && yd2[2] === 36500 && yd2[3] === 53000,
+  ok(yd2[0] === 0.4 && yd2[1] === null && yd2[2] === 36521.1 && yd2[3] === 53000,
      'yıl devri: sonraki yılın enflasyonu (%40) bütçe yılının enflasyonu olur, sonraki yıl kutusu boşalır; asgari ücretler bir yıl kayar: ' + JSON.stringify(yd2));
   d.ev('touch();');
   ok(dd[1].fiyat === Math.round(4161.76 * (1 + de)), 'kıyafet 1 yıl enflasyonla');

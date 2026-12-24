@@ -758,8 +758,11 @@ const Engine = (function () {
     const sumRowsK = (a, b, k) => { let t = 0; for (let r = a; r <= b; r++) if (byRow[r] && byRow[r].tip === 'veri') t += byRow[r][k] || 0; return t; };
     const digerGiderT = sum((P.digerGider || []).map((d) => N(d.tutar)));   // Diğer Giderler (faturasız): bütçe yılı tutarı, büyüme/enflasyon yok
     const igTop = { t740: sumRows(6, 23), t760: sumRows(26, 28), t770: sumRows(31, 39), t780: sumRows(42, 43), t25: sumRows(46, 48), diger: digerGiderT };
+    // 260 Haklar / 264 Özel maliyetler (K11, karar 24.12.2026; VUK md. 313, 315, 327): gidere, ücrete ve vergiye yalnız amortisman;
+    // nakit akışına planlanan alımın tamamı + KDV girer. Alanlar boşken etkisi yoktur. 253–255 kuralı (alımın tamamı) değişmez.
+    igTop.y26 = yatirim26(P, S.fatura); igTop.t26 = igTop.y26.toplam;
     [[24, igTop.t740], [29, igTop.t760], [40, igTop.t770], [44, igTop.t780], [49, igTop.t25]].forEach(([r, v]) => { if (byRow[r]) byRow[r].J = v; });
-    igTop.giderToplam = igTop.t740 + igTop.t760 + igTop.t770 + igTop.t780 + igTop.t25 + igTop.diger;
+    igTop.giderToplam = igTop.t740 + igTop.t760 + igTop.t770 + igTop.t780 + igTop.t25 + igTop.t26 + igTop.diger;
     igTop.personel = byRow[6].J + byRow[8].J + byRow[31].J;
     igTop.isletmeGider = igTop.giderToplam - igTop.personel - byRow[7].J;
     ['C', 'D', 'E', 'DA', 'EA', 'G', 'H'].forEach((k) => { igTop[k] = sumRowsK(6, 49, k); });
@@ -836,7 +839,7 @@ const Engine = (function () {
         pers.forEach((p) => { if (p.kalem === kal) pe += p.Y * (1 - p.takPay) * p.pay[k]; if (kal === 'Takviye Ders') pe += p.Y * p.takPay * p.pay[k]; });
         h.personel[k] = pe;
         h.norm[k] = sum(normRows.map((r, i) => (gor[i].kalem === kal ? r.P * r.pay[k] : 0)));
-        h.genel[k] = sum(igRows.map((r) => (r.tip === 'veri' && r.kalem === kal ? r.J * r.pay[k] : 0))) + (kal === 'Eğitim' ? digerGiderT * dag['Öğrenci'][k] : 0);
+        h.genel[k] = sum(igRows.map((r) => (r.tip === 'veri' && r.kalem === kal ? r.J * r.pay[k] : 0))) + (kal === 'Eğitim' ? digerGiderT * dag['Öğrenci'][k] + igTop.t26 * dag['Şube'][k] : 0);
         h.mahsup[k] = kal === 'Eğitim' ? -digerG * mahsupOran * dag['Öğrenci'][k] : 0;
       }
       h.kat = [0, 1, 2].map((k) => sumK(katKey[kal], k)); h.esd = [0, 1, 2].map((k) => sumK(esdKey[kal], k));
@@ -1302,7 +1305,7 @@ const Engine = (function () {
     add('Ders planı: haftalık toplamı 40 olmayan sınıf sayısı (Norm Kadro çizelgesi)', czToplamSaat.filter((t) => Math.round(t * 1e6) / 1e6 !== 40).length);
     add('Ders planı: Okul Programı’nda sınır dışı ders sayısı (5. sınıf)', sum(plan.sinirDisi));
     add('Norm kadro: ek dersle kapatılacak açığı öğretmen kapasitesini aşan görev sayısı', normRows.filter((r, i) => gor[i].kapatma === 'Ek ders' && gor[i].yontem === 'Ders saati' && r.M > r.cap).length);
-    const mizEs = (S.mizan || []).filter((m) => !blank(m.kod) && !S.ig.some((r) => r.tip === 'veri' && String(m.kod).indexOf(r.kod) === 0)).length;
+    const mizEs = (S.mizan || []).filter((m) => !blank(m.kod) && !(/^26[04]/.test(String(m.kod)) && !blank(P['alim' + String(m.kod).slice(0, 3)])) && !S.ig.some((r) => r.tip === 'veri' && String(m.kod).indexOf(r.kod) === 0)).length;
     add('Mizan’da İşletme Giderleri koduyla eşleşmeyen satır sayısı', mizEs);
     add('Hedef kâra göre açık, TL (uyarı: Karar tablosu veya maliyetler gözden geçirilmeli)', Math.min(0, xround(oz.fark, 0)));
     // yeni kontroller listenin SONUNA eklenir: dondurulmuş başvuru testi ilk 20 kontrolü sırasıyla karşılaştırır (test_engine.js)
@@ -1469,6 +1472,24 @@ const Engine = (function () {
     return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 + 25569;
   };
   const yilAy = (sr) => { const d = new Date((Math.floor(sr) - 25569) * 86400000); return [d.getUTCFullYear(), d.getUTCMonth() + 1]; };
+  // 260 / 264: her alım kendi yılından başlar. Bu yılki alım ÷ süre (süre 1 ise payı bu yıl biter), bütçe yılında planlanan alım 264'te KALAN kira
+  // süresine, 260'ta kendi süresine bölünür; planlanan alım VUK md. 313 sınırını aşmıyorsa tamamı o yılın gideridir. Kira süresi belli
+  // değilse (boş, 0 ya da eksi) 5 yıl. Sınır koda yazılmaz: Varsayımlar'daki kutu, boşsa Okulist Analiz'in sınır tablosu; ikisi de yoksa sınır aranmaz.
+  function yatirim26(P, fatura) {
+    const poz = (v) => Math.max(0, N(v)), sure = (v, d) => (blank(v) || N(v) <= 0 ? d : Math.max(1, N(v)));
+    const an = fatura && fatura.vukSinir && N(fatura.vukSinir.sinir) > 0 ? N(fatura.vukSinir.sinir) : null;
+    const sinir = blank(P.vukSinir) ? an : poz(P.vukSinir);
+    const kira = sure(P.omur264, 5), kalan = sure(P.kalanKira264, N(P.omur264) > 0 ? Math.max(1, kira - 1) : 5), hak = sure(P.omur260, 15);
+    const satir = [['260', 'Haklar', hak, hak], ['264', 'Özel maliyetler', kira, kalan]].map(([kod, ad, omur, omurPlan]) => {
+      const alim = poz(P['alim' + kod]), plan = poz(P['plan' + kod]), altinda = plan > 0 && sinir !== null && plan <= sinir;
+      const amortAlim = omur > 1 ? alim / omur : 0, amortPlan = altinda ? plan : plan / omurPlan;
+      return { kod, ad, alim, plan, omur, omurPlan, altinda, amortAlim, amortPlan, amort: amortAlim + amortPlan };
+    });
+    const onceki = poz(P.amort26Onceki);
+    return { satir, onceki, sinir, sinirAnaliz: an, planToplam: sum(satir.map((x) => x.plan)), toplam: sum(satir.map((x) => x.amort)) + onceki,
+      ay: blank(P.planAy26) ? 11 : Math.min(11, Math.max(0, Math.round(N(P.planAy26)))) };
+  }
+
   function nakitAkisi(S, R, M, igRows, digerG, digerGiderT, normAcik, personelGider) {
     const P = S.params, Y = N(S.meta.butceYili), gun = N(P.nakitGun), TK = Math.max(1, xround(N(P.nakitTaksit), 0)), kdvVars = N(P.nakitAlisKdv);
     const ayNo = (sr) => { const [y, m] = yilAy(sr); return (y - Y) * 12 + m - 9; };
@@ -1513,7 +1534,10 @@ const Engine = (function () {
     const gs = (g) => ay.map((m) => kod.reduce((s, c) => s + (c.grup === g ? c.tutar[m] : 0), 0));
     T.g740 = gs('740'); T.g760 = gs('760'); T.g770 = gs('770'); T.g780 = gs('780'); T.g25 = gs('25x');
     T.digerGider = ay.map(() => digerGiderT / 12);
-    T.alisKdv = ay.map((m) => kod.reduce((s, c) => s + c.kdv[m], 0));
+    // 260 / 264: bütçe yılında planlanan alımın tamamı seçilen ayda çıkar (amortisman nakde girmez); KDV'si varsayılan alış oranıyla
+    const y26 = R.ig.top.y26;
+    T.g26 = ay.map((m) => (m === y26.ay ? y26.planToplam : 0));
+    T.alisKdv = ay.map((m) => kod.reduce((s, c) => s + c.kdv[m], 0) + T.g26[m] * kdvVars);
     // KDV durumu: hesaplanan (satış) KDV fatura ayında doğar – Aylık Dağılım'da "391" satırı varsa onun payları, yoksa Eylül–Haziran eşit
     const kdvYil = sum(sinif.map((c) => c.kdv));
     const d391 = dg.findIndex((x) => x && !blank(x.kod) && String(x.kod).trim() === '391'), r391 = d391 >= 0 ? dg[d391] : null;
@@ -1526,7 +1550,7 @@ const Engine = (function () {
     });
     T.kdvOdeme = ay.map((m) => (m === 0 ? T.kdvOdenecek[11] : T.kdvOdenecek[m - 1]));
     T.giris = ay.map((m) => T.pesin[m] + T.taksit[m] + T.satisKdv[m] + T.digerGelir[m]);
-    const CK = ['net', 'sgk', 'muhtasar', 'norm', 'g740', 'g760', 'g770', 'g780', 'g25', 'digerGider', 'alisKdv', 'kdvOdeme'];
+    const CK = ['net', 'sgk', 'muhtasar', 'norm', 'g740', 'g760', 'g770', 'g780', 'g25', 'g26', 'digerGider', 'alisKdv', 'kdvOdeme'];
     T.cikis = ay.map((m) => CK.reduce((s, k) => s + T[k][m], 0));
     T.netAkis = ay.map((m) => T.giris[m] - T.cikis[m]);
     T.donemBasi = []; T.kumulatif = [];

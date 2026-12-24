@@ -27,7 +27,9 @@ import re
 # bütün satırları yeni kurallarla yeniden gruplar (veritabani._kurallar_degistiyse_grupla). Elle atamalar korunur.
 # 1: V.1.0 (27.11.2026 ölçümü)   2: 01.12.2026 ölçümü (yanlış anlamda eşleşen kelimeler)
 # 3: SSD / disk birim tutarı VUK demirbaş sınırını aşıyorsa Demirbaş, aşmıyorsa Bilişim Sarf (karar 01.12.2026)
-KURAL_SURUMU = 3
+# 4: özel güvenlik hizmeti, çevre temizlik vergisi, havuz kimyasalı (24.12.2026)
+# Kurallar değişince grubu olan satır yer değiştirmez; yalnız açık aydaki, kaydedilmemiş, gruplanmamış satır tamamlanır (veritabani.yeniden_grupla).
+KURAL_SURUMU = 4
 
 YEME = "Yeme İçme"
 EGITIM = "Eğitim ve Öğretim"
@@ -50,6 +52,8 @@ FINANS = "Finansman, Banka ve Sigorta"
 VERGI = "Vergi, Resmi Harç ve Aidat"
 DIGER = "Diğer"
 GRUPSUZ = "Gruplanmamış"
+
+OZEL_GUVENLIK = "Özel Güvenlik Hizmeti"
 
 GRUPLAR = [
     YEME, EGITIM, DEMIRBAS, TAMIR, ENERJI, ILETISIM, KIRTASIYE, TEMIZLIK, GIYIM,
@@ -131,6 +135,7 @@ KALEM_KURALLARI = [
         "tepsi alti", "amerikan servis"]),
     (TEMIZLIK, "Temizlik & İlaçlama Hizmeti", [
         "zararli mucadele", "ilaclama", "yem istasyonu", "hasere", "temizlik hizmet"]),
+    (VERGI, "Resmi Kurum Harç & Ücretleri", ["cevre temizlik verg"]),
     (TEMIZLIK, "Çöp Poşeti", ["cop poset", "cop torba", "cop kovasi poset"]),
     (KIRA, "Yazıcı & Fotokopi Kiralama", [
         "yazici kiralama", "fotokopi kiralama", "sayfa basi", "cihaz kira", "kopya bedeli",
@@ -399,6 +404,9 @@ KALEM_KURALLARI = [
                                            "beton", "kum ", "tugla", "yalitim", "tasyunu", "osb",
                                            "suntalam", "branda", "=cam", "=kapi", "kapisi", "kapilar", "kapi kanat", "celik kapi", "petek tavan",
                                            "pencere", "=boya kahve", "=boyasi kahve"]),  # renk adı olarak "kahve"
+    # 24.12.2026: en sonda – kamera, iş kıyafeti, kiralama gibi malı anlatan kural önce gelir ("GÜVENLİK GÖREVLİSİ MONTU" giyimdir)
+    (TEMIZLIK, "Temizlik Kimyasalları & Sarf", ["havuz kimyasal"]),
+    (DIGER, OZEL_GUVENLIK, ["guvenlik hizmet", "ozel guvenlik bedel", "guvenlik personeli hizmet", "guvenlik gorevlisi hizmet"]),
 ]
 
 # Listenin en başına eklenen, dökümlerde görülen belirleyici ifadeler (hepsi güçlü ipucu).
@@ -800,6 +808,14 @@ def tum_alt_gruplar():
 _BELGE_BILGISI = re.compile(r"fatura tipi\s*:\s*\S*(?:\s+satis)?(?:\s+fatura[a-z]*)?")
 
 
+# Bilgisayar, yangın, gıda, iş güvenliği ve güvenlik eğitimi özel güvenlik hizmeti değildir; satır gruplanmamış kalır (V.1.2 G4).
+# “Eğitim kurumu / kurumları” okulun adıdır, dışlanmaz.
+_BASKA_GUVENLIK = re.compile(
+    r"(?<![a-z0-9])(?:siber|bilgi(?![a-z])|bilisim|bilgisayar|yazilim|web|it(?![a-z])|ag(?![a-z])|network|bulut|cloud|internet|e-?posta|e-?mail|"
+    r"endpoint|uc nokta|antivirus|firewall|veri(?![a-z])|sunucu|server|dijital|sistem odasi|yangin|itfaiye|egitim(?!\S* (?:kurum|ogretim))|"
+    r"kursu?(?![a-z])|seminer|gida|is guvenlik|is sagligi)")
+
+
 def _hazirla(metin):
     """Eşleştirmeden önce metnin sadeleştirilmesi (kalem_eslesmesi ve testlerdeki karşılaştırma aynı işlevi kullanır)."""
     mal = sadelestir(metin).replace("makina", "makine")
@@ -818,16 +834,19 @@ def kalem_eslesmesi(metin):
     adaylar = set(_KALEM_HER_ZAMAN)
     for m in _KELIME_BASI.finditer(mal):
         adaylar.update(_KALEM_DIZIN.get(mal[m.start():m.start() + 2], ()))
-    ilk_ic = ilk_zayif = None
+    ilk_ic = ilk_zayif = son_care = None
     for i in sorted(adaylar):
         grup, alt, guclu, zayif, ic = _KALEM[i]
+        if alt == OZEL_GUVENLIK:          # yalnız başka hiçbir kural (zayıf olan dahil) tutmazsa: kamera / alarm sistemi Demirbaş kalır
+            son_care = (grup, alt, False) if guclu.search(mal) and not _BASKA_GUVENLIK.search(mal) else None
+            continue
         if guclu is not None and guclu.search(mal):
             return grup, alt, False
         if ilk_ic is None and ic is not None and ic.search(mal):
             ilk_ic = (grup, alt, False)
         if ilk_zayif is None and zayif is not None and zayif.search(mal):
             ilk_zayif = (grup, alt, True)
-    return ilk_ic or ilk_zayif
+    return ilk_ic or ilk_zayif or son_care
 
 
 def kalem_kurali(metin):
@@ -905,7 +924,8 @@ def fatura_grupla(satirlar, vkn, firma_unvani, bilgi):
             zayif[i] = bool(e and e[2])
         if ga:
             sonuc[i] = (ga[0], ga[1], kaynak)
-            if not zayif[i]:  # faturanın baskın grubu yalnız kesin tanınan satırlardan bulunur
+            # Baskın grup yalnız kesin tanınan satırlardan bulunur; özel güvenlik satırı yanındaki mont, yazılım, stand satırını kendine çekmez (V.1.2 F1)
+            if not zayif[i] and not (ga[1] == OZEL_GUVENLIK and kaynak == KAYNAK_KURAL):
                 agirlik[ga] = agirlik.get(ga, 0.0) + abs(tutar or 0)
                 adet[ga[0]] = adet.get(ga[0], 0) + 1
 

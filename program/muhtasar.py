@@ -63,6 +63,10 @@ YIL_PARAMETRELERI = [
     (2025, 26005.50, 33.33, "01"),     # 2025 asgari ücret desteği aylık 1.000 TL (30 gün)
     (2026, 33030.00, 42.33, "01"),     # 2026: geçici md. 112, prim günü × 42,33 TL
 ]
+# Açıklanan brüt asgari ücret (karar 24.12.2026): 2027 – brüt 42.966,00, net 36.521,10. Tabloda o yılın satırı yokken kullanılır; o yılın günlük
+# desteği, işveren oranları belli olmadığından satır tabloya yazılmaz, “yılın parametreleri girilmemiş” uyarısı sürer. Planlamanın neti
+# (planlama/web/defaults_state.json asgOcak1) bununla tutmazsa build_html.py durur.
+ACIKLANAN_ASGARI = {2027: 42966.00}
 # Prime esas kazanç üst sınırı (SGK tavanı) = brüt asgari ücret × kat: 2025 ve öncesi 7,5; 2026 ve sonrası 9 (SGK Genelgesi 2026/2).
 # Personel › Ayarlar › Yıl parametreleri tablosunda yıl başına değiştirilir; elle yazılan kat `ayar` tablosunda durur.
 SGK_TAVAN_KATLARI = [(2025, 7.5), (2026, 9.0)]
@@ -414,8 +418,14 @@ def yil_parametreleri(con):
     """{yıl: (brüt asgari ücret, günlük destek, desteğin uygulandığı belge türleri kümesi, SGK tavanı katı)}"""
     hazirla(con)
     kat = sgk_tavan_katlari(con)
-    return {y: (a or 0.0, g or 0.0, {x.strip() for x in str(b or "").split(",") if x.strip()}, kat.get(int(y)) or sgk_tavan_kati(y))
-            for y, a, g, b in con.execute("SELECT yil, asgari_brut, gunluk_destek, destek_belge FROM yil_parametreleri")}
+    par = {y: (a or 0.0, g or 0.0, {x.strip() for x in str(b or "").split(",") if x.strip()}, kat.get(int(y)) or sgk_tavan_kati(y))
+           for y, a, g, b in con.execute("SELECT yil, asgari_brut, gunluk_destek, destek_belge FROM yil_parametreleri")}
+    for y, brut in ACIKLANAN_ASGARI.items():           # tabloda satır yoksa: açıklanan brüt + en yakın önceki yılın günlük desteği
+        onceki = [k for k in par if k < y]
+        if y not in par and onceki:
+            _, g, b, _ = par[max(onceki)]
+            par[y] = (brut, g, b, kat.get(y) or sgk_tavan_kati(y))
+    return par
 
 
 def sgk_tavan_kati(yil):
@@ -446,7 +456,8 @@ def eksik_parametre_yillari(con):
     """07.12.2026: beyannamesi yüklü olup Yıl parametreleri tablosunda satırı OLMAYAN yıllar
     [(yıl, yerine kullanılan yıl | None)]. Böyle bir yılda asgari ücret, SGK tavanı ve asgari ücret desteği sessizce önceki yılınkiyle
     hesaplanıyordu; ekran bunu uyarıyla söyler ve Personel › Ayarlar'a yönlendirir."""
-    par = yil_parametreleri(con)
+    hazirla(con)
+    par = {y for (y,) in con.execute("SELECT yil FROM yil_parametreleri")}           # yalnız girilmiş satırlar (açıklanan asgari ücret satır sayılmaz)
     try:
         yillar = sorted({int(y) for (y,) in con.execute("SELECT DISTINCT hizmet_yil FROM muhtasar_calisan WHERE hizmet_yil > 0")})
     except Exception:          # noqa: BLE001 – personel tablosu yoksa (beyanname hiç yüklenmemiş) eksik yıl yok

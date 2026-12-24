@@ -30,7 +30,8 @@ setTimeout(() => {
   ok(!uy || ['rgb(255, 225, 228)', 'rgb(255, 244, 199)'].indexOf(cs(uy.children[0], 'background-color')) < 0, 'Uygun satır boyanmaz');
   if (fi >= 0) { ev(`S.norm.gorevler[${fi}].olcut = 99; touch();`); ok(!q(`#tblnorm tr[data-gi="${fi}"]`).classList.contains('nk-fazla'), 'durum değişince boya da değişir (FAZLA → değil)'); }
   ev(`ACT.sample();`);
-  // 2) Personel filtresi
+  // 2) Personel filtresi (uyarı seçeneği olsun diye bir kişinin maaşı asgari ücretin altına çekilir; yalnız bu testte)
+  ev(`S.personel[S.personel.findIndex((p) => p.tur === 'Kadrolu' && !E.blank(p.ad))].mevcutNet = 20000; touch();`);
   ev(`go('personel')`);
   const once = ev('JSON.stringify([S, R.ozet, R.personelToplam])');
   const bas = qa('#tblpers thead tr:first-child th'), fr = q('#tblpers thead tr.filtre');

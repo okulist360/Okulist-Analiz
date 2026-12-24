@@ -24,6 +24,8 @@ VERI_DOSYALARI = {"meslek_kodlari": Path(__file__).resolve().parent / "sablon" /
 # metinler aynen. (eski, yeni) çiftleri yanıtın tek bir dize satırındaki parçadır.
 DUZEY0 = ()
 # Düzey 0'da hiç gösterilmeyen sorular (kullanıcı adıyla giriş, roller, telefon / sunucu, ücretli tabloların içe aktarımı)
+# Yalnız düzey 0'da gösterilenler (üst düzeylerde kullanıcı hesabı ve kayıt yedeği vardır; yanıtları ayrıdır)
+DUZEY0_SORULARI = ("Okulist Analiz'in giriş şifresini unuttum", "Okulist Analiz'de yedek")
 DUZEY1_SORULARI = ()
 
 
@@ -41,12 +43,40 @@ _e("Klavye kısayolları",
    "- **Alt + N**: sayfanın **yeni kayıt** işini açar (➕ ile başlayan ilk düğme ya da “Yeni …” sekmesi).\n"
    "- **Ctrl + Enter**: açık formu **kaydeder** (imleç bir formdaysa onun düğmesi; formsuz sayfada yalnız tek kaydetme düğmesi varsa).\n\n"
    "Bir yazı kutusunun içindeyken **/** ve **Alt + N** yazıya karışmasın diye çalışmaz. Ctrl + Enter, sayfada birden çok kaydetme düğmesi "
-   "varsa yanlış düğmeye basmamak için hiçbir şey yapmaz; o durumda düğmeye tıklayın. Telefonda kısayol yoktur.",
+   "varsa yanlış düğmeye basmamak için hiçbir şey yapmaz; o durumda düğmeye tıklayın. Telefonda kısayol yoktur. Yeni kaydı olmayan sayfalarda (raporlar, "
+   "ana sayfa, analiz sayfaları gibi) **Alt + N** bir şey yapmaz.",
    kelimeler="klavye kisayol kisa yol tus tusu alt n ctrl enter bolu arama hizli kaydet", sira=5)
+_e("Program açılmıyor, ne yapmalıyım?",
+   "1. Program zaten açık olabilir: tarayıcıdaki Okulist sekmesine bakın; yoksa birkaç saniye bekleyip kısayola yeniden basın.\n"
+   "2. Bilgisayarı yeniden başlatıp bir kez daha deneyin.\n"
+   "3. Program klasörü çok uzun bir yoldaysa (iç içe klasörler) kısa bir yere taşıyın, örneğin `D:\\Okulist`.\n"
+   "4. Yine açılmıyorsa `Sistem\\veri\\program.log` dosyasını programı size veren kişiye iletin; hatanın nedeni orada yazar.\n\n"
+   "Verileriniz `Sistem\\veri` klasöründedir; programı silip yeniden kurmadan önce bu klasörü kopyalayın.",
+   kelimeler="acilmiyor calismiyor baslamiyor donuyor hata kisayol log | program acilmiyor | program calismiyor | program baslamiyor", sira=9.1)
+_e("Sayfayı nasıl yazdırırım?",
+   "Belgelerin (rapor, ekstre, fatura görüntüsü gibi) kendi **Word**, **Excel** ya da yazdırılabilir sayfa düğmesi vardır; önce onu kullanın. "
+   "Ekrandaki sayfayı olduğu gibi basmak için tarayıcıda **Ctrl + P**'ye basın; menü ve düğmeler çıktıya girmez. Uzun tabloların yalnız ekranda "
+   "görünen satırları basılır; tamamı için sayfadaki **Excel olarak indir** düğmesini kullanın. Yazıcı listede yoksa hedef olarak “PDF olarak kaydet”i "
+   "seçip dosyayı sonra yazdırabilirsiniz.",
+   kelimeler="yazdir yazici cikti pdf ctrl p kagit | yazicidan cikti | cikti alamiyorum | sayfayi yazdir", sira=9.2)
+_e("Üstteki arama kutusuna tutar yazabilir miyim?",
+   "Evet. **12.500** ya da **12500** yazarsanız kuruşu ne olursa olsun o tutardaki kayıtlar, **12.500,50** yazarsanız yalnız tam o tutar bulunur. "
+   "Fatura numarası, firma adı ve sayfa adı da aynı kutudan aranır. Bulunan bölümler ayrı sekmelerde gelir.",
+   kelimeler="arama kutusu tutar ara rakam para bul fatura no | tutar ara | tutarla arama", sira=9.3)
+_e("Okulist Analiz'in giriş şifresini unuttum",
+   "Programın kurulu olduğu bilgisayarda `Sistem\\veri` klasörüne `sifre_sifirla.txt` adlı boş bir dosya koyup programı yeniden açın. Program şifreyi "
+   "kaldırır, dosyayı siler ve yeni bir şifre belirlemenizi ister; yüklediğiniz faturalar ve girdiğiniz bilgiler olduğu gibi kalır. Şifreyi biliyor ama "
+   "değiştirmek istiyorsanız: **Ayarlar › Şifre ve yedek › Giriş şifresi**. Art arda 5 yanlış denemede giriş 5 dakika bekler.",
+   "ayarlar", "analiz_kipi", "sifre parola unuttum sifirlama degistir giremiyorum kilit | sifremi unuttum | sifre degistirme", sira=9.4)
+_e("Okulist Analiz'de yedek nasıl alınır, nasıl geri yüklenir?",
+   "Girdiğiniz bilgiler (kurum bilgileri, grup ve şube düzeltmeleri, ikaz notları, kurallar) her değişiklikte kendiliğinden yedeklenir. Dosyayı kendiniz "
+   "almak için **Ayarlar › Şifre ve yedek › Yedekleme** bölümünde **Yedeği indir**'e basın ve USB bellek gibi başka bir yerde saklayın. Geri dönmek için "
+   "aynı yerdeki **Yedekten geri yükle**'yi açın. Faturalar bu yedeğe girmez, XML dosyalarından yeniden okunur; XML dosyalarını da ayrıca saklayın.",
+   "ayarlar", "analiz_kipi", "yedek yedekleme geri yukleme kopya usb kayboldu | yedek", sira=9.5)
 _e("Tablonun üstündeki indirme (CSV) düğmesi neden yok, tabloyu nasıl indiririm?",
    "Tabloların sağ üstünde arama ve tam ekran düğmeleri vardır; “CSV olarak indir” düğmesi güvenlik nedeniyle kaldırıldı (bir hücredeki “=…” ile "
    "başlayan yazı Excel'de formül olarak açılabiliyordu). Tabloyu indirmek için sayfadaki **Excel olarak indir** düğmesini kullanın; o dosyada "
-   "böyle yazılar düz metin olarak yazılır.", kelimeler="csv indir download tablo excel dugme kayboldu", sira=8)
+   "böyle yazılar düz metin olarak yazılır.", kelimeler="csv indir download tablo excel dugme kayboldu | excel indir | excele aktar | excel olarak indir", sira=8)
 _e("Program İngilizce uyarı veriyor ya da tabloda “None” yazıyor",
    "Tablolarda boş hücre boş görünmelidir. İngilizce bir yazı ya da “None” görürseniz sayfayı yenileyin (F5); sürerse hangi sayfada olduğunu not edip programı size veren kişiye bildirin.",
    kelimeler="ingilizce none please fill hata yazi", sira=10)
@@ -54,7 +84,7 @@ _e("Program İngilizce uyarı veriyor ya da tabloda “None” yazıyor",
 # ---------------------------------------------------------------- gider analizi / bütçe
 _e("Fatura nasıl yüklenir?",
    "Veri ve ayarlar › **Fatura yükle**: e-Fatura XML, UBL (.ubl – bazı entegratörlerin verdiği aynı içerik) ya da ZIP dosyalarının bulunduğu klasörü seçin. Program faturaları okur, gruplar ve analizleri hazırlar. "
-   "Aynı fatura ikinci kez yüklenirse yinelenmez.", "yukle", "analiz_kipi", "xml ubl zip efatura yukleme klasor", sira=11)
+   "Aynı fatura ikinci kez yüklenirse yinelenmez.", "yukle", "analiz_kipi", "xml ubl zip efatura yukleme klasor | fatura yukleme | xml yukleme | faturalari yukle", sira=11)
 _e("Bir faturanın grubu ya da şubesi yanlış; nasıl düzeltilir?",
    "Bütçe ve analiz › **Kalemler** ya da **Faturalar** sayfasında satırı bulun, grubunu / şubesini değiştirin. Kalıcı kural için Veri ve ayarlar › **Gruplar**'da firma ya da kalem "
    "kuralı tanımlayın; sonraki faturalar kendiliğinden doğru gruba düşer.", "gruplar", "analiz_kipi", "grup sube yanlis kural gruplama degistir", sira=12)
@@ -195,9 +225,9 @@ _e("Program nasıl güncellenir, verilerim korunur mu?",
    "kurulur; bir sorun olursa program eski sürümle açılır. Veriler (veri klasörü) güncelleme paketinde yoktur, değişmez. "
    "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**. Üst ürüne geçerken o ürünün paketi aynı "
    "yolla kurulur (bölüm dosyaları eklenir, bölümler modül anahtarıyla açılır); kurulu üründen alt ürünün paketi kurulmaz.",
-   "ayarlar", None, "urun ekleme ust urun guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum", sira=55)
+   "ayarlar", None, "urun ekleme ust urun guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum | guncelleme yapma | guncelleme yukle", sira=55)
 _e("Okulist Analiz'den üst pakete nasıl geçerim? Yönetici hesabı nerede?",
-   "Ana sayfadaki **Üst pakete geç** bağlantısı Ayarlar › Okulist modülleri'ni açar. Kurulum numaranızı bildirip aldığınız modül anahtarını "
+   "Ana sayfadaki **Üst pakete geç** bağlantısı Ayarlar › Şifre ve yedek › **Okulist modülleri** bölümünü açar. Kurulum numaranızı bildirip aldığınız modül anahtarını "
    "yapıştırın. Anahtar kaydedilince **Son adım: yönetici hesabı** penceresi açılır: kullanıcı adı (hazır “yonetici”), adınız soyadınız ve "
    "Okulist Analiz'e girerken kullandığınız **giriş şifresi** (bir kez). Şifre doğruysa yönetici şifreniz de bu olur. Giriş şifreniz yönetici "
    "şifresi kuralını karşılamıyorsa pencere yeni şifre ister. **Modülleri aç**'a basınca bundan sonra bu kullanıcı adı ve şifreyle girersiniz. "
@@ -205,19 +235,20 @@ _e("Okulist Analiz'den üst pakete nasıl geçerim? Yönetici hesabı nerede?",
    "oluştur** düğmesi de aynı pencereyi açar.", "ayarlar", None,
    "ust paket gec yukselt modul anahtari yonetici hesabi kullanici adi sifre modulleri ac kayit kampus tam", sira=57)
 _e("Modül anahtarını nasıl isterim? Deneme anahtarı ne demek?",
-   "**Ayarlar › Okulist modülleri**'nde **Anahtar iste**'ye basın, istediğiniz paketi seçin. Hazır metinde yalnız kurum adı, kurulum "
+   "**Ayarlar › Şifre ve yedek › Okulist modülleri**'nde **Anahtar iste**'ye basın, istediğiniz paketi seçin. Hazır metinde yalnız kurum adı, kurulum "
    "numarası, program sürümü, paket ve tarih vardır. Metni kopyalayıp iletin ya da **E-posta taslağı aç** ile e-posta programınızda "
    "taslak açın; program bu bilgiyi kendisi göndermez. Gelen anahtarın tamamını (OKL1. ile başlar) aynı sayfadaki **Modül anahtarı** "
    "kutusuna yapıştırıp **Anahtarı kaydet**'e basın. Deneme anahtarı belirli bir güne kadar geçerlidir; sayfada “Deneme sürümü – … "
    "gününe kadar” yazar, süre bitince satın alınan anahtar aynı yolla istenir.", "ayarlar", None,
-   "anahtar iste istek kurulum numarasi e-posta eposta mail deneme surumu deneme anahtari modul anahtari yapistir", sira=58)
+   "anahtar iste istek kurulum numarasi e-posta eposta mail deneme surumu deneme anahtari modul anahtari yapistir | anahtar suresi doldu | suresi doldu", sira=58)
 _e("Kayıt Ücreti çalışması nerede, nasıl açılır?",
    "Sol menüde **Bütçe ve analiz › Kayıt Ücreti** sayfasından indirin. **Boş çalışma** hiç veri yüklemeden indirilir; öğrenci, personel ve "
    "giderler çalışmada elle girilir. Satış (öğrenci) faturaları yüklüyse kurum ve bütçe yılını seçip **fatura verisiyle hazırlanmış "
    "çalışmayı** indirebilirsiniz. İnen dosyayı çift tıklayınca tarayıcıda açılır. **Program verisi (JSON)**: Gider, mizan, aylık dağılım, satış (öğrenci ve ücret) ve personel; açık çalışmayı silmeden güncellemek için çalışmadaki veri yükle düğmesiyle kullanılır (**Program verisini yükle**). "
    "Eski adlı (Fatura_Verisi_…) dosyalar da yüklenir. Çalışma tarayıcıda kurum başına ayrı saklanır: bir kurumun dosyası "
    "o kurumun çalışmasını açar, başka kurumun çalışmasına karışmaz. Kayıtlı çalışmadaki asgari ücret / enflasyon tahminleri programın "
-   "güncel tahminlerinden farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar.", "kayitucreti", None,
+   "güncel tahminlerinden farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar; 2027 asgari ücreti için "
+   "ayrı düğme vardır: **2027 asgari ücretini uygula**.", "kayitucreti", None,
    "kayit ucreti planlama calisma nerede bulamiyorum indir bos sablon fiyat belirleme", sira=59)
 _e("Kayıt Ücreti Planlama'da Varsayımlar sayfasındaki değerler nereden geliyor?",
    "Yeni çalışmada Varsayımlar programın **varsayılan tahminleriyle** açılır (enflasyon, sonraki yıl enflasyonu, asgari ücret, (ÜFE + TÜFE) / 2, "
@@ -226,7 +257,7 @@ _e("Kayıt Ücreti Planlama'da Varsayımlar sayfasındaki değerler nereden geli
    "**(ÜFE + TÜFE) / 2** Okulist Analiz programının BTSO'dan aldığı son orandır (**Bu ortalamayı uygula** düğmesi); **enflasyon önerisi** fatura "
    "verisinden, giderlerinizin son 12 aydaki artışından hesaplanır. **MEB katsayıları** mevzuattan gelir, değiştirilemez. Kayıtlı çalışmada "
    "sizin girdiğiniz değerler kalır; programın güncel tahminleri farklıysa Başlangıç'ta uyarı ve **Güncel tahminleri uygula** düğmesi çıkar. "
-   "Asgari ücret ve vergi dilimleri tahmindir; resmî değerler açıklanınca güncelleyin. Her yıl değişenler sayfanın üstündeki **Bu yıl "
+   "2027 asgari ücreti açıklanan tutardır (net 36.521,10 TL, brüt 42.966,00 TL); sonraki yılın asgari ücreti ve vergi dilimleri tahmindir, resmî değerler açıklanınca güncelleyin. Her yıl değişenler sayfanın üstündeki **Bu yıl "
    "güncellenecekler** kartındadır; nadiren değişenler **Tüm parametreler** bölümündedir.", "kayitucreti", "analiz_kipi",
    "kayit ucreti planlama varsayimlar parametre deger nereden geliyor kaynak varsayilan tahmin enflasyon asgari ucret ufe tufe", sira=60)
 _e("Kayıt Ücreti Planlama'da işletme gideri tahmini nasıl hesaplanır?",
@@ -280,7 +311,7 @@ _e("Sabit kıymetin amortisman süresi nereden geliyor? Listede olmayan bir şey
    "Süreler **VUK faydalı ömür listesinden** gelir (Gelir İdaresi'nin amortisman oranları tablosu: 333 Sıra No'lu VUK Genel Tebliği ve onu "
    "değiştiren tebliğler; program okulların kullandığı kalemleri listenin sıra numarası ve süresiyle içinde taşır, internete bağlanmaz). "
    "**Onay bekleyenler**'de program ürün adından kalemi önerir (örneğin klima 3.9.5 – 15 yıl, bilgisayar 4.1 – 4 yıl, mobilya 3.1 – 5 yıl); "
-   "emin değilse kutu boş gelir, **VUK listesi kalemi**'nden siz seçersiniz. Listede ayrıca sayılmayan demirbaş **3.95 Diğer** (5 yıl) olur. "
+   "emin değilse kutu boş gelir, **VUK listesi kalemi**'nden siz seçersiniz. Listede ayrıca sayılmayan demirbaş **Diğer demirbaşlar** (5 yıl) olur. "
    "**Özel maliyet**te (264) kira süresi yazılırsa o süre, yazılmazsa listedeki 5 yıl; **haklar**da (260) sözleşme süresi, süresizse 15 yıl. "
    "**Süre** kutusuna yazdığınız süre her zaman önce gelir ve sonradan ezilmez.",
    "sabit", "analiz_kipi", "amortisman suresi faydali omur vuk listesi kalem sira no 333 teblig klima bilgisayar mobilya ozel maliyet haklar kira", sira=69)
@@ -324,15 +355,24 @@ def _esles(a, b):
 _e("Ekranı koyu (gece) görünümüne nasıl alırım?",
    "**Ayarlar › Görünüm › Renk düzeni**'nden **Koyu**'yu seçin; sayfa bir kez yenilenir ve bütün ekranlar koyu zeminle açılır. Seçim yalnız "
    "sizin hesabınız için saklanır (girişsiz Okulist Analiz'de bu kurulum için); başka bir kullanıcının görünümü değişmez. Ayarlar'a giremeyen "
-   "rollerde aynı seçim **Şifremi değiştir** sayfasındadır. Açık'a dönmek için aynı yerden **Açık**'ı seçin. Word, PDF ve Excel çıktıları, "
+   "rollerde aynı seçim **Şifremi değiştir** sayfasındadır. Açık'a dönmek için aynı yerden **Açık**'ı seçin. "
+   "Üçüncü seçenek **Okul Yılı** açık zeminlidir: bölümler solda dar bir çubukta (telefonda altta), bölümün sayfaları üstte sekme olarak durur; "
+   "sık kullanılanlar üstteki **Kısayollar**'da, çıkış ve tutar seçimi adınızın yazdığı düğmededir. Word, PDF ve Excel çıktıları, "
    "sözleşme, makbuz, Luca dosyası, yazdırma görünümü ve indirilen Kayıt Ücreti Planlama dosyası her zaman açık zeminlidir.",
-   kelimeler="koyu tema karanlik gece gorunum renk duzeni siyah zemin acik tema goz yorgunlugu dark mode", sira=176)
+   kelimeler="koyu tema karanlik gece gorunum renk duzeni siyah zemin acik tema goz yorgunlugu dark mode okul yili gorunumu ust menu dar menu", sira=176)
 _e("Kayıt Ücreti Planlama'da personel tablosu nasıl temizlenir?",
    "Planlamada **Personel** sayfasında **Personel tablosunu temizle** düğmesine basın ve seçin: bütün liste, satır numarasının yanındaki kutucukla "
    "seçtiğiniz satırlar ya da yalnız elle yazdıklarınız (maliyet dağıtımı ve kademe yüzdeleri, kişiye özel ek ders ücreti, diğer aylık ek ödeme, zam ayı ve sayısı, elle net maaşlar, kira). "
    "Önce kaç satırın ya da alanın gideceği sorulur; ardından **Geri al** ile önceki hâline dönebilirsiniz. Bütün liste temizlenince "
    "beyannameden gelen kişiler, Okulist Analiz verisi yeniden yüklenerek geri getirilir. Norm kadro, öğrenci, ücret ve varsayımlar değişmez.",
    None, "analiz_kipi", "personel tablo temizle sil bosalt geri al planlama elle net maas", sira=177)
+_e("Kayıt Ücreti Planlama'da tadilat ve lisans gibi yatırımlar (260 / 264) nasıl hesaplanır?",
+   "Planlamada **İşletme Giderleri** sayfasının altındaki **260 Haklar ve 264 Özel maliyetler** tablosuna yazın. Gidere, ücrete ve vergiye "
+   "yalnız **amortismanı**, nakit akışına planlanan alımın **tamamı + KDV'si** girer; 253–255 alımlarının ise tamamı gider tablosundadır. "
+   "Faturalarınızdaki alım öneri olarak görünür, **Hesaba kat** düğmesine basınca eklenir. Her alım kendi yılından başlar: kira 6 yılsa bu yılki "
+   "3.000.000 TL ÷ 6, bütçe yılında planlanan 600.000 TL kalan 5 yıla bölünür → 620.000 TL. Kira süresi belli değilse 5 yıl. Vergi kuralı "
+   "esas alınmıştır (VUK 327); muhasebe kaydını mali müşavirinizle teyit edin.",
+   None, "analiz_kipi", "tadilat yatirim lisans yazilim hak ozel maliyet 260 264 amortisman kira suresi hesaba kat planlama", sira=177.1)
 
 # Ücretli bölümlerin yanıtları ayrı dosyada (V.1.1.5, sınama T3-13): Okulist Analiz kurulumunda / açık kopyada yoktur; burada yalnız
 # Analiz'de de görünen yanıtlar durur (düzey 0'da gösterilenlerin tamamı). Dosya varsa yanıtlar eklenir ve ortak sıraya dizilir.
@@ -343,9 +383,10 @@ except (ImportError, KeyError):          # dosya / kayıt yoksa (Okulist Analiz)
     _ucretli = None
 if _ucretli is not None:
     _ucretli.ekle(_e)
-    Y.sort(key=lambda y: y["sira"])
+Y.sort(key=lambda y: y["sira"])
 
 for _y in Y:
+    _y["_g"] = [a for a in (kelimeler(x) for x in _y["kelimeler"].split("|")[1:]) if a]      # günlük dille soruluş
     _y["_s"], _y["_k"], _y["_c"] = kelimeler(_y["soru"]), kelimeler(_y["kelimeler"]), set(kelimeler(_y["yanit"]))
 
 
@@ -354,6 +395,8 @@ def gorunur(y, izin_var, modul_acik, duzey=None):
     if y.get("veri") and not VERI_DOSYALARI[y["veri"]].exists():
         return False
     if duzey == 0 and str(y["soru"]).startswith(DUZEY1_SORULARI):
+        return False
+    if duzey != 0 and str(y["soru"]).startswith(DUZEY0_SORULARI):
         return False
     if y["izin"] is None:
         return True
@@ -392,8 +435,10 @@ def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4, duzey=None):
                 puan += 2
             elif any(uyar(s) for s in y["_c"]):
                 puan += 1
-        if puan >= 3 or (puan >= 2 and len(q) == 1):
-            sonuc.append((puan / (1 + 0.05 * len(y["_s"])), duzeye_gore(y, duzey)))
+        # günlük dille soruluş: kalıbın bütün kelimeleri soruda geçiyorsa yanıt öne çıkar (V.1.2, B12)
+        gunluk = max((len(a) for a in y["_g"] if all(any(_esles(k, s) or len(s) >= 3 and k.startswith(s) for k in q) for s in a)), default=0)
+        if puan >= 3 or (puan >= 2 and len(q) == 1) or gunluk:
+            sonuc.append((puan / (1 + 0.05 * len(y["_s"])) + 3 * gunluk, duzeye_gore(y, duzey)))
     sonuc.sort(key=lambda x: -x[0])
     return sonuc[:en_cok]
 

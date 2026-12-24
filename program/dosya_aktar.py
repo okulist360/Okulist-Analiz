@@ -43,6 +43,48 @@ def metin(v):
     return " ".join(str(v).split())
 
 
+EN_COK_ACIK_BAYT = 200 * 1024 * 1024
+
+
+def excel_denetle(veri, en_cok_satir, en_cok_sutun=600):
+    """Excel dosyası okunmadan önce boyut denetimi (V.1.2, G2-4): birkaç kilobaytlık dosya açılınca yüz binlerce satır olabilir ve okuma
+    programı dakikalarca meşgul eder. Açılmış toplam boyut ZIP dizininden, satır / sütun sayısı sayfa metni parça parça taranarak bulunur.
+    ZIP olmayan (bozuk / parolalı) dosyada bir şey yapmaz; hatayı okuyan işlev söyler."""
+    import zipfile
+    try:
+        z = zipfile.ZipFile(io.BytesIO(veri))
+    except (zipfile.BadZipFile, OSError):
+        return
+    with z:
+        if sum(i.file_size for i in z.infolist()) > EN_COK_ACIK_BAYT:
+            raise Hata("Excel dosyası açılınca çok büyüyor (200 MB'tan fazla). Gereksiz satır ve sayfaları silip yeniden deneyin.")
+        for i in z.infolist():
+            if not re.match(r"xl/worksheets/[^/]+\.xml$", i.filename):
+                continue
+            satir = en_satir = en_sutun = 0
+            kalan = b""
+            try:
+                with z.open(i) as f:
+                    while parca := f.read(1 << 20):
+                        p = kalan + parca
+                        kes = p.rfind(b"<")                    # yarım kalan etiket sonraki parçayla okunur
+                        p, kalan = (p[:kes], p[kes:]) if kes > 0 else (p, b"")
+                        satir += len(re.findall(rb"<(?:\w+:)?row[\s>/]", p))
+                        for r in re.findall(rb"<(?:\w+:)?row\s[^>]*?\br=\"(\d{1,9})\"", p):
+                            en_satir = max(en_satir, int(r))
+                        for h, r in re.findall(rb"(?:<(?:\w+:)?c\s[^>]*?\br=\"|<(?:\w+:)?mergeCell\s[^>]*?:)\$?([A-Z]{1,3})\$?(\d{1,9})\"", p):
+                            n = 0
+                            for b in h:
+                                n = n * 26 + b - 64
+                            en_sutun, en_satir = max(en_sutun, n), max(en_satir, int(r))
+                        if max(satir, en_satir) > en_cok_satir or en_sutun > en_cok_sutun:
+                            sinir = f"{en_cok_satir:,}".replace(",", ".")
+                            raise Hata(f"Excel dosyasında çok fazla satır ya da sütun var (en çok {sinir} satır, {en_cok_sutun} sütun okunur). Boş görünen "
+                                       "satırlar biçimlendirilmiş olabilir: yalnız dolu bölümü yeni bir dosyaya kopyalayıp yeniden deneyin.")
+            except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError, RuntimeError):
+                return
+
+
 def oku(veri, ad):
     """Dosyayı tabloya çevirir (bütün hücreler olduğu gibi; tamamen boş satır ve sütunlar atılır)."""
     if len(veri) > EN_BUYUK_BAYT:
@@ -50,6 +92,7 @@ def oku(veri, ad):
     uzanti = str(ad or "").lower().rsplit(".", 1)[-1]
     try:
         if uzanti in ("xlsx", "xlsm"):
+            excel_denetle(veri, max(EN_COK_SATIR * 4, 20000))       # biçimlendirilmiş boş satır payıyla
             df = pd.read_excel(io.BytesIO(veri), dtype=object, engine="openpyxl")
         elif uzanti == "csv":
             df = None

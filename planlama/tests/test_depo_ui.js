@@ -38,8 +38,8 @@ const FV = (kurum, n) => ({ tur: 'fatura-okuyucu/kayit-ucreti', surum: 2, kimlik
   ok(c.errors.length === 0, 'açılışta hata yok ' + JSON.stringify(c.errors.slice(0, 2)));
   ok(c.J('S.meta.okul') === 'Kuzey Şubesi' && c.J('S.fatura.kurum') === 'Kuzey Şubesi', 'Kuzey dosyası Kuzey çalışmasını açar: ' + c.J('S.meta.okul'));
   ok(c.J('S.personel[0].ad') !== 'Hayali Öğretmen' && c.J('S.ogr[3].mevcut') !== 22, 'Güney personeli / öğrencisi Kuzey çalışmasına gelmez');
-  ok(c.J('[S.params.asgOcak0, S.params.asgOcak1, S.params.asgOcak2, S.params.enflasyon, S.params.enflasyon2]').join() === '28075.5,36500,53000,0.27,0.4',
-    'yeni çalışma güncel tahminlerle açılır (28.075,5 / 36.500 / 53.000; %27 / %40)');
+  ok(c.J('[S.params.asgOcak0, S.params.asgOcak1, S.params.asgOcak2, S.params.enflasyon, S.params.enflasyon2]').join() === '28075.5,36521.1,53000,0.27,0.4',
+    'yeni çalışma güncel tahminlerle açılır (28.075,5 / 36.521,10 / 53.000; %27 / %40)');
   ok(c.ev(`$('#v-baslangic').textContent`).indexOf('Güney Eğitim Merkezi') >= 0, 'Başlangıç’ta bu tarayıcıdaki diğer çalışma (Güney) bilgi olarak yazar');
   depo = await c.depoDok();
   ok(!(BASE in depo) && Object.keys(depo).filter((k) => k.indexOf(BASE + '|kurum|') === 0).length === 2, 'iki kurumun kaydı ayrı yerde; eski genel kayıt kendi kurumunun yerine taşındı: ' + Object.keys(depo).join(' ; '));
@@ -52,9 +52,10 @@ const FV = (kurum, n) => ({ tur: 'fatura-okuyucu/kayit-ucreti', surum: 2, kimlik
   console.log('C) kayıtlı çalışmada eski tahminler');
   ok(d.J('[S.params.asgOcak1, S.params.asgOcak2, S.params.enflasyon2]').join() === '35000,45000,', 'kayıtlı değerler kendiliğinden DEĞİŞMEZ');
   const t0 = d.ev(`$('#tahminMsg') ? $('#tahminMsg').textContent : ''`);
-  ok(t0.indexOf('35.000') >= 0 && t0.indexOf('36.500') >= 0 && t0.indexOf('boş') >= 0 && t0.indexOf('%40') >= 0, 'Başlangıç’ta uyarı: eski ve güncel değerler yan yana');
-  d.ev(`ACT['tahmin-uygula']()`);
-  ok(d.J('[S.params.asgOcak0, S.params.asgOcak1, S.params.asgOcak2, S.params.enflasyon, S.params.enflasyon2]').join() === '28075.5,36500,53000,0.27,0.4' && !d.ev(`$('#tahminMsg')`),
+  ok(t0.indexOf('45.000') >= 0 && t0.indexOf('53.000') >= 0 && t0.indexOf('boş') >= 0 && t0.indexOf('%40') >= 0, 'Başlangıç’ta uyarı: eski ve güncel değerler yan yana');
+  ok(d.ev(`$('#asgariMsg').textContent`).indexOf('36.521,10') >= 0, 'açıklanan 2027 asgari ücreti ayrı bilgi satırında');
+  d.ev(`ACT['tahmin-uygula'](); ACT['asgari-uygula']()`);
+  ok(d.J('[S.params.asgOcak0, S.params.asgOcak1, S.params.asgOcak2, S.params.enflasyon, S.params.enflasyon2]').join() === '28075.5,36521.1,53000,0.27,0.4' && !d.ev(`$('#tahminMsg')`),
     '“Güncel tahminleri uygula” ile değerler gelir, uyarı kalkar');
   const k = await ac(gom(FV('Güney Eğitim Merkezi', 1)), depo);
   k.ev(`ACT['tahmin-kapat']()`);
@@ -62,7 +63,7 @@ const FV = (kurum, n) => ({ tur: 'fatura-okuyucu/kayit-ucreti', surum: 2, kimlik
 
   console.log('D) boş çalışma dosyası');
   const b = await ac(html, depo);
-  ok(b.J('S.meta.okul') !== 'Güney Eğitim Merkezi' && b.J('S.meta.okul') !== 'Kuzey Şubesi' && b.J('S.params.asgOcak1') === 36500 && !b.ev(`$('#tahminMsg')`),
+  ok(b.J('S.meta.okul') !== 'Güney Eğitim Merkezi' && b.J('S.meta.okul') !== 'Kuzey Şubesi' && b.J('S.params.asgOcak1') === 36521.1 && !b.ev(`$('#tahminMsg')`),
     'gömülü verisiz dosya kurum çalışmalarını açmaz; güncel tahminlerle boş başlar');
   const b2 = await ac(gom(FV('Batı Kampüsü', 3)), { [BASE]: JSON.stringify(Object.assign(JSON.parse(guneyKaydi), { fatura: null, meta: { okul: 'Batı Kampüsü', butceYili: 2027 } })) });
   ok(b2.J('S.meta.okul') === 'Batı Kampüsü' && b2.J('S.personel[0].ad') === 'Hayali Öğretmen', 'faturasız başlanmış çalışma, okul adı aynı kurumun dosyasıyla açılınca o kuruma geçer');

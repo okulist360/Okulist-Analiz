@@ -15,7 +15,7 @@
    ],
    [
     "Hedef kâr",
-    "Kalem marjı toplam maliyet üzerinden: Eğitim ve Takviye %10, Yemek %5, Kitap-Kırtasiye %0 (Varsayımlar). Özet’te toplam hedef: marjlar + mahsup edilmeyen diğer gelir; gerçekleşen kâr bunun altına düşerse “Hedef kâra göre açık” uyarısı verir. Dikkat: hedef marj maliyete göredir (maliyetin %10’u gelirin yaklaşık %9,1’idir); Özet ve Pano kârı hem gelire hem maliyete oranlayarak gösterir, hedefle karşılaştırılacak olan maliyete göre orandır."
+    "Kalem marjı toplam maliyet üzerinden: Eğitim ve Takviye {V:hedefMarj}, Yemek {V:yemekMarj}, Kitap-Kırtasiye {V:kitapMarj} (başlangıç değerleri; Varsayımlar’dan değişir). Özet’te toplam hedef: marjlar + mahsup edilmeyen diğer gelir; gerçekleşen kâr bunun altına düşerse “Hedef kâra göre açık” uyarısı verir. Dikkat: hedef marj maliyete göredir (maliyetin %10’u gelirin yaklaşık %9,1’idir); Özet ve Pano kârı hem gelire hem maliyete oranlayarak gösterir, hedefle karşılaştırılacak olan maliyete göre orandır."
    ],
    [
     "PERSONEL VE BORDRO"
@@ -132,6 +132,10 @@
    [
     "Sabit kıymet alımları (253–255)",
     "780’den sonraki bölüm: 253 Tesis, makine ve cihazlar; 254 Taşıtlar; 255 Demirbaşlar. Diğer kalemlerle aynı formülle hesaplanır ve doğrudan maliyete eklenir (amortisman ayrıca girilmez; 740.14 Küçük Demirbaş Alım Giderleri sınır altı demirbaşlar içindir). Varsayılan: dağıtım Şube, ücret kalemi Eğitim, öğrenciye göre değişen pay %0. Mizan kullananlar bu hesaplara dönem içi alım tutarını (borç hareketi) yazmalıdır."
+   ],
+   [
+    "Haklar ve özel maliyetler (260 / 264)",
+    "İşletme Giderleri’nin altındaki tabloya girilir. Gidere, ücrete ve vergiye yalnız amortismanı; nakit akışına planlanan alımın tamamı ve KDV’si yazılır (253–255 alımlarının ise tamamı gider tablosuna girer). Faturalardaki alım öneridir, “Hesaba kat” düğmesiyle eklenir. Her alım kendi yılından başlar: bu yılki alım kira süresine, bütçe yılında planlanan alım kalan kira süresine bölünür; süre belli değilse 5 yıl (260’ta 15 yıl). Örnek: kira 6 yıl, bu yıl 3.000.000 TL, planlanan 600.000 TL → 500.000 + 120.000 = 620.000 TL. Demirbaş sınırını (Varsayımlar) aşmayan planlanan alım doğrudan giderdir. Vergi kuralı esas alınmıştır (VUK 327); mali müşavirinizle teyit edin."
    ],
    [
     "Diğer Giderler",
@@ -289,7 +293,7 @@
    [
     "9",
     "Eğitim + Etüt fiyatı",
-    "Kademe içinde Eğitim + Etüt toplamı aynıdır. Eğitim kanuni artış sınırına kadar, kalanı Etüt olarak yazılır; Eğitim yeterliyse Etüt 0 yazılabilir. Geçen yıl 0 bildirilen kalemde tavan yoktur."
+    "Ücret Esaslı çalışmada her sınıf kendi MEB tavanından fiyatlanır; “Kademe içinde aynı fiyat” seçilirse kademede Eğitim + Etüt aynıdır. Maliyet Esaslı çalışmada kademe içinde Eğitim + Etüt toplamı aynıdır: Eğitim kanuni artış sınırına kadar, kalanı Etüt olarak yazılır; Eğitim yeterliyse Etüt 0 yazılabilir. Geçen yıl 0 bildirilen kalemde tavan yoktur."
    ],
    [
     "10",

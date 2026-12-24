@@ -21,8 +21,8 @@ PLAN = os.path.join(KOK, 'planlama')
 PROG = os.path.join(KOK, 'program')
 PY = sys.executable
 HIZLI = '--hizli' in sys.argv
-UI_TESTLERI = ('test_tumevarim_ui.js', 'test_ui.js', 'test_plan_ui.js', 'test_share.js', 'test_senaryo_ui.js', 'test_giris_ui.js',
-               'test_fatura_ui.js', 'test_nakit_ui.js', 'test_satis_ui.js', 'test_gider_ui.js', 'test_paket_ui.js', 'test_plan_aktar_ui.js', 'test_kesinlesme_ui.js', 'test_kadro_ui.js', 'test_sekme_yapistir_ui.js', 'test_depo_ui.js', 'test_amortisman_ui.js', 'test_inceleme_ui.js', 'test_cinsiyet_ui.js', 'test_ucretli_ui.js', 'test_saat_duzeni_ui.js', 'test_nobet_oneri_ui.js', 'test_giris_sinifi_ui.js', 'test_marj_ui.js', 'test_ek_takvim_ui.js', 'test_zam_ayi_ui.js', 'test_yil_etiket_ui.js', 'test_veli_donem_ui.js', 'test_gosterge_ui.js', 'test_ortak_saat_ui.js', 'test_native_ui.js', 'test_paket_karar_ui.js', 'test_gosterge_uygula_ui.js', 'test_pers_sabit_ui.js', 'test_pers_temizle_ui.js', 'test_kira_ui.js', 'test_filtre_ui.js', 'test_takviye_ui.js', 'test_tavan_ui.js', 'test_etut_kural_ui.js', 'test_alt_sinir_ui.js', 'test_tek_oran_ui.js', 'test_kitap_oran_ui.js', 'test_norm24_ui.js', 'test_cins_varsayilan_ui.js', 'test_ing_iki_satir_ui.js', 'test_norm_aktar_ui.js', 'test_gorev_varsayilan_ui.js', 'test_zam_sayisi_ui.js', 'test_mizan_duzeltme_ui.js', 'test_mizan_eski_kayit_ui.js', 'test_de_ad_ui.js', 'test_gider_endeks.js', 'test_gider_endeks_ui.js', 'test_gider_model.js', 'test_ik_personel_ui.js', 'test_senaryo_tam_sayi_ui.js')
+UI_TESTLERI = ('test_giris_kontrol_ui.js', 'test_tumevarim_ui.js', 'test_ui.js', 'test_plan_ui.js', 'test_share.js', 'test_senaryo_ui.js', 'test_giris_ui.js',
+               'test_fatura_ui.js', 'test_nakit_ui.js', 'test_satis_ui.js', 'test_gider_ui.js', 'test_paket_ui.js', 'test_plan_aktar_ui.js', 'test_kesinlesme_ui.js', 'test_kadro_ui.js', 'test_sekme_yapistir_ui.js', 'test_depo_ui.js', 'test_amortisman_ui.js', 'test_yatirim_26x_ui.js', 'test_asgari_2027_ui.js', 'test_inceleme_ui.js', 'test_cinsiyet_ui.js', 'test_ucretli_ui.js', 'test_saat_duzeni_ui.js', 'test_nobet_oneri_ui.js', 'test_giris_sinifi_ui.js', 'test_marj_ui.js', 'test_ek_takvim_ui.js', 'test_zam_ayi_ui.js', 'test_yil_etiket_ui.js', 'test_veli_donem_ui.js', 'test_gosterge_ui.js', 'test_ortak_saat_ui.js', 'test_native_ui.js', 'test_paket_karar_ui.js', 'test_gosterge_uygula_ui.js', 'test_pers_sabit_ui.js', 'test_pers_temizle_ui.js', 'test_kira_ui.js', 'test_filtre_ui.js', 'test_takviye_ui.js', 'test_tavan_ui.js', 'test_etut_kural_ui.js', 'test_alt_sinir_ui.js', 'test_tek_oran_ui.js', 'test_kitap_oran_ui.js', 'test_norm24_ui.js', 'test_cins_varsayilan_ui.js', 'test_ing_iki_satir_ui.js', 'test_norm_aktar_ui.js', 'test_gorev_varsayilan_ui.js', 'test_zam_sayisi_ui.js', 'test_mizan_duzeltme_ui.js', 'test_mizan_eski_kayit_ui.js', 'test_de_ad_ui.js', 'test_gider_endeks.js', 'test_gider_endeks_ui.js', 'test_gider_model.js', 'test_ik_personel_ui.js', 'test_senaryo_tam_sayi_ui.js')
 try:
     sys.stdout.reconfigure(encoding='utf-8')
 except Exception:
@@ -52,6 +52,20 @@ def calistir(cmd, ad, klasor, gerekli=None, kuyruk=1, sessiz=False):
     return cikti
 
 
+def surum_notu_denetimi():
+    """Uzun testlerden önce: her sürüm notunun geçerli bir tarihi (YYYY-AA-GG) olmalı; boş tarih program testlerini durdurur."""
+    import json
+    from datetime import date
+    with open(os.path.join(PROG, 'sablon', 'surum_notlari.json'), encoding='utf-8') as f:
+        notlar = json.load(f)
+    for surum, n in notlar.items():
+        try:
+            date.fromisoformat(n['tarih'])
+        except (KeyError, TypeError, ValueError):
+            print(f'✗ HATA: sürüm notları – {surum} kaydının tarihi boş ya da yanlış (program/sablon/surum_notlari.json)'); sys.exit(1)
+
+
+surum_notu_denetimi()
 calistir([PY, 'web/plan_lib.py'], 'ders planı kütüphanesi', PLAN)
 calistir([PY, 'web/build_html.py'], 'planlama uygulaması (HTML)', PLAN)
 calistir(['node', 'web/test_engine.js'], 'dondurulmuş başvuru testi (motor ↔ eski Excel sonuçları)', PLAN,

@@ -21,8 +21,8 @@ BOLUMLER = {
               "kayit_muhasebe.py", "kayit_mutabakat.py", "kayit_rapor.py", "kayit_sozlesme.py", "kayit_temizle.py",
               "kayit_yedek.py", "nakit_akisi.py", "dosya_aktar_ekran.py", "belge_okuma.py", "belge_kamera.py", "fis_ayir.py", "tutar_okuyucu.py",
               "onnx_okuyucu.py", "hesap_plani.py", "yedek_sifre.py", "ag.py", "yardim_kayit.py", "kayit_menu.py",
-              "genel_arama.py", "gider_sablon.py", "hatirlatma.py", "odeme_takvimi.py", "son_acilanlar.py", "toplu_belge.py"),   # kullanılabilirlik turu 
-    "defter": ("kayit_defter.py", "kayit_defter_sayfa.py"),
+              "genel_arama.py", "gider_sablon.py", "hatirlatma.py", "odeme_takvimi.py", "son_acilanlar.py", "toplu_belge.py", "yil_seridi.py"),   # kullanılabilirlik turu 
+    "defter": ("kayit_defter.py", "kayit_defter_sayfa.py", "gecmis_duzeltme.py", "gecmis_duzeltme_sayfa.py"),
     "egitim": ("egitim.py", "egitim_sayfa.py", "egitim_planla.py", "asc_oku.py", "tatil.py"),
     "stok": ("stok.py", "stok_sayfa.py", "urun_onay.py"),
     "yemekhane": ("yemekhane.py", "yemekhane_sayfa.py", "maliyet.py", "irsaliye_parser.py", "irsaliye_okuma.py"),

@@ -14,14 +14,17 @@ import functools
 import html
 import io
 import re
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
 from lxml import etree
 from lxml import html as lhtml
 
-import fatura_parser
-import veritabani as vt
+if __name__ != "__main__":          # şablon süreci (en altta) yalnız lxml kullanır: hızlı açılsın, veritabanı katmanını yüklemesin
+    import fatura_parser
+    import veritabani as vt
 
 AYIRAC = " › "
 NS = {"cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
@@ -181,6 +184,29 @@ def _temizle(cikti):
     return lhtml.tostring(belge, encoding="unicode", doctype="<!DOCTYPE html>")
 
 
+SABLON_SURESI = 15          # saniye
+
+
+def _donustur(sablon, fatura):
+    return str(etree.XSLT(etree.fromstring(sablon, parser=_PARSER), access_control=_ERISIM)(etree.ElementTree(etree.fromstring(fatura))))
+
+
+def _sablonu_uygula(sablon, fatura):
+    """Şablon faturayla dışarıdan gelir; sonsuz döngüye giren şablon programı (herkesin oturumunu) kilitlemesin diye ayrı süreçte ve süre
+    sınırıyla uygulanır (S6). Ayrı süreç yalnız bu dosyayı çalıştırır, veritabanına dokunmaz."""
+    sablon = sablon if isinstance(sablon, bytes) else str(sablon).encode("utf-8")
+    try:
+        s = subprocess.run([sys.executable, "-E", "-s", str(Path(__file__).resolve()), "--donustur"], timeout=SABLON_SURESI, capture_output=True,
+                           input=len(sablon).to_bytes(8, "big") + sablon + fatura, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        raise GorunumYok(f"Faturanın görünüm şablonu {SABLON_SURESI} saniyede tamamlanmadı; şablon bozuk olabilir.")
+    except OSError as e:
+        raise GorunumYok(f"Faturanın görünüm şablonu çalıştırılamadı ({str(e)[:120]}).")
+    if s.returncode:
+        raise GorunumYok(f"Faturanın görünüm şablonu uygulanamadı ({s.stderr.decode('utf-8', 'replace').strip()[:120]}).")
+    return s.stdout.decode("utf-8")
+
+
 def gorunum(con, uuid):
     """Faturanın kendi şablonuyla HTML görüntüsü. Olmuyorsa GorunumYok."""
     satir = con.execute("SELECT dosya_adi FROM faturalar WHERE uuid = ?", [uuid]).fetchone()
@@ -191,12 +217,7 @@ def gorunum(con, uuid):
     sablon = _sablon(fatura)
     if sablon is None:
         raise GorunumYok("Bu faturanın XML dosyasında görünüm şablonu yok.")
-    try:
-        donustur = etree.XSLT(etree.fromstring(sablon, parser=_PARSER), access_control=_ERISIM)
-        sonuc = donustur(etree.ElementTree(etree.fromstring(etree.tostring(fatura))))
-        cikti = str(sonuc)
-    except (etree.XSLTError, etree.XMLSyntaxError, ValueError) as e:
-        raise GorunumYok(f"Faturanın görünüm şablonu uygulanamadı ({str(e)[:120]}).")
+    cikti = _sablonu_uygula(sablon, etree.tostring(fatura))
     if len(cikti.strip()) < 50:
         raise GorunumYok("Faturanın görünüm şablonu boş bir sayfa üretti.")
     return _temizle(cikti)
@@ -309,6 +330,11 @@ def yazdirma_dugmesi_ekle(sayfa, sigdir=False):
     return _SARMAL.replace("__SIGDIR__", "true" if sigdir else "false").replace("__FATURA__", html.escape(sayfa, quote=True))
 
 
+_TIPLER = {"SATIS": "Satış", "IADE": "İade", "TEVKIFAT": "Tevkifat", "ISTISNA": "İstisna", "OZELMATRAH": "Özel matrah", "IHRACKAYITLI": "İhraç kayıtlı"}
+_SENARYOLAR = {"TEMELFATURA": "Temel fatura", "TICARIFATURA": "Ticari fatura", "EARSIVFATURA": "e-Arşiv fatura", "KAMU": "Kamu"}
+_PARALAR = {"TRY": "TL", "TRL": "TL"}
+
+
 def sade_gorunum(con, uuid):
     """Şablon yoksa ya da açılmıyorsa veri tabanındaki bilgilerle basit fatura görünümü."""
     b = con.execute(
@@ -318,6 +344,8 @@ def sade_gorunum(con, uuid):
     if b is None:
         return "<p>Fatura bulunamadı.</p>"
     no, tarih, firma, vkn, alici, tip, senaryo, para, kh, kdv, kd, od = b
+    tip, senaryo, para = _TIPLER.get(tip, tip), _SENARYOLAR.get(senaryo, senaryo), _PARALAR.get(para, para)          # R-57: ham kod yerine okunur ad
+    tarih = f"{tarih[8:10]}.{tarih[5:7]}.{tarih[:4]}" if tarih and re.match(r"\d{4}-\d\d-\d\d", tarih) else tarih
     e = lambda x: html.escape(str(x if x is not None else ""))
     s = lambda v: "" if v is None else f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     satirlar = con.execute("SELECT sira, mal_adi, miktar, birim_adi, birim_fiyat, kdv_orani, satir_tutari "
@@ -338,3 +366,12 @@ def sade_gorunum(con, uuid):
             f"</b></td><td class=s><b>{s(od)} {e(para)}</b></td></tr></table>"
             f"<p style='color:#777;font-size:11px'>Programın sade görünümü (faturanın kendi şablonu "
             f"kullanılamadı).</p></body></html>")
+
+if __name__ == "__main__" and "--donustur" in sys.argv:
+    _g = sys.stdin.buffer.read()
+    _n = int.from_bytes(_g[:8], "big")
+    try:
+        sys.stdout.buffer.write(_donustur(_g[8:8 + _n], _g[8 + _n:]).encode("utf-8"))
+    except Exception as _e:  # noqa: BLE001 – ileti ana sürece hata çıkışından gider
+        sys.stderr.buffer.write(str(_e).encode("utf-8", "replace"))
+        sys.exit(2)

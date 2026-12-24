@@ -74,7 +74,20 @@ def ac(adres, giris=True):
     return at.run()
 
 
+# İlk şifre yalnız programın kurulu olduğu bilgisayarda belirlenir (V.1.2, G2-5): lisans kabul edilmiş, bağlantı yerel sayılır
+import lisans  # noqa: E402
+import modul  # noqa: E402
+import veritabani as vt  # noqa: E402
+_c = vt.baglan()
+lisans.kabul_et(_c, 0, "sunucu bilgisayar")
+_c.close()
+modul.SINAMA = {"MAB_ERISIM_TESTI": "uzak"}
+_ag = ac("ana-sayfa", giris=False)
+kontrol("Ağdan bağlanan ilk şifreyi belirleyemez", not _ag.exception and not any(t.key == "ilk_sifre1" for t in _ag.text_input),
+        [str(e.value)[:300] for e in _ag.exception])
+modul.SINAMA = {"MAB_ERISIM_TESTI": "yerel"}
 ilk = ac("ana-sayfa", giris=False)
+modul.SINAMA = {}
 kontrol("İlk açılış: şifre belirleme formu çıkar (Okulist Analiz'de şifre zorunlu), sayfa açılmaz",
         not ilk.exception and any(t.key == "ilk_sifre1" for t in ilk.text_input), [str(e.value)[:300] for e in ilk.exception])
 
@@ -100,7 +113,6 @@ kontrol("Meslek kodu listesi yüklü: kod resmî adıyla gösterilir", bool(muht
         len(muhtasar.meslek_adlari()))
 # Koyu görünüm (V.1.1.6): kullanıcısız kipte kurulumun seçimi; Koyu seçiliyken de sayfalar hatasız açılır, Ayarlar'da seçim kutusu durur
 import tema  # noqa: E402
-import veritabani as vt  # noqa: E402
 _c = vt.baglan()
 tema.kaydet(_c, tema.KOYU)
 _c.close()

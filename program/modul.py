@@ -158,11 +158,12 @@ def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
                      'baska_bilgisayar' | 'bozuk',
       salt_okunur  – True: bölümler görünür ama değiştirilemez (süre bitti / başka bilgisayar),
       urun, kurum, bitis, kalan_gun (bitişe; geçtiyse eksi), ek_sure_bitis, no, kurulum (bu bilgisayar), ileti (kullanıcıya),
+      saat_ileti   – bilgisayarın tarihi son işlem gününden önceyse uyarı metni (yalnız durum / etkin_durum),
       deneme       – True: deneme anahtarı (yükte "tur": "deneme"); urun_etiket – durum satırı için ad (“Okulist Kayıt (deneme)”)."""
     bugun = bugun or dt.date.today()
     kurulum = kurulum_no() if kurulum is _HESAPLA else kurulum
     d = {"duzey": 0, "evre": "yok", "salt_okunur": False, "urun": URUN_ADLARI[0], "kurum": None, "bitis": None,
-         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None, "deneme": False,
+         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None, "saat_ileti": None, "deneme": False,
          "urun_etiket": URUN_ADLARI[0]}
     if not (metin or "").strip():
         return d
@@ -239,6 +240,82 @@ def anahtar_metni(ana_con):
     return vt.ayar_oku(ana_con, ANAHTAR_AYARI) or ""
 
 
+SINAMA = {}              # sınama ayarları: YALNIZ test süreci doldurur; program ortam değişkeninden okumaz (V.1.2, G2-11)
+
+
+def sinama(ad):
+    """Test sürecinin açtığı sınama ayarı; kurulu programda ve açık kopyada her zaman None."""
+    return SINAMA.get(ad)
+
+
+# ---------------------------------------------------------------- bilgisayar saati geri alınmışsa (V.1.2, S7; karar 24.12.2026)
+SAAT_PAYI = 1            # gün: saat dilimi / yaz saati farkı geri alınmış sayılmaz
+SAAT_GUN_SAYISI = 3      # bugünden sonraki en az üç ayrı işlem günü aranır: saatin bir kez yanlış ileri gitmesi süreyi kısaltmaz
+_ISLEM_GUNLERI = {}      # veritabanı yolu → [okunan son satır, işlem günleri]
+
+
+def _islem_gunleri():
+    """İki işlem günlüğündeki (faturalar.db, kayit.db) günler; yalnız okur, her çağrıda yalnız eklenen satırlara bakar."""
+    import sqlite3
+    import veritabani as vt
+    sonuc = set()
+    for yol, tablo in ((vt.DB_YOLU, "islem_gunlugu"), (vt.DB_YOLU.parent / "kayit.db", "gunluk")):
+        try:
+            if not yol.exists():
+                continue
+            c = sqlite3.connect(str(yol), timeout=5)
+            try:
+                son = c.execute(f"SELECT MAX(id) FROM {tablo}").fetchone()[0] or 0
+                on = _ISLEM_GUNLERI.get(str(yol))
+                if on is None or son < on[0]:
+                    on = _ISLEM_GUNLERI[str(yol)] = [0, set()]
+                if son > on[0]:
+                    on[1].update(r[0] for r in c.execute(f"SELECT DISTINCT substr(zaman, 1, 10) FROM {tablo} WHERE id > ? AND id <= ?", [on[0], son]) if r[0])
+                    on[0] = son
+                sonuc |= on[1]
+            finally:
+                c.close()
+        except sqlite3.Error:
+            continue
+    return sonuc
+
+
+def son_islem_gunu(bugun, gunler):
+    """Bilgisayarın tarihi son işlem günlerinden önceyse o gün, değilse None. gunler: "YYYY-AA-GG" işlem günleri."""
+    sinir = (bugun + dt.timedelta(days=SAAT_PAYI)).isoformat()
+    ileri = sorted((g for g in gunler if g > sinir), reverse=True)
+    if len(ileri) < SAAT_GUN_SAYISI:
+        return None
+    try:
+        return dt.date.fromisoformat(ileri[SAAT_GUN_SAYISI - 1])
+    except ValueError:
+        return None
+
+
+def _saatli_durum(metin):
+    """Bugünkü durum. Bilgisayarın tarihi son işlem günlerinden önceyse süre o güne göre hesaplanır ve "saat_ileti" gelir. Yalnız bu yüzden
+    program salt okunura geçmez: bilgisayarın kendi tarihiyle süren anahtar kullanılmaya devam eder."""
+    bugun = dt.date.today()
+    gun = son_islem_gunu(bugun, _islem_gunleri()) if (metin or "").strip() else None
+    k = (metin, bugun, gun, kurulum_no(), tuple(ACIK_ANAHTARLAR))
+    if k not in _ONBELLEK:
+        if len(_ONBELLEK) > 64:
+            _ONBELLEK.clear()
+        d = durum_hesapla(metin, bugun)
+        if gun:
+            d2 = durum_hesapla(metin, gun)
+            if d2["evre"] == "bitti" and not d["salt_okunur"]:
+                ad = f"{d2['urun']} deneme" if d2["deneme"] else d2["urun"]
+                d2.update(evre="ek_sure", salt_okunur=False,
+                          ileti=f"{ad} anahtarının süresi, son işlem gününe ({_tarih(gun)}) göre {_tarih(d2['bitis'])} günü bitti."
+                                + (DENEME_SONU if d2["deneme"] else " Anahtarı yenileyin."))
+            d = d2
+            d["saat_ileti"] = (f"Bilgisayarın tarihi ({_tarih(bugun)}) son işlem gününden ({_tarih(gun)}) önce görünüyor. Windows'un tarih ve saat "
+                               "ayarını denetleyin; modül süresi son işlem gününe göre hesaplanıyor. Kayıtlarınıza erişim sürer.")
+        _ONBELLEK[k] = d
+    return _ONBELLEK[k]
+
+
 _ETKIN = {"zaman": None, "durum": None}
 ETKIN_SURE = 30          # sn: izin denetimi her çağrıda veritabanı okumasın; anahtar kaydedilince hemen yenilenir
 
@@ -262,23 +339,21 @@ def etkin_durum():
         except sqlite3.Error:
             metin = ""
         metin = metin or ""
-        bugun = dt.date.today()
-        k = (metin, bugun, kurulum_no(), tuple(ACIK_ANAHTARLAR))
-        if k not in _ONBELLEK:
-            _ONBELLEK[k] = durum_hesapla(metin, bugun)
-        _ETKIN.update(zaman=simdi, durum=_ONBELLEK[k])
+        _ETKIN.update(zaman=simdi, durum=_saatli_durum(metin))
     return _ETKIN["durum"]
 
 
 def onbellegi_temizle():
     _ONBELLEK.clear()
+    _ISLEM_GUNLERI.clear()
     _ETKIN.update(zaman=None, durum=None)
 
 
 def durum(ana_con, bugun=None):
     """Kayıtlı anahtarın durumu (önbellekli: aynı anahtar, aynı gün, aynı bilgisayar → imza bir kez doğrulanır)."""
     metin = anahtar_metni(ana_con)
-    bugun = bugun or dt.date.today()
+    if bugun is None:
+        return dict(_saatli_durum(metin))
     k = (metin, bugun, kurulum_no(), tuple(ACIK_ANAHTARLAR))
     if k not in _ONBELLEK:
         if len(_ONBELLEK) > 64:
