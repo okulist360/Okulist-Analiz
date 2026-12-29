@@ -11,7 +11,7 @@ Tüm hakları Dijital Eğitim'e aittir. Kullanım koşulları: [LICENSE](LICENSE
 
 ## Kolay kurulum (önerilen)
 
-Python kurmanız gerekmez: sağdaki **Releases** bölümünden `Okulist_Analiz_Paket.zip` dosyasını indirin, bir klasöre açın ve `Okulist\Başlat.bat` dosyasına çift tıklayın. Windows ilk açılışta uyarı verirse “Ek bilgi › Yine de çalıştır” deyin.
+Python kurmanız gerekmez: sağdaki **Releases** bölümünden `Okulist_Kurulum_V….zip` dosyasını indirin, bir klasöre açın ve `Okulist\Başlat.bat` dosyasına çift tıklayın. Windows ilk açılışta uyarı verirse “Ek bilgi › Yine de çalıştır” deyin.
 
 Aynı paket şu üç düzeyi taşır; hangi bölümlerin açılacağını kuruma verilen modül anahtarı belirler:
 
@@ -19,7 +19,7 @@ Aynı paket şu üç düzeyi taşır; hangi bölümlerin açılacağını kuruma
 - **Okulist Kayıt** (modül anahtarıyla): Okulist Analiz + öğrenci kaydı, sözleşme, ödeme planı ve tahsilat.
 - **Okulist Kampüs** (modül anahtarıyla): Kayıt paketi + ders programı ve öğretmen takibi, ürün stok ve satış, yemekhane.
 
-Kurulu programı güncellemek için `Okulist_Analiz_Guncelleme_V….zip` dosyasını indirip Ayarlar › Program güncelleme'den kurun; verileriniz ve ayarlarınız korunur.
+Kurulu programı güncellemek için `Okulist_Guncelleme_V….zip` dosyasını indirip Ayarlar › Program güncelleme'den kurun; verileriniz ve ayarlarınız korunur.
 
 Aşağıdaki adımlar kaynak koddan çalıştırmak içindir.
 
