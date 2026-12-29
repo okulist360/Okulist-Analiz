@@ -37,8 +37,10 @@ setTimeout(() => {
   const bas = qa('#tblpers thead tr:first-child th'), fr = q('#tblpers thead tr.filtre');
   ok(!!fr && fr.children.length === bas.length, 'filtre satırı başlığın altında, sütun sayısı aynı');
   ok(['ad', 'sinif', 'gorev', 'grup', 'tur', 'uyari'].every((k) => fr.querySelector(`[data-pf="${k}"]`)), 'Ad soyad araması; sınıf, görev, grup, tür ve uyarı seçimi');
-  ok(cs(fr.children[0], 'position') === 'sticky' && cs(fr.children[1], 'position') === 'sticky' && cs(fr.children[1], 'left') === cs(fr.children[0], 'width'), 'filtre satırının ilk iki hücresi de solda sabit');
-  ok(cs(fr.children[3], 'top') === '58px', 'filtre satırı dikey kaydırmada başlığın altında yapışık (top = ilk başlık satırı yüksekliği)');
+  // sütun yeri ekranda ölçülür (sbtSabitle: data-sk, --c2, --st); jsdom ölçemediği için işaretler burada elle konur
+  fr.children[0].dataset.sk = '1'; fr.children[1].dataset.sk = '2'; q('#tblpers').style.setProperty('--c2', '40px'); fr.children[3].style.setProperty('--st', '58px');
+  ok(cs(fr.children[0], 'position') === 'sticky' && cs(fr.children[1], 'position') === 'sticky' && /^0/.test(cs(fr.children[0], 'left')) && /40px|--c2/.test(cs(fr.children[1], 'left')), 'filtre satırının ilk iki hücresi de solda sabit');
+  ok(cs(fr.children[3], 'position') === 'sticky' && /58px|--st/.test(cs(fr.children[3], 'top')), 'filtre satırı dikey kaydırmada başlığın altında yapışık (top = ilk başlık satırı yüksekliği)');
   const gorunen = () => qa('#tblpers tbody tr[data-rc^="pers."]').filter((tr) => tr.style.display !== 'none').map((tr) => Number(tr.dataset.rc.split('.')[1]));
   const n = ev('S.personel.length');
   ok(gorunen().length === n, 'filtresiz bütün satırlar görünür: ' + n);

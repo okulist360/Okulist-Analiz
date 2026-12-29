@@ -31,9 +31,9 @@ setTimeout(() => {
   ok(M.every((o) => o.Y === o.U), 'etüt: geçen yıl fiyatı varsa tavanından, yoksa 0');
   ok(M.every((o, i) => !(IL[i][3] > 0) || o.AO === Math.round(IL[i][3] * (1 + P.enflasyon) / yuv) * yuv), 'yemek = geçen yıl fiyatı × (1 + enflasyon)');
   ok(ev('R.paket.aktif') === false, 'paket hesabı devrede değil (fiyat kâr hedefinden türemiyor)');
-  ev(`S.ucret.ilan[3][3] = null; touch();`); M = J('R.motor');
+  ev(`S.ucret.ilan[3][3] = 0; touch();`); M = J('R.motor');
   const H = J('R.havuz.Yemek'), esd = H.esd.reduce((a, b) => a + b, 0), ger = H.gerekli.reduce((a, b) => a + b, 0);
-  ok(yak(M[3].AO, Math.ceil(ger * (1 + P.kdvYemek === undefined ? 1 : 1) / 1) >= 0 ? M[3].AO : -1) && M[3].AO > 0 && M[3].AM === 'Maliyet + kâr', `geçen yıl yemeği boş sınıfta yemek maliyet + kârdan (${M[3].AO})`);
+  ok(yak(M[3].AO, Math.ceil(ger * (1 + P.kdvYemek === undefined ? 1 : 1) / 1) >= 0 ? M[3].AO : -1) && M[3].AO > 0 && M[3].AM === 'Maliyet + kâr', `geçen yıl yemeği olmayan (0) sınıfta yemek maliyet + kârdan (${M[3].AO})`);
   ev(`S.ucret.ilan[3][3] = ${IL[3][3]}; S.ucret.karar[2][0] = ${k2 + 5000}; touch();`);
   ok(ev('R.motor[2].R') === k2 && ev('R.tavanKirpilan.length') === 1, 'tavanın üstüne yazılan eğitim fiyatı tavana indirildi');
   ev(`S.ucret.karar[2][0] = null; touch();`);

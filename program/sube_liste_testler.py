@@ -156,7 +156,7 @@ kontrol("Öneri onaylanınca firma kuralı yazılır, firmanın şubesi belirsiz
         _n == 1 and _ek == 1 and durum("u08") == ("Güney", vt.KAYNAK_FIRMA)
         and [r[3] for r in sb.firma_kurallari(con, KURUM)] == ["Güney"] and sl.firma_onerileri(con, KURUM) == [], (_n, _ek, durum("u08")))
 
-# ---------------------------------------------------------------- yanlış şube listesini geri alma (bağımsız sınama bulgusu 09.12.2026)
+# ---------------------------------------------------------------- yanlış şube listesini geri alma (09.12.2026)
 _ycoz = sl.cozumle(con, KURUM, "Kuzey", pd.DataFrame([{sl.FATURA_NO: "HGD2025000000050"}]))     # metinle Güney; yanlışlıkla Kuzey listesi
 sl.yaz(con, KURUM, "Kuzey", _ycoz)
 kontrol("Yanlış şube seçilerek yüklenen liste yazılır (liste geçerli) ve yüklenmiş listelerde görünür",

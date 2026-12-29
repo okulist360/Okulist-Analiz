@@ -82,7 +82,7 @@ setTimeout(() => {
 
   console.log('E) ekran');
   ev(`go('personel')`);
-  // V.1.1.4 (sınama B11): iki ücret sütununun üstündeki “Mevcut tutarlar (program enflasyonla artırır)” ibaresi başlık adından ayrı sayılır
+  // V.1.1.4: iki ücret sütununun üstündeki “Mevcut tutarlar (program enflasyonla artırır)” ibaresi başlık adından ayrı sayılır
   const thEl = Array.from(w.document.querySelectorAll('#tblpers thead tr:first-child th'));
   const th = thEl.map((x) => { const u = x.querySelector('.thust'); return u ? x.textContent.replace(u.textContent, '') : x.textContent; });
   const iM = th.indexOf('Maaşa dahil ders saati (Haftalık)');

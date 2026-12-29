@@ -1,4 +1,4 @@
-// Kayıt Ücreti Planlama mizanı – canlıdaki eski kayıt ve 'kendi' kipi şeridi (sınama, 15.12.2026).
+// Kayıt Ücreti Planlama mizanı – canlıdaki eski kayıt ve 'kendi' kipi şeridi.
 //  kaydında orj / mizanKip / fatura.mizan yoktur; fatura verisi varsa kip 'program', satırlar program satırı (fark 0) → canlıyla birebir.
 // Veri test_mizan_duzeltme_ui.js ile aynı (hayali kurum).
 const { JSDOM, VirtualConsole } = require('jsdom');

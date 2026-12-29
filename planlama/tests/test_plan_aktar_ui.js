@@ -16,7 +16,7 @@ const near = (a, b, t) => Math.abs(a - b) <= (t === undefined ? 1 : t);
   ev(`ACT.sample(); S.ui.planAdi = 'Kayıt Ücreti Çalışması'; window.download = (ad, metin) => { window.__indir = [ad, metin]; }; go('ozet');`);
   ok(ev(`$('#v-ozet').textContent`).indexOf('Planı Okulist Analiz programına aktar') >= 0, 'Sonuç ekranında aktarma kartı var');
   const p = J('planVerisi(S, R)');
-  ok(p.tur === 'kayit-ucreti/plan' && p.surum === 1 && p.ad === 'Kayıt Ücreti Çalışması' && p.butceYili === ev('E.N(S.meta.butceYili)') && p.aylar.length === 12
+  ok(p.tur === 'kayit-ucreti/plan' && p.surum === 2 && p.ad === 'Kayıt Ücreti Çalışması' && p.butceYili === ev('E.N(S.meta.butceYili)') && p.aylar.length === 12
      && p.aylar[0] === `${p.butceYili}-09` && p.aylar[11] === `${p.butceYili + 1}-08`, `başlık alanları; aylar ${p.aylar[0]} … ${p.aylar[11]}`);
   ok(p.gider.every((g) => g.aylik.length === 12 && near(g.aylik.reduce((a, b) => a + b, 0), g.tutar, 0.1)), 'her gider kaleminde 12 ayın toplamı yıllık tutara eşit');
   ok(near(p.gider.reduce((a, g) => a + g.tutar, 0), ev("R.ig.rows.filter((r) => r.tip === 'veri').reduce((s, r) => s + r.J, 0)")), 'gider kalemleri toplamı = İşletme Giderleri veri satırları');

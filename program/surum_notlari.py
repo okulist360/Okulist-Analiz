@@ -3,7 +3,7 @@ sonraki ilk 3 açılışta ana sayfada bilgi olarak görünür. Kaynak `sablon/s
 kaldirilan}); güncelleme paketiyle birlikte gelir. Sayım `ayar` tablosunda sürüm ve kullanıcı başınadır (girişsiz kipte tek sayaç);
 bir oturum (program penceresi / tarayıcı sekmesi) bir açılış sayılır. Notta kişisel ya da kuruma özel bilgi yazılmaz.
 
-V.1.1.4 (sınama T3-07, K-03, K-06; 22.12.2026):
+V.1.1.4 (22.12.2026):
 - Yeni kurulumda kutu görünmez; yalnız güncellemeden sonra (güncelleme sonucu kaydında önceki sürüm varsa).
 - Sürüm atlayan güncellemede önceki kurulu sürümden sonraki BÜTÜN sürümlerin notu gösterilir (kutu ve Ayarlar › Program güncelleme).
 - Madde bir metin ya da {"metin": …, "duzey": n} olabilir: n, maddenin ilgilendirdiği en düşük paket düzeyi (0 Analiz, 1 Kayıt, 2 Kampüs,

@@ -49,7 +49,7 @@ def _coz(veri):
 
 def gecerli_tarih(metin):
     """'YYYY-AA-GG' → date; biçimi bozuk ya da 2000 öncesi tarihte None. Eski sürümde kaydedilmiş bozuk fatura tarihi
-    (inceleme 28.11.2026) kur adımlarını durdurmasın diye kullanılır."""
+    (28.11.2026) kur adımlarını durdurmasın diye kullanılır."""
     try:
         t = date.fromisoformat(str(metin or "")[:10])
     except ValueError:
@@ -92,13 +92,13 @@ def guncelle(con, ilerleme=None, ilk=None):
             gunler += [ilk_gun + timedelta(days=i) for i in range((bitis - ilk_gun).days)]
         bas = date.fromisoformat(son) + timedelta(days=1)
         gunler += [bas + timedelta(days=i) for i in range((bugun - bas).days + 1)]
-        # Yazılımcı incelemesi (27.11.2026): aradaki eksik iş günleri (indirme sırasında hata verip atlanmış) yeniden denenir;
+        # 27.11.2026: aradaki eksik iş günleri (indirme sırasında hata verip atlanmış) yeniden denenir;
         # resmî tatiller (TCMB 404) boş satırla işaretlendiği için tekrar tekrar istenmez.
         kayitli = {r[0] for r in con.execute("SELECT tarih FROM kurlar")}
         e0, s0 = date.fromisoformat(en_eski), date.fromisoformat(son)
         gunler += [g for g in (e0 + timedelta(days=i) for i in range((s0 - e0).days)) if g.isoformat() not in kayitli]
     gunler = sorted({g for g in gunler if g.weekday() < 5})
-    if gunler:                  # V.1.1.4 (sınama T3-27): bağlantı yoksa ~80 sn yüzlerce deneme yerine en çok ~10 sn bekleyip kısa ileti
+    if gunler:                  # V.1.1.4: bağlantı yoksa ~80 sn yüzlerce deneme yerine en çok ~10 sn bekleyip kısa ileti
         try:
             _cek(TCMB_BUGUN, zaman_asimi=BAGLANTI_SINAMA_SN)
         except urllib.error.HTTPError:
@@ -117,7 +117,7 @@ def guncelle(con, ilerleme=None, ilk=None):
                 if e.code == 404:          # resmî tatil: boş satırla işaretlenir (bugünün kuru henüz ilan edilmemiş olabilir – işaretlenmez)
                     return ((g.isoformat(), None, None, None) if g != bugun else None), None
                 hata = f"TCMB'ye ulaşılamadı ({e.code})."
-            except Exception as e:  # internet yok, zaman aşımı vb. – ham ileti yalnız günlüğe (sınama T3-27)
+            except Exception as e:  # internet yok, zaman aşımı vb. – ham ileti yalnız günlüğe
                 _gunluge(f"TCMB {g.isoformat()}: {e!r}")
                 hata = ULASILAMADI
         return None, hata
@@ -181,20 +181,43 @@ class KurTablosu:
         return self.tarihler[-1], self.usd[-1]
 
 
+SON_ACILMAZ = []      # bunlardan, ayı hiç kapatılmamış (sonraki Ağustos'u kapalı) olanlar: ayın kilidi ayrıca açılamaz
+SON_KAPALI = []       # son faturalara_uygula'da, ayı kapalı olduğu için TL karşılığı yazılmayan dövizli faturaların numaraları
+
+
+def kapali_iletisi():
+    """Son faturalara_uygula'da kapalı ay yüzünden atlanan faturalar için ileti ('' – yok)."""
+    return (f"{len(SON_KAPALI)} dövizli fatura kapalı ayda olduğu için TL karşılığı yazılmadı: {', '.join(SON_KAPALI)}. "
+            + ("Yazılması gerekiyorsa Yönetici ayın kilidini açar, sonra kurlar yeniden güncellenir." if len(SON_KAPALI) > len(SON_ACILMAZ) else
+               "Düzeltme gerekiyorsa ilk açık ayın tarihiyle düzeltme fişi yapılır.")) if SON_KAPALI else ""
+
+
 def faturalara_uygula(con):
-    """Her faturanın kur tarihini, USD kurunu ve USD tutarlarını yeniden hesaplar."""
+    """Her faturanın kur tarihini, USD kurunu ve USD tutarlarını yeniden hesaplar. Kuru yazmayan dövizli faturanın ayı kapalıysa TL
+    karşılığı yazılmaz (V.1.2: kapanmış ayın fişine ve bütçesine sonradan tutar girerdi); numarası SON_KAPALI'da kalır."""
     tablo = KurTablosu(con)
+    SON_KAPALI.clear()
+    SON_ACILMAZ.clear()
+    kursuz = [u for u, in con.execute("SELECT uuid FROM faturalar WHERE para_birimi <> 'TRY' AND kur IS NULL")]
+    kapali = {}
+    if kursuz:
+        import veritabani as vt
+        kapali = vt.kapali_ayin_faturalari(con, kursuz)
     guncellenen = 0
     faturalar = con.execute(
         "SELECT uuid, tarih, para_birimi, kur, gider, tl_gider FROM faturalar").fetchall()
     for uuid, tarih, para, fatura_kuru, gider, tl_gider in faturalar:
         kur_tarihi, usd, eur = tablo.uygulanan(tarih)
         # Dövizli faturada kur yazmıyorsa TCMB kuruyla TL karşılığı hesaplanır
-        if para != "TRY" and fatura_kuru is None:
+        if para != "TRY" and fatura_kuru is None and uuid in kapali:
+            SON_KAPALI.append(str(con.execute("SELECT fatura_no FROM faturalar WHERE uuid = ?", [uuid]).fetchone()[0]))
+            if vt.hic_kapatilmamis(kapali[uuid]):
+                SON_ACILMAZ.append(SON_KAPALI[-1])
+        elif para != "TRY" and fatura_kuru is None:
             fatura_kuru = {"USD": usd, "EUR": eur}.get(para)
             if fatura_kuru:
                 # Fatura kur yazmadığında ayrıştırıcı ÖİV ve tevkifatı belge para biriminde bırakır (çarpan 1); kurla birlikte
-                # TL'ye çevrilir (inceleme 24.11.2026: önceden 10 USD ÖİV “10 TL” kalıyordu)
+                # TL'ye çevrilir (24.11.2026: önceden 10 USD ÖİV “10 TL” kalıyordu)
                 con.execute(
                     "UPDATE faturalar SET kur = ?, tl_gider = ROUND(gider * ?, 2), tl_kdv_haric = ROUND(kdv_haric * ?, 2), "
                     "oiv = ROUND(oiv * ?, 2), tevkifat = ROUND(tevkifat * ?, 2) WHERE uuid = ?",

@@ -18,7 +18,7 @@ const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true
 const w = dom.window; w.confirm = () => true; w.alert = (m) => errors.push('alert: ' + m);
 const ev = (c) => w.eval(c), J = (c) => JSON.parse(ev(`JSON.stringify(${c})`));
 const yaz = (p, v) => { const el = w.document.querySelector(`[data-path="${p}"]`); el.value = v; el.dispatchEvent(new w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
-const OZET = `{ gider: R.ozet.topGider, vok: R.ozet.vok, kv: R.ozet.kv, matrah: R.ozet.kvDetay.matrah, havuz: R.havuz.kontrol, ucret: R.ozet.tablo.map((t) => [t.gerekli, t.uygulanan, t.etut, t.yemek]),
+const OZET = `{ gider: R.ozet.topGider, vok: R.ozet.vok, kv: R.ozet.kv, matrah: R.ozet.kvDetay.matrah, havuz: R.havuz.kontrol, ucret: E.compute(S).ozet.tablo.map((t) => [t.gerekli, t.uygulanan, t.etut, t.yemek]),
   cikis: R.nakit.toplam.cikis, kdv: R.nakit.toplam.alisKdv, g26: R.nakit.satir.g26, kontrol: R.nakit.bilgi.kontrolGider, t26: R.ig.top.t26 }`;
 
 setTimeout(() => {
@@ -26,14 +26,14 @@ setTimeout(() => {
   ok(errors.length === 0, 'açılışta hata yok ' + JSON.stringify(errors.slice(0, 3)));
   const a = J(OZET);
   ok(a.t26 === 0 && a.g26.every((x) => x === 0) && a.havuz === 0, '260 / 264 etkisi 0, havuz denetimi 0');
-  ok(ev('nakitSatirlari().length') === ev('NAKIT_SATIR.length') - 1, 'nakit tablosunda boş satır görünmez');
+  ok(ev('nakitSatirlari().length') === ev('NAKIT_SATIR.length') - 5, 'nakit tablosunda boş satır görünmez (260 / 264 ve dört isteğe bağlı satır)');
 
   console.log('B) el hesabı: kira 6 yıl, bu yıl 3.000.000, planlanan 600.000');
   ev(`go('ig')`);
   yaz('params.alim264', '3.000.000'); yaz('params.omur264', '6'); yaz('params.plan264', '600.000');
   const b = J(OZET);
   ok(near(b.t26, 620000), '3.000.000 ÷ 6 + 600.000 ÷ 5 = 620.000 → ' + b.t26);
-  ok(near(b.gider - a.gider, 620000) && near(a.vok - b.vok + 0, 620000 - (J('R.ozet.topGelir') - (a.gider + a.vok)), 1) && b.havuz === 0, 'gider 620.000 artar; ücret havuzuna girer (denetim 0)');
+  ok(near(b.gider - a.gider, 620000) && near(a.vok - b.vok + 0, 620000 - (J('E.compute(S).ozet.topGelir') - (a.gider + a.vok)), 1) && b.havuz === 0, 'gider 620.000 artar; ücret havuzuna girer (denetim 0)');
   ok(b.ucret.some((r, i) => r[0] > a.ucret[i][0]), 'gerekli ücret artar');
   ok(near(b.matrah - b.vok, a.matrah - a.vok), 'vergi matrahına ayrıca eklenmez / düşülmez (gider zaten amortisman)');
   yaz('params.kalanKira264', '4');
@@ -91,6 +91,8 @@ setTimeout(() => {
   ok(!!w.document.querySelector('[data-path="params.vukSinir"]') && w.document.querySelector('#vukSinirNot').textContent.indexOf('2026') >= 0, 'sınır Varsayımlar’da değiştirilebilir kutu');
   yaz('params.vukSinir', '15.000');
   ok(w.document.querySelector('#vukSinirNot').textContent.indexOf('farklı') >= 0, 'Analiz’den farklıysa uyarır');
+  // Nakit Akışı zorunlu veri eksikken gizlidir (V.1.2): eksik hayali veriler tamamlanır
+  ev(`S.params.fiyatKurali = 'mebbis'; if (!(R.ogrToplam > 0)) { S.ogr[1].yeni[0] = 40; S.ogr[1].sube = 2; } S.ucret.ilan[1][0] = S.ucret.ilan[1][0] || 400000; if (!S.personel.some((p) => !E.blank(p.ad))) Object.assign(S.personel[0], { ad: 'Hayali Kişi', tur: 'Kadrolu', mevcutNet: 60000 }); S.ig.find((r) => r.tip === 'veri').karar = 100000; touch();`);
   ev(`go('nakit')`);
   ok(w.document.querySelector('#v-nakit').textContent.indexOf('260 / 264 Yatırım') >= 0, 'nakit akışında satır');
   ok(errors.length === 0, 'tüm testlerde hata yok ' + JSON.stringify(errors.slice(0, 4)));

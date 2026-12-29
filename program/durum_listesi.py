@@ -9,6 +9,7 @@ içeriğe ve başlığa bakılarak bulunur, kullanıcı ekrandan değiştirebili
 Eşleştirme önce ETTN ile, yoksa fatura numarasıyla yapılır."""
 import io
 import re
+from datetime import datetime
 
 import pandas as pd
 import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalarına gerek kalmasın)
@@ -127,25 +128,43 @@ def eslestir(con, df, sutunlar):
 
 
 SON_ATLANAN = []      # son `uygula` çağrısında, satırları stoğa alınmış olduğu için işaretlenmeyen faturaların numaraları
+SON_KAPALI = []       # son `uygula` çağrısında, fişi kapalı ayda olduğu için değiştirilmeyen faturaların numaraları
+
+
+def kapali_iletisi():
+    """Son `uygula`da kapalı ay yüzünden atlanan faturalar için ileti ('' – yok)."""
+    return f"{len(SON_KAPALI)} fatura kapalı ayda olduğu için değiştirilmedi: {', '.join(SON_KAPALI)}." if SON_KAPALI else ""
 
 
 def uygula(con, eslesenler, dosya_adi):
     """Eşleşen faturaları işaretler (zaten aynı durumda olanlara dokunmaz). Satırları stoğa alınmış fatura işaretlenmez (önce stok girişi
-    geri alınır – yayın öncesi inceleme 28.11.2026); numaraları SON_ATLANAN'da kalır. Dönen: işaretlenen sayı."""
-    from datetime import datetime
+    geri alınır – 28.11.2026); numaraları SON_ATLANAN'da kalır. Kapalı ayın fişini değiştirecek işaret, tek tek
+    işaretlemedeki denetimle atlanır (V.1.2; numaraları SON_KAPALI'da). Her işaret günlüğe ayrı satır yazılır. Dönen: işaretlenen sayı."""
     n = 0
     zaman = datetime.now().isoformat(timespec="seconds")
     stokta = vt.stoga_alinmis_faturalar(list(eslesenler["uuid"])) if len(eslesenler) else set()
     SON_ATLANAN.clear()
+    SON_KAPALI.clear()
     for r in eslesenler.itertuples():
         if r.mevcut == r.yeni:
             continue
         if r.uuid in stokta:
             SON_ATLANAN.append(str(r.fatura_no))
             continue
-        con.execute("INSERT OR REPLACE INTO fatura_durum VALUES (?, ?, ?, ?)",
-                    [r.uuid, r.yeni, f"E-fatura durum listesinden ({dosya_adi}): {r.listedeki}", zaman])
+        onceki = con.execute("SELECT durum FROM fatura_durum WHERE uuid = ?", [r.uuid]).fetchone()
+        if not onceki:                # Reddedildi ↔ İptal değişikliği fişi değiştirmez
+            try:
+                vt._durum_denetle(con, r.uuid, True)
+            except vt.KapaliAy:
+                SON_KAPALI.append(str(r.fatura_no))
+                continue
+        aciklama = f"E-fatura durum listesinden ({dosya_adi}): {r.listedeki}"
+        con.execute("INSERT INTO fatura_durum (uuid, durum, aciklama, zaman, dusum) VALUES (?, ?, ?, ?, 1) ON CONFLICT(uuid) DO UPDATE SET durum = excluded.durum, "
+                    "aciklama = excluded.aciklama", [r.uuid, r.yeni, aciklama, zaman])          # ilk konduğu zaman kalır (vt.fatura_durumu_yaz)
+        vt.gunluk(con, "Fatura durumu", vt._fno(con, r.uuid), onceki[0] if onceki else "Geçerli", f"{r.yeni} ({aciklama})", commit=False)
         n += 1
+    if SON_KAPALI:
+        vt.gunluk(con, "E-fatura durum listesi", dosya_adi, None, kapali_iletisi(), commit=False)
     vt.durumlari_uygula(con)
     vt.veri_degisti(con)          # tek yedek, önbellek yenilenir
     return n

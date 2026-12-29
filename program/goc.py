@@ -79,7 +79,7 @@ KOPYA_SAKLA = 3
 
 
 def yukseltme_kopyasi(con, hedef, ayni_gun, aile, sakla=KOPYA_SAKLA):
-    """Yapı yükseltmesinden önceki veri tabanı kopyası (sürüm öncesi inceleme 28.11.2026).
+    """Yapı yükseltmesinden önceki veri tabanı kopyası (28.11.2026).
     Bir adım başarısız olunca program açılmıyor, ama her açılış denemesi yeni bir tam kopya bırakıyordu (disk doluyordu). Artık:
       - aynı yapı ve aynı gün için TEK kopya: `ayni_gun` kalıbına (hedefin klasöründe) uyan dosya varsa yenisi alınmaz;
       - kopya önce geçici adla yazılır (yarım kopya “var” sayılmasın);

@@ -34,7 +34,7 @@ setTimeout(() => {
   // örnek veri
   ev(`ACT.sample()`);
   const comp = ev(`JSON.stringify([R.ozet.topGelir, R.ozet.topGider, R.ozet.vok, R.ogrToplam, R.ozet.uyariSayisi])`);
-  const ref = ev(`JSON.stringify((function(){ const r = Engine.compute(normalize(clone(SAMPLE))); return [r.ozet.topGelir, r.ozet.topGider, r.ozet.vok, r.ogrToplam, r.ozet.uyariSayisi]; })())`);
+  const ref = ev(`JSON.stringify((function(){ const r = Engine.compute(normalize(clone(SAMPLE))); return [r.ozet.topGelir, r.ozet.topGider, r.ozet.vok, r.ogrToplam, r.ozet.uyariSayisi + 1]; })())`);          // +1: örnekte kitap uygulama oranı boş, ekranda uyarı (motor sormaz)
   ok(JSON.parse(comp).every((v, k) => Math.abs(v - JSON.parse(ref)[k]) < 0.01), 'örnek veri yüklendi, sonuç motorla aynı (kuruş altı fark sayılmaz): ' + comp);
   ev(`go('ozet')`);
   ok(w.document.querySelector('#v-ozet').textContent.indexOf('628') >= 0, 'Özet 628 öğrenciyi gösteriyor');

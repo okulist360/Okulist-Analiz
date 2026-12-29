@@ -60,7 +60,7 @@ setTimeout(() => {
   const eski = J('S'); eski.params.etutKurali = 'doldur'; delete eski.params.fiyatSurum;
   ev(`loadObj(${JSON.stringify(eski)}); go('baslangic')`);
   ok(ev('S.params.etutKurali') === 'tavan' && ev('S.params.fiyatSurum') === 3, 'kayıtlı çalışma açılışta yeni kurala geçer');
-  ok(!!q('#etutMsg') && q('#etutMsg').textContent.indexOf('Fiyat politikası yeni kurallarla') >= 0, 'Başlangıç’ta not');
+  ok(!!q('#etutMsg') && q('#etutMsg').textContent.indexOf('kendi MEB tavanından” etüt kuralıyla hesaplanıyor') >= 0, 'Başlangıç’ta not');
   // kurumun seçimi korunur (yeni kayıt)
   ev(`S.params.etutKurali = 'ortak'; touch();`); const yeni = J('S');
   ev(`loadObj(${JSON.stringify(yeni)}); go('baslangic')`);

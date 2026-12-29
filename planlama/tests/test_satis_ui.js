@@ -95,10 +95,10 @@ const F = {
   ok(/Gerçekleşen ortalama indirim oranı/.test(kart) && /Deneme Koleji/.test(kart), 'Ücret Hesabı’nda faturadan gelen bilgi kartı');
   const kdvE = c.ev('E.N(S.params.kdv)'), ilan1 = c.J(`(function(){ const ag = R.og.map((o) => o.R), t = ag.reduce((a, x) => a + x, 0); const ort = (j) => { let s = 0, w = 0; S.ucret.ilan.forEach((r, i) => { const v = E.N(r[j]); if (v > 0) { const k = t > 0 ? ag[i] : 1; s += v * k; w += k; } }); return w ? s / w : 0; }; return [ort(0) + ort(1), ort(0) + ort(1) + ort(3)]; })()`);
   const beklenen = (1 - 245590 * (1 + kdvE) / ilan1[0]) * 100;
-  ok(kart.indexOf(beklenen.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%') >= 0, 'indirim oranı = 1 − fiili ÷ ilan (eğitim + etüt): %' + beklenen.toFixed(1));
+  ok(kart.indexOf('%' + beklenen.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) >= 0, 'indirim oranı = 1 − fiili ÷ ilan (eğitim + etüt): %' + beklenen.toFixed(1));
   c.ev(`(function(){ const el = $('#v-ucret [data-path="params.faturaYemekDahil"]'); el.value = '1'; el.dispatchEvent(new window.Event('change', { bubbles: true })); })()`);
   const kart2 = c.ev(`$('#v-ucret .fatura-bilgi').textContent`), b2 = (1 - 245590 * (1 + kdvE) / ilan1[1]) * 100;
-  ok(c.ev('S.params.faturaYemekDahil') === 1 && kart2.indexOf(b2.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%') >= 0 && /\+ yemek/.test(kart2), 'yemek dahil → ilan eğitim + etüt + yemek: %' + b2.toFixed(1));
+  ok(c.ev('S.params.faturaYemekDahil') === 1 && kart2.indexOf('%' + b2.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) >= 0 && /\+ yemek/.test(kart2), 'yemek dahil → ilan eğitim + etüt + yemek: %' + b2.toFixed(1));
   c.ev(`go('ogrenci')`);
   ok(/197 öğrenci/.test(c.ev(`$('#v-ogrenci .fatura-bilgi').textContent`)), 'Öğrenci ekranında son ay öğrenci sayısı (197)');
   const sonuc1 = c.ev('R.ozet.vok');

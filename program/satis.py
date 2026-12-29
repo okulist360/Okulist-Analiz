@@ -13,6 +13,7 @@ TC kimlik numarası, alıcı adı ve dosya adı (bunları içerir) hiçbir yere 
 import collections
 import json
 import re
+import sqlite3
 import statistics
 from datetime import date, datetime
 from pathlib import Path
@@ -189,14 +190,19 @@ def kaydet(con, fatura, birim, birim_kaynak, desen_listesi):
     def tl(v):
         return round((v or 0.0) * kur * isaret, 2)
 
-    con.execute(
-        "INSERT INTO satis_faturalar (uuid, fatura_no, tarih, tip, satici_vkn, satici_unvan, birim, birim_kaynak, "
-        "para_birimi, kdv_haric, kdv, toplam, yuklenme_zamani, alici_kisi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [fatura["uuid"], fatura.get("fatura_no"), fatura["tarih"], fatura.get("tip"), fatura.get("satici_vkn"),
-         fatura.get("satici_unvan"), birim, birim_kaynak, fatura.get("para_birimi"), tl(kdv_haric),
-         tl(fatura.get("kdv")), tl(fatura.get("kdv_dahil") if fatura.get("kdv_dahil") is not None
-                                    else kdv_haric + (fatura.get("kdv") or 0)),
-         datetime.now().isoformat(timespec="seconds"), 1 if kisi else 0])
+    try:
+        con.execute(
+            "INSERT INTO satis_faturalar (uuid, fatura_no, tarih, tip, satici_vkn, satici_unvan, birim, birim_kaynak, "
+            "para_birimi, kdv_haric, kdv, toplam, yuklenme_zamani, alici_kisi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [fatura["uuid"], fatura.get("fatura_no"), fatura["tarih"], fatura.get("tip"), fatura.get("satici_vkn"),
+             fatura.get("satici_unvan"), birim, birim_kaynak, fatura.get("para_birimi"), tl(kdv_haric),
+             tl(fatura.get("kdv")), tl(fatura.get("kdv_dahil") if fatura.get("kdv_dahil") is not None
+                                        else kdv_haric + (fatura.get("kdv") or 0)),
+             datetime.now().isoformat(timespec="seconds"), 1 if kisi else 0])
+    except sqlite3.IntegrityError:          # aynı fatura bu arada başka bir pencereden / süreçten yazıldı: mükerrer (V.1.2)
+        if not con.execute("SELECT 1 FROM satis_faturalar WHERE uuid = ?", [fatura["uuid"]]).fetchone():
+            raise
+        return False
     kayitlar = []
     for s in satirlar:
         mal = kisisel_temizle(s.get("mal_adi"), adlar)
@@ -370,7 +376,7 @@ def alis_kdv_aylik(con, birim, bas, son):
 
 def tevkifat_aylik(con, birim, bas, son):
     """Alış faturalarında tevkif edilen KDV'nin aylık toplamı {'YYYY-AA': TL} – satıcıya değil, 2 no'lu KDV beyannamesiyle
-    devlete ödenir (muhasebe incelemesi 26.11.2026; KDVK md. 9). Reddedilen / iptal (analiz dışı) faturalar hariç."""
+    devlete ödenir (26.11.2026; KDVK md. 9). Reddedilen / iptal (analiz dışı) faturalar hariç."""
     r = con.execute(
         "SELECT substr(f.tarih, 1, 7), SUM(f.tevkifat) FROM faturalar f "
         "WHERE f.birim = ? AND f.tarih BETWEEN ? AND ? AND COALESCE(f.tevkifat, 0) <> 0 "

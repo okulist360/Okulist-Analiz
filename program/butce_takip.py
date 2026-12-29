@@ -6,6 +6,7 @@ Gerçekleşen yalnız kesim ayına kadar (butce.kesim_ayi: son tam ay; ayın fat
 """
 
 import json
+import sqlite3
 from datetime import date, datetime
 
 import pandas as pd
@@ -52,21 +53,47 @@ def plan_oku(metin):
         raise PlanHatasi("Plan dosyasındaki aylar bütçe yılının Eylül–Ağustos dönemine uymuyor.")
     import math
 
-    def sayi(x, ne):          # sabotaj incelemesi 26.11.2026: metin / NaN / sonsuz değerli plan Bütçe – Gerçekleşen sayfalarını çökertiyordu
+    def sayi(x, ne):          # 26.11.2026: metin / NaN / sonsuz değerli plan Bütçe – Gerçekleşen sayfalarını çökertiyordu
         if x is None:
             return
         try:
+            if isinstance(x, (bool, str)):          # V.1.2: true / "1000" sayı değildir
+                raise ValueError
             v = float(x)
         except (TypeError, ValueError):
             raise PlanHatasi(f"Plan dosyasında sayı olmayan değer var ({ne}). Dosya değiştirilmiş olabilir; planlamadan yeniden indirin.")
         if not math.isfinite(v) or abs(v) > 1e13:
             raise PlanHatasi(f"Plan dosyasında geçersiz tutar var ({ne}).")
+
+    def eksi(x, ne):
+        if x is not None and float(x) < -0.005:
+            raise PlanHatasi(f"Plan dosyasında eksi tutar var ({ne}: {float(x):.2f}). Dosya değiştirilmiş olabilir; planlamadan yeniden indirin.")
+
     for g in p.get("gider") or []:
         if not isinstance(g, dict) or len(g.get("aylik") or []) != 12:
             raise PlanHatasi(f"{g.get('kod') if isinstance(g, dict) else '?'} gider kaleminin aylık dağılımı 12 ay değil.")
+        for alan in ("nakitsiz", "faturasiz"):
+            if g.get(alan) is not None and not isinstance(g[alan], bool):
+                raise PlanHatasi(f"Plan dosyasında geçersiz değer var ({g.get('kod')} {alan}).")
+        if g.get("aciklama") is not None and not isinstance(g["aciklama"], str):
+            raise PlanHatasi(f"Plan dosyasında geçersiz değer var ({g.get('kod')} aciklama).")
+        sayi(g.get("stopajOran"), f"{g.get('kod')} stopaj oranı")
+        if g.get("stopajOran") is not None and not 0 <= float(g["stopajOran"]) <= 0.9:
+            raise PlanHatasi(f"Plan dosyasında geçersiz değer var ({g.get('kod')} stopaj oranı).")
         sayi(g.get("tutar"), f"{g.get('kod')} tutar")
         for x in g["aylik"]:
             sayi(x, f"{g.get('kod')} aylık")
+        # V.1.2: yıllık tutar ayların toplamıdır (kuruş yuvarlaması 1 TL'yi geçmez). Tahmini kalemin (ayrılış: alınmayan ücret − azalan gider) sonucu
+        # eksi olabilir; Aylık Dağılım'dan gelen payda iade ağırlıklı bir ay da eksi olabilir – yalnız bunlar geçer.
+        if not (g.get("nakitsiz") and g.get("faturasiz")):
+            eksi(g.get("tutar"), f"{g.get('kod')} yıllık tutar")
+            if g.get("payKaynak") != "Aylık Dağılım":
+                for x in g["aylik"]:
+                    eksi(x, f"{g.get('kod')} aylık")
+        ay_t = sum(float(x or 0) for x in g["aylik"])
+        if g.get("tutar") is not None and abs(ay_t - float(g["tutar"])) > 1:
+            raise PlanHatasi(f"Plan dosyasında {g.get('kod')} kaleminin yıllık tutarı ({float(g['tutar']):.2f}) aylarının toplamını ({ay_t:.2f}) tutmuyor. "
+                             "Dosya değiştirilmiş olabilir; planlamadan yeniden indirin.")
     for bolum in ("personel", "gelir"):
         b = p.get(bolum)
         if b is not None and not isinstance(b, dict):
@@ -87,6 +114,9 @@ def plan_oku(metin):
                         sayi(y, f"{bolum}.{a}")
             elif not isinstance(x, (dict, str)):
                 sayi(x, f"{bolum}.{a}")
+        if bolum == "personel" and b:
+            for x in [b.get("tutar")] + list(b.get("aylik") or []):
+                eksi(x, "personel")
     return p
 
 
@@ -101,7 +131,7 @@ def plan_kaydet(con, plan, birim):
         "INSERT INTO butce_planlari (birim, donem, ad, kimlik, olusturma, yuklenme, icerik) VALUES (?, ?, ?, ?, ?, ?, ?)",
         [birim, int(plan["butceYili"]), plan.get("ad") or "Plan", plan.get("kimlik"), plan.get("olusturma"),
          datetime.now().isoformat(timespec="seconds"), json.dumps(plan, ensure_ascii=False)])
-    import hashlib                 # sabotaj incelemesi: plan yükleme / silme iz bırakır (dondurulmuş planın sessizce değiştirilmesine karşı)
+    import hashlib                 # plan yükleme / silme iz bırakır (dondurulmuş planın sessizce değiştirilmesine karşı)
     vt.gunluk(con, "Bütçe planı yüklendi", f"{birim} {plan.get('butceYili')} – {plan.get('ad') or 'Plan'}", None,
               "özet " + hashlib.sha256(json.dumps(plan, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16])
     con.commit()
@@ -138,57 +168,200 @@ def plan_sil(con, plan_id):
 
 
 # ---------------------------------------------------------------- gerçekleşen
-def aylik_gider(con, birim, donem, kesim):
-    """{hesap kodu: [12 ay]} – Bütçe Tablosu eşlemesiyle; kesim ayından sonraki aylar None."""
+def _satir_kodlari(con, df):
+    """Fatura satırlarının hesap kodu. Kayıt bölümü varsa fişteki kod (V.1.2): kilitli ayda ve deftere kaydedilmiş faturada saklı kod, yani
+    mizanla aynı 740 / 770 kırılımı; öbürlerinde ve kayıt bölümü yokken bugünkü eşleme."""
+    import veritabani as vt
+    kodlar = vt.fis_satir_kodlari(con, df)
+    if kodlar is not None:
+        return kodlar
+    elle, sinirlar = butce.kullanici_eslemesi(con), demirbas.sinirlar(con)
+    return [butce._kod_ve_ad(r, elle, sinirlar)[0] for r in df.itertuples()]
+
+
+DUZELTME = "duzeltme"          # kapalı aya ait düzeltme satırının işareti (kapali_butce)
+
+
+def girdi(anahtar, ay, kod, tutar, kaynak, mizan_ay=None, asil_anahtar=None):
+    """Fatura dışı gider girdisi. anahtar: girdinin değişmeyen kimliği (kapanan ayın kaydıyla karşılaştırılır); mizan_ay: muhasebeye işlendiği ay,
+    asil_anahtar: ters kayıtta geri alınan girdi."""
+    return dict(anahtar=anahtar, ay=ay, kod=kod, tutar=tutar, kaynak=kaynak, mizan_ay=mizan_ay, asil_anahtar=asil_anahtar)
+
+
+def diger_girdiler(con, birim, kati=False):
+    """Fatura dışındaki gider kaynakları, bugünkü veriyle: ([girdi], okunamayan kaynaklar). kati: okunamayan kaynakta hata yükselir.
+    * Faturasız kira: muhtasar beyannamesindeki kira (041) ödemeleri Bina kirası (740.07) gerçekleşenine eklenir
+    * e-faturası olmayan gider belgeleri (fiş, çalışan adına fatura): Muhasebe › Gider belgeleri; leasing faizi (V.1.2)
+    * belgesiz gider hareketleri (V.1.2): POS komisyonu ve Kasa ve banka › Gider ödemesi
+    * satılan stok ürününün maliyeti (V.1.2)"""
+    sonuc, okunamayan = [], set()
+    sonuc += [girdi(f"kira|{ay}", ay, KIRA_KODU, x["eklenen"], "kira") for ay, x in beyan_kirasi(con, birim).items() if x["eklenen"]]
+    if bolumler.bolum_var("gider") and not vt.ORNEK_YOLU():        # Okulist Analiz (açık kopya): kayıt bölümünün dosyaları yok; örnek okul: okunmaz
+        kg = bolumler.yukle("kayit_gider")
+        for kaynaklar, oku in ((("belge", "faiz"), lambda: kg.butce_girdileri(birim, con)), (("elle",), lambda: kg.elle_girdileri(birim))):
+            try:
+                sonuc += oku()
+            except Exception:            # modül dosyası / veri tabanı okunamazsa bütçe ekranı yine açılır
+                if kati:
+                    raise
+                okunamayan.update(kaynaklar)
+    return sonuc, okunamayan
+
+
+def gerceklesen_girdiler(con, birim):
+    """Bütçe – Gerçekleşen'e giren fatura dışı girdiler: kapalı ayda ay kapanırken yazılan kayıt, açık ayda bugünkü veri ve kapalı aya ait düzeltmeler.
+    Ek alanlar: asil (girdinin kendi ayı), sayilir, isaret, kapali."""
+    girdiler, okunamayan = diger_girdiler(con, birim)
+    kb = vt.kapali_butce()
+    if kb:
+        return kb.digerlerini_uygula(con, birim, girdiler, okunamayan)
+    return [dict(g, asil=g["ay"], sayilir=True, isaret="", kapali=False) for g in girdiler]
+
+
+def elle_kira_kurali(girdiler, faturali_kira):
+    """Bir ayın girdileri: Kasa ve banka'dan belgesiz girilen kira, o ay başka yoldan (fatura, beyanname, belge) kira geldiyse onun ödemesi olabilir
+    diye sayılmaz (`sayilir` False). Kapanmış ayın kaydı ve düzeltmeler değişmez."""
+    kira = lambda g: g["kod"] == KIRA_KODU and not g["isaret"]      # noqa: E731
+    if faturali_kira or abs(sum(g["tutar"] for g in girdiler if kira(g) and g["kaynak"] != "elle" and g["sayilir"])) >= 0.005:
+        return [dict(g, sayilir=False) if kira(g) and g["kaynak"] == "elle" and not g["kapali"] else g for g in girdiler]
+    return girdiler
+
+
+def _fatura_satirlari(con, birim, donem):
+    """Dönemin gider sayılan fatura satırları `kod` sütunuyla: kapalı ayda ay kapanırken yazılan kayıt, açık ayda bugünkü satırlar ve kapalı aya ait
+    düzeltmeler (`isaret`). Kapanmamış ayda stoğa alınan satır (alındığı ay değil, satıldıkça gider) ve leasing taksitine bağlı fatura (borç
+    ödemesi) yoktur."""
     aylar = butce.donem_aylari(donem)
     df = pd.read_sql_query(
         "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{aylar[0]}-01", f"{butce._ay_ekle(aylar[-1], 1)}-01"])
+    df = butce.donmus_satirlar(con, birim, df, f"{aylar[0]}-01", f"{aylar[-1]}-31", takip=True)
+    if df.empty:
+        return df.assign(kod=[], ay=[])
+    bugunku = [not isinstance(k, str) for k in df["d_kod"]]
+    df["kod"] = df["d_kod"].astype(object)
+    if any(bugunku):
+        df.loc[bugunku, "kod"] = _satir_kodlari(con, df[bugunku])
+    df = df[[not b or str(k)[:2] not in ("30", "40") for b, k in zip(bugunku, df["kod"])]].copy()
+    df["ay"] = df["tarih"].astype(str).str.slice(0, 7)
+    return df
+
+
+def aylik_gider(con, birim, donem, kesim, kira_sayilmayan=None, duzeltme=None):
+    """{hesap kodu: [12 ay]} – Bütçe Tablosu eşlemesiyle; kesim ayından sonraki aylar None. Kapalı ayın rakamı ay kapanırken yazılandır.
+    kira_sayilmayan listesi verilirse Kasa ve banka › Gider ödemesi'nden belgesiz girilen kiranın gerçekleşene GİRMEYEN kısmı [(ay, TL)] eklenir: o ay kira
+    başka yoldan (fatura, beyanname, belge) geldiyse elle girilen, onun ödemesi olabilir diye sayılmaz; ayrı bir kiraysa ekranda görünsün (V.1.2).
+    duzeltme listesi verilirse kapalı aya ait olup açık aya yazılan düzeltmeler [(yazıldığı ay, ait olduğu ay, kod, TL)] eklenir."""
+    aylar = butce.donem_aylari(donem)
+    gorunen = lambda a: bool(kesim) and a <= kesim      # noqa: E731
     sonuc = {}
-    if not df.empty:
-        elle, sinirlar = butce.kullanici_eslemesi(con), demirbas.sinirlar(con)
-        df["kod"] = [butce._kod_ve_ad(r, elle, sinirlar)[0] for r in df.itertuples()]
-        df["ay"] = df["tarih"].str.slice(0, 7)
-        t = df.groupby(["kod", "ay"])["tutar"].sum()
-        for kod in df["kod"].unique():
-            sonuc[kod] = [float(t.get((kod, a), 0.0)) for a in aylar]
-    # Faturasız kira: muhtasar beyannamesindeki kira (041) ödemeleri Bina kirası (740.07) gerçekleşenine eklenir
-    import muhtasar
-    kira = muhtasar.kira_odemeleri(con, [birim])
-    if not kira.empty:
-        k = sonuc.setdefault(KIRA_KODU, [0.0] * 12)
-        for r in kira.itertuples():
-            if r.ay in aylar:
-                k[aylar.index(r.ay)] += float(r.gayrisafi)
-    # e-faturası olmayan gider belgeleri (fiş, çalışan adına fatura): Muhasebe › Gider belgeleri
-    for kod, aylik in gider_belgeleri(birim, aylar, con).items():
-        k = sonuc.setdefault(kod, [0.0] * 12)
-        for i, v in enumerate(aylik):
-            k[i] += v
+    ekle = lambda kod, ay, tutar: sonuc.setdefault(kod, [0.0] * 12).__setitem__(aylar.index(ay), sonuc[kod][aylar.index(ay)] + float(tutar))      # noqa: E731
+    df = _fatura_satirlari(con, birim, donem)
+    for r in df.itertuples():
+        ekle(r.kod, r.ay, r.tutar)
+        if r.isaret == DUZELTME and duzeltme is not None and gorunen(r.ay):
+            duzeltme.append((r.ay, str(r.asil)[:7], r.kod, float(r.tutar)))
+    faturali_kira = {a for a, k, i, t in zip(df["ay"], df["kod"], df["isaret"], df["tutar"]) if k == KIRA_KODU and not i and abs(t) >= 0.005}
+    girdiler = gerceklesen_girdiler(con, birim)
+    for a in aylar:
+        elle_kira = 0.0
+        for g in elle_kira_kurali([g for g in girdiler if g["ay"] == a], a in faturali_kira):
+            if g["sayilir"]:
+                ekle(g["kod"], a, g["tutar"])
+                if g["isaret"] == DUZELTME and duzeltme is not None and gorunen(a):
+                    duzeltme.append((a, g["asil"], g["kod"], g["tutar"]))
+            elif g["kaynak"] == "elle" and g["kod"] == KIRA_KODU:
+                elle_kira += g["tutar"]
+        if elle_kira >= 0.005 and kira_sayilmayan is not None and gorunen(a):
+            kira_sayilmayan.append((a, elle_kira))
     for kod in sonuc:
-        sonuc[kod] = [v if kesim and a <= kesim else None for v, a in zip(sonuc[kod], aylar)]
+        sonuc[kod] = [v if gorunen(a) else None for v, a in zip(sonuc[kod], aylar)]
     return sonuc
 
 
-def gider_belgeleri(birim, aylar, ana_con=None):
-    """Kayıt ve Muhasebe modülünde girilen gider belgelerinin bu birime düşen aylık gideri {bütçe kodu: [12 ay TL]}.
-    Modül hiç kullanılmadıysa (kayit.db yoksa) boş."""
-    if not bolumler.bolum_var("kayit"):        # Okulist Analiz (açık kopya): kayıt bölümünün dosyaları yok
+def beyan_kirasi(con, birim):
+    """Beyannamedeki kira (041) → {ay: {beyan, belge, onceki, denetle, eklenen}} (TL, brüt); eklenen = Bina kirası gerçekleşenine girecek kısım.
+    Çift sayım kuralı (24.12.2026): kira bir kez sayılır. Aynı beyannamenin ayında kira gider belgesi varsa belge esastır (kendi yolundan sayılır);
+    beyannameden yalnız belgelerin toplamını AŞAN kısım eklenir (belgesi girilmemiş ikinci bir kira kaybolmasın). Karşılaştırma beyannamenin
+    bütünüyle yapılır: beyannamedeki kira tek kuruma yazılır, belgeler şubelere dağılmış olabilir. 1 TL'ye kadar fark yuvarlamadır.
+    Komşu ay (V.1.2): beyannamenin ayında belge yoksa bir önceki ayın kira belgesiyle eşleşir (30 Eylül belgesi Ekim muhtasarında); onceki =
+    eşleşen tutar. Önceki ayın belgesi kendi beyannamesine sayılmışsa ve ondan önceki ayın belgesi – o ayın beyannamesi yüklüyken – boşta
+    kaldıysa eşleşmeler birer ay kayar. denetle: tutar eklendi ama önceki iki ayda eşleşmeyen belge var (üç aylık muhtasar olabilir)."""
+    import muhtasar
+    df = muhtasar.kira_odemeleri(con, [birim])
+    if df.empty:
         return {}
+    belgeler = _kira_belgeleri()
+    vknler = {}
+    if belgeler:
+        for vkn, y, a in con.execute("SELECT TRIM(COALESCE(vkn, '')), yil, ay FROM muhtasar WHERE kira_birimi = ?", [birim]):
+            vknler.setdefault(f"{int(y)}-{int(a):02d}", set()).add(vkn)
+    sonuc = {}
+    ay_belge = lambda a_, vs: sum(k for v, b, a, k in belgeler if a == a_ and (b == birim or (v and v in vs))) / 100      # noqa: E731
+    for ay, tutarlar in df.groupby("ay", sort=False)["gayrisafi"]:
+        beyan = 0.0
+        for t in tutarlar:
+            beyan += float(t)
+        belge = ay_belge(ay, vknler.get(ay, ()))
+        eklenen = beyan if not belge else beyan - belge if beyan - belge > 1.0 else 0.0
+        sonuc[ay] = {"beyan": beyan, "belge": belge, "onceki": 0.0, "denetle": False, "eklenen": eklenen}
+    if not belgeler:
+        return sonuc
+    sayilan = {a: min(x["beyan"], x["belge"]) for a, x in sonuc.items()}          # ayın belgesinden beyannameyle eşleşen kısım
+    bosta = lambda a_, vs: max(0.0, ay_belge(a_, vs) - sayilan.get(a_, 0.0))      # noqa: E731
+
+    def esle(a_, istenen, vs):
+        """a_ ayının belgelerinden en çok `istenen` kadarını ayırır; gerekirse o ayın kendi eşleşmesini bir ay geriye kaydırır."""
+        al = min(istenen, bosta(a_, vs))
+        sayilan[a_] = sayilan.get(a_, 0.0) + al
+        once = butce._ay_ekle(a_, -1)
+        if istenen - al > 0 and once in vknler and sayilan[a_] - al > 0:
+            al += esle(once, min(istenen - al, sayilan[a_] - al), vs)
+        return al
+
+    for ay in sorted(sonuc):
+        x, vs = sonuc[ay], vknler.get(ay, ())
+        if x["belge"] or not x["eklenen"]:
+            continue
+        x["onceki"] = esle(butce._ay_ekle(ay, -1), x["eklenen"], vs)
+        kalan = x["eklenen"] - x["onceki"]
+        x["eklenen"] = kalan if kalan > 1.0 or not x["onceki"] else 0.0
+    for ay, x in sonuc.items():
+        x["denetle"] = bool(x["eklenen"]) and any(bosta(butce._ay_ekle(ay, -i), vknler.get(ay, ())) > 1.0 for i in (1, 2))
+    return sonuc
+
+
+def kira_notlari(liste):
+    """beyan_kirasi satırlarının [(ay, x)] ekran notları: (bilgi metni ya da "", uyarı metni ya da "")."""
+    from satis import ay_adi
+    tl = lambda v: f"{v:,.0f}".replace(",", ".")      # noqa: E731
+    parca = []
+    for a, x in liste:
+        if x["belge"] or x["onceki"]:
+            parca.append(f"{ay_adi(a)} " + (f"belge {tl(x['belge'])} TL, " if x["belge"] else f"{ay_adi(butce._ay_ekle(a, -1))} belgesi {tl(x['onceki'])} TL, ")
+                         + f"beyanname {tl(x['beyan'])} TL" + (f" – aşan {tl(x['eklenen'])} TL eklendi" if x["eklenen"] else ""))
+    uyari = [ay_adi(a) for a, x in liste if x["denetle"]]
+    return ("Kira hem gider belgesinde hem beyannamede var, bir kez sayıldı (belge esas): " + "; ".join(parca) + "." if parca else "",
+            "Beyannamedeki kira önceki ayların kira belgeleriyle eşleştirilemedi, elle denetleyin (üç aylık muhtasar olabilir; kira iki kez sayılmış "
+            "olabilir): " + ", ".join(uyari) + "." if uyari else "")
+
+
+def _kira_belgeleri():
+    import veritabani as vt
+    if not bolumler.bolum_var("gider") or vt.ORNEK_YOLU():        # örnek okulda gerçek kurumun belgelerine bakılmaz
+        return []
     try:
-        return bolumler.yukle("kayit_gider").butce_gerceklesen(birim, aylar, ana_con)
-    except Exception:            # modül dosyası / veritabanı okunamazsa bütçe ekranı yine açılır
-        return {}
+        return bolumler.yukle("kayit_gider").kira_belgeleri()
+    except Exception:            # gider_belgeleri ile aynı: modül okunamazsa bütçe ekranı yine açılır
+        return []
 
 
 def fatura_disi_kodlar(con, birim, aylar):
-    """Verilen aylarda gerçekleşenine e-fatura DIŞINDA bir kaynak da giren bütçe kalemleri: beyannamedeki kira, gider belgeleri (V.1.1.7, R-7)."""
-    import muhtasar
-    aylar = list(aylar)
-    kira = muhtasar.kira_odemeleri(con, [birim])
-    kodlar = {KIRA_KODU} if not kira.empty and any(r.ay in aylar and abs(float(r.gayrisafi)) >= 0.005 for r in kira.itertuples()) else set()
-    return kodlar | {kod for kod, aylik in gider_belgeleri(birim, aylar, con).items() if any(abs(v) >= 0.005 for v in aylik)}
+    """Verilen aylarda gerçekleşenine e-fatura DIŞINDA bir kaynak da giren bütçe kalemleri: beyannamedeki kira, gider belgeleri (V.1.1.7),
+    POS komisyonu, elle girilen gider ödemeleri ve satılan stok ürününün maliyeti (V.1.2)."""
+    aylar = set(aylar)
+    return {g["kod"] for g in gerceklesen_girdiler(con, birim) if g["ay"] in aylar and g["sayilir"] and abs(g["tutar"]) >= 0.005}
 
 
 def kalem_durumu(con, birim, ay, ek=None, gercek=None):
@@ -210,7 +383,8 @@ def kalem_durumu(con, birim, ay, ek=None, gercek=None):
         gercek = aylik_gider(con, birim, donem, aylar[-1])
     plan_kod = {str(g["kod"]): [float(x) for x in g["aylik"]] for g in p.get("gider") or []}
     adlar = {str(g["kod"]): g.get("ad") for g in p.get("gider") or []}
-    kodlar = list(ek) if ek else sorted(set(plan_kod) | {k for k, v in gercek.items() if any(v)})
+    dolu = {k for k, v in gercek.items() if any(v)}
+    kodlar = list(ek) if ek else sorted((set(plan_kod) - {str(g["kod"]) for g in p.get("gider") or [] if faturasiz(g)}) | dolu)
     for kod in kodlar:
         pa = plan_kod.get(kod, [0.0] * 12)
         ga = [v or 0.0 for v in (gercek.get(kod) or [0.0] * 12)]
@@ -219,7 +393,7 @@ def kalem_durumu(con, birim, ay, ek=None, gercek=None):
         plan_ytd, gercek_ytd = sum(pa[:i + 1]), sum(ga[:i + 1])
         sonra_ay, sonra_ytd = gercek_ay + yeni, gercek_ytd + yeni
         if plan_ay <= 0 and plan_ytd <= 0:
-            durum = "ileride" if sum(pa) > 0 else "plansiz"          # R-52: planda var ama yalnız ileriki aylarda
+            durum = "ileride" if sum(pa) > 0 else "plansiz"          # planda var ama yalnız ileriki aylarda
         elif sonra_ay > plan_ay + 0.005:
             durum = "asim"
         elif sonra_ytd > plan_ytd + 0.005:
@@ -234,30 +408,6 @@ def kalem_durumu(con, birim, ay, ek=None, gercek=None):
                                   # 2.6 (21.12.2026): yıllık bütçenin kullanılan payı – dönemin bütün aylarının gerçekleşeni (bu fiş hariç / dahil)
                                   "gercek_yil": sum(ga), "sonra_yil": sum(ga) + yeni})
     return sonuc
-
-
-def yillik_kullanim(s):
-    """2.6: kalem_durumu satırı → (seviye, metin) ya da None (yıllık bütçe yoksa). Seviye: 'error' (%100 üstü), 'warning' (%90 üstü), 'info'.
-    Yalnız bilgidir; kaydı engellemez."""
-    if not s.get("plan_yil") or s["plan_yil"] <= 0:
-        return None
-    x = s["gercek_yil"] / s["plan_yil"] * 100
-    y = s["sonra_yil"] / s["plan_yil"] * 100
-    seviye = "error" if y > 100 + 1e-9 else "warning" if y > 90 + 1e-9 else "info"
-    metin = (f"**{s['kod']} {s['ad']}**: bu kalemde yıllık bütçenin {_yuzde_ekli(x)} kullanıldı; bu fişle %{_yuzde(y)} olur "
-             f"({_tl(s['sonra_yil'])} / {_tl(s['plan_yil'])} TL).")
-    return seviye, metin
-
-
-def _yuzde(v):
-    return f"{v:.1f}".replace(".", ",") if v < 10 else f"{v:.0f}"
-
-
-def _yuzde_ekli(v):
-    """“%96'sı”, “%5,5'i”, “%3,2'si” (V.1.1.4, sınama F-12 eki): kesirli sayıda ek son okunan rakama (virgülden sonraki) göre."""
-    s = _yuzde(v)
-    ek = yuzde_iyelik(int(s[-1]) if "," in s else int(s)).split("'")[1]
-    return f"%{s}'{ek}"
 
 
 AY_ADLARI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
@@ -312,21 +462,13 @@ KIRA_KODU = "740.07"
 
 def kira_cift_sayim(con, birim, donem):
     """Aynı ayda hem faturalı kira (740.07) hem beyannamede kira stopajı (041) varsa o aylar (çift sayım olabilir)."""
-    import muhtasar
     aylar = butce.donem_aylari(donem)
-    kira = muhtasar.kira_odemeleri(con, [birim])
-    if kira.empty:
+    kira = {a for a, x in beyan_kirasi(con, birim).items() if x["eklenen"]}
+    if not kira:
         return []
-    df = pd.read_sql_query(
-        "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar FROM satirlar "
-        "WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
-        con, params=[birim, f"{aylar[0]}-01", f"{butce._ay_ekle(aylar[-1], 1)}-01"])
-    if df.empty:
-        return []
-    elle, sinirlar = butce.kullanici_eslemesi(con), demirbas.sinirlar(con)
-    df["kod"] = [butce._kod_ve_ad(r, elle, sinirlar)[0] for r in df.itertuples()]
-    fat = set(df.loc[df["kod"] == KIRA_KODU, "tarih"].str.slice(0, 7))
-    return sorted(fat & set(kira["ay"]) & set(aylar))
+    df = _fatura_satirlari(con, birim, donem)
+    fat = set(df.loc[df["kod"] == KIRA_KODU, "ay"])
+    return sorted(fat & kira & set(aylar))
 
 
 def aylik_satis(con, birim, donem, kesim):
@@ -344,7 +486,23 @@ def aylik_satis(con, birim, donem, kesim):
     return sonuc, satis.aylik_ogrenci(df)
 
 
+def duzeltme_ozeti(liste):
+    """aylik_gider'in düzeltme listesi → [(yazıldığı ay, ait olduğu ay, TL)]; birbirini götüren satırlar düşer."""
+    t = {}
+    for ay, asil, _, tutar in liste:
+        t[(ay, asil)] = t.get((ay, asil), 0.0) + tutar
+    return [(*a, v) for a, v in sorted(t.items()) if abs(v) >= 0.005]
+
+
 # ---------------------------------------------------------------- karşılaştırma
+TAHMINI_BASLIK = "Tahmini kalemler – faturadan gelmez"
+
+
+def faturasiz(g):
+    """Plan kalemi tahmini mi (V.1.2: tahsil edilemeyen alacak, yıl içi ayrılış). Alan yoksa (eski plan) değildir."""
+    return g.get("faturasiz") is True
+
+
 def gidisat_kalanlari(con, birim, donem, kesim, bugun=None, eksik=None):
     """gider kaleminin kalan aylarının gidişata göre tahmini {kod: TL} – Bütçe tablosundaki beklenen giderle AYNI hesap
     (butce.beklenen_gider: beklenen − bu dönemin gerçekleşeni = geçen dönemin kalan ayları × (1 + büyüme), yeni kalemde yıla oranlama).
@@ -391,6 +549,9 @@ def karsilastir(con, plan_id, bugun=None, kesim=None):
     gider/gelir sütunları: kod, ad, plan_yil, plan_ytd, gercek_ytd, fark, fark_yuzde, donem_sonu, plan_aylik, gercek_aylik.
     eksik_aylar, eksik_metin: gider gidişatında geçen dönemin ortalamayla tamamlanan ayları (yoksa boş).
     satis_var: gerçekleşen aylarda satış faturası var mı (yoksa gelir gerçekleşeni 0'dır, “-%100” gösterilmez).
+    tahmini (V.1.2): planın `faturasiz` kalemleri; gerçekleşeni elle girilmediyse gider tablosunda, farkta ve en çok sapanlarda yoktur.
+    aciklama (V.1.2): {kod: planlamanın kaleme yazdığı not} (ör. 780.01 “içinde POS komisyonu: …”); yalnız gösterilir.
+    toplam["gider"]'in yalnız plan_yil ve donem_sonu alanlarına plan tutarıyla girer (toplam["gider"]["tahmini"]).
     donem_sonu = gerçekleşen (kesime kadar) + kalan aylar: giderde gidişat (gidisat_kalanlari – Bütçe tablosuyla aynı hesap),
     gerçekleşenine fatura dışı kaynak (beyanname, gider belgesi) giren gider kaleminde ve gelirde plan. donem_sonu_kaynak: 'gidisat' | 'plan'."""
     birim, p = plan_getir(con, plan_id)
@@ -402,17 +563,23 @@ def karsilastir(con, plan_id, bugun=None, kesim=None):
     kesim = kesim or butce.kesim_ayi(con, birim, bugun)
     n = sum(1 for a in aylar if kesim and a <= kesim)
     # gider
-    gercek = aylik_gider(con, birim, donem, kesim)
+    kira_sayilmayan, duzeltme = [], []
+    gercek = aylik_gider(con, birim, donem, kesim, kira_sayilmayan, duzeltme)
+    stok_notu = None
     plan_kod = {str(g["kod"]): g for g in p.get("gider") or []}
     eksik = {}             # geçen dönemin faturası olmayan, ortalamayla tamamlanan ayları (ekranda not)
     kalanlar = gidisat_kalanlari(con, birim, donem, kesim, bugun, eksik) if n else {}
-    # V.1.1.7 (R-7): gidişat yalnız faturaları görür. Gerçekleşenine beyanname ya da gider belgesi de giren kalemde kalan aylar plandan alınır
+    # V.1.1.7: gidişat yalnız faturaları görür. Gerçekleşenine beyanname ya da gider belgesi de giren kalemde kalan aylar plandan alınır
     # (planda tutarı olmayan kalemde gidişat kalır – planın sıfırı tahmin değildir).
     planli = {kod for kod, g in plan_kod.items() if any(float(x or 0) for x in g["aylik"])}
     for kod in fatura_disi_kodlar(con, birim, aylar[:n]) & planli if n else ():
         kalanlar.pop(kod, None)
-    kayit = []
-    for kod, ad in butce.KODLAR:
+    kayit, aciklama = [], {kod: g["aciklama"] for kod, g in plan_kod.items() if g.get("aciklama")}
+    tahmini = [{"kod": kod, "ad": g.get("ad") or butce.KOD_ADI.get(kod, kod), "plan_yil": sum(float(x) for x in g["aylik"]),
+                "plan_aylik": [float(x) for x in g["aylik"]]} for kod, g in plan_kod.items() if faturasiz(g) and not any(gercek.get(kod) or ())]
+    for x in tahmini:
+        del plan_kod[x["kod"]]
+    for kod, ad in butce.KODLAR + butce.TAHMINI_KODLAR:
         g = plan_kod.pop(kod, None)
         pl = [float(x) for x in g["aylik"]] if g else [0.0] * 12
         gr = gercek.pop(kod, [None if not (kesim and a <= kesim) else 0.0 for a in aylar])
@@ -446,8 +613,13 @@ def karsilastir(con, plan_id, bugun=None, kesim=None):
         toplam[ad] = {"plan_yil": float(df["plan_yil"].sum()) if not df.empty else 0.0, "plan_ytd": float(pyt),
                       "gercek_ytd": float(gyt), "fark": float(gyt - pyt), "fark_yuzde": (gyt - pyt) / pyt * 100 if pyt else None,
                       "donem_sonu": float(df["donem_sonu"].sum()) if not df.empty else 0.0}
+    t_yil = float(sum(x["plan_yil"] for x in tahmini))
+    toplam["gider"]["tahmini"] = t_yil
+    if tahmini:
+        toplam["gider"]["plan_yil"] += t_yil
+        toplam["gider"]["donem_sonu"] += t_yil
     satis_var = any(ogr.get(a, 0) > 0 for a in aylar[:n]) or any(v for k_ in gs for v in (gs[k_][:n] or []) if v)
-    return {"birim": birim, "plan": p, "donem": donem, "kesim": kesim, "n": n, "aylar": aylar, "gider": gider, "satis_var": satis_var,
+    return {"birim": birim, "plan": p, "donem": donem, "kesim": kesim, "n": n, "aylar": aylar, "gider": gider, "tahmini": tahmini, "aciklama": aciklama, "satis_var": satis_var,
             "eksik_aylar": eksik.get("aylar", []), "eksik_metin": eksik.get("metin", ""),
             "gelir": gelir, "ogrenci": {"plan": (p.get("gelir") or {}).get("ogrenci"), "gercek": ogr.get(ogr_ay) if ogr_ay else None, "ay": ogr_ay},
             "personel": {"plan_yil": float(pers.get("tutar") or 0.0), "plan_ytd": sum(pa[:n]), "plan_aylik": pa,
@@ -456,6 +628,8 @@ def karsilastir(con, plan_id, bugun=None, kesim=None):
                          + sum(pa[i] for i, x in enumerate(pm) if x["tutar"] is None),
                          "sapma": pers_sapma, "plan_kisi": plan_kisi},
             "kira_cift": kira_cift_sayim(con, birim, donem),
+            "kira_sayilmayan": kira_sayilmayan, "stok_notu": stok_notu, "duzeltme": duzeltme_ozeti(duzeltme + [(x["ay"], a, "personel", f) for x in pm[:n] for a, f in x.get("duzeltme", ())]),
+            "kira_belge": [(a, x) for a, x in sorted(beyan_kirasi(con, birim).items()) if (x["belge"] or x["onceki"] or x["denetle"]) and a in aylar],
             "toplam": toplam, "ciro": ciro_ayristir(p, aylar[:n], ogr, float(gelir.loc[gelir["kod"] == "paket", "gercek_ytd"].iloc[0]))}
 
 
@@ -656,7 +830,7 @@ def senaryolar(plan):
             o, k = float(u.get("ogrenci") or 0), float(u.get("kar") or 0)
         except (TypeError, ValueError):
             continue
-        if math.isfinite(o) and math.isfinite(k) and 0 < o <= 1e7 and abs(k) <= 1e13:      # plan_oku tavanı (incelemesi 02.12.2026)
+        if math.isfinite(o) and math.isfinite(k) and 0 < o <= 1e7 and abs(k) <= 1e13:      # plan_oku tavanı (02.12.2026)
             sonuc.append({"ad": u["ad"], "ogrenci": o, "kar": k})
     return sorted(sonuc, key=lambda u: SENARYO_ADLARI.index(u["ad"]))
 
@@ -664,7 +838,7 @@ def senaryolar(plan):
 def senaryo_ozeti(plan, kesin):
     """Plan olasılıkları + bugünkü kesin kayıt. Dönen None (plan olasılık taşımıyorsa) ya da
     {uc, basabas, kesin, katki (öğrenci başı kâr katkısı), kar_bugun, fark (kesin − başa baş)}.
-    V11: bugünkü kayıtla kâr = Beklenen kârı + (kesin − Beklenen öğrenci) × katkı; katkı planın Beklenen ile Düşük olasılığı
+    bugünkü kayıtla kâr = Beklenen kârı + (kesin − Beklenen öğrenci) × katkı; katkı planın Beklenen ile Düşük olasılığı
     arasındaki kâr farkı ÷ öğrenci farkı (planın kendi hesabı; yeniden hesaplanmaz)."""
     import math
     uc = senaryolar(plan)

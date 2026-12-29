@@ -21,11 +21,12 @@ setTimeout(() => {
     && sat[j].kizSube === 2 && sat[j].erkekSube === 2 && sat[j].kizBasi === 18 && sat[j].erkekBasi === 19.5),
     'örnek veri: 75 öğrenci, 4 şube; kız 36 / 2 şube = 18, erkek 39 / 2 şube = 19,5');
   ok(!q('#cinsMsg') && J('R.cins.kizBos').length === 0, 'örnek veride not ve “kız sayısını girin” uyarısı yok');
-  // A1: kız sayısı boş → hesap seçenek kapalıymış gibi (norm kadro, şube, özet birebir)
+  // kız sayısı boş → hesap seçenek kapalıymış gibi (norm kadro, şube, özet birebir)
   ev(`for (const j of ${JSON.stringify(orta)}) { S.ogr[j].kiz = null; S.ogr[j].kizSube = null; } S.params.cinsiyetAyri = 0; touch();`);
-  const kapali = { norm: J('R.norm'), ozet: J('R.ozet'), og: J('R.og') };
+  const ozetJ = () => { const o = J('R.ozet'); o.kontrol = o.kontrol.filter((k) => !k.bilgi); return o; };      // bilgi satırı (isteğe bağlı boş kutu sayısı) dışında
+  const kapali = { norm: J('R.norm'), ozet: ozetJ(), og: J('R.og') };
   ev(`S.params.cinsiyetAyri = 1; touch(); go('baslangic')`);
-  ok(JSON.stringify(J('R.norm')) === JSON.stringify(kapali.norm) && JSON.stringify(J('R.ozet')) === JSON.stringify(kapali.ozet)
+  ok(JSON.stringify(J('R.norm')) === JSON.stringify(kapali.norm) && JSON.stringify(ozetJ()) === JSON.stringify(kapali.ozet)
     && JSON.stringify(J('R.og')) === JSON.stringify(kapali.og), 'kız sayısı boşken seçenek açık = kapalı: norm kadro, şube ve özet birebir');
   ok(q('#v-baslangic').textContent.indexOf('kız öğrenci sayısını girin: 5. Sınıf, 6. Sınıf, 7. Sınıf, 8. Sınıf') >= 0, 'Başlangıç: “kız öğrenci sayısını girin” uyarısı');
   // bilerek 0: kız yok (hepsi erkek; uyarı yok)

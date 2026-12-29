@@ -1,0 +1,7 @@
+Yazı okuma modelleri (25.11.2026)
+- Kaynak: https://huggingface.co/monkt/paddleocr-onnx (PaddleOCR PP-OCR modellerinin ONNX biçimi; özgün: https://github.com/PaddlePaddle/PaddleOCR)
+- Lisans: Apache-2.0
+- detection/v3/det.onnx  : PP-OCRv3 mobil yazı bulucu
+- languages/latin/rec.onnx: PP-OCRv5 mobil Latin harfli tanıyıcı (Türkçe harfler dahil); dict.txt karakter listesi
+- Dosya özetleri onnx_okuyucu.MODELLER'de; değişirse model kullanılmaz.
+Model programın içinde, bu bilgisayarda çalışır (onnxruntime); belge dışarı gönderilmez.

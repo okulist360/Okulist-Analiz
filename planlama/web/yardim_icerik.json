@@ -68,6 +68,14 @@
     "NORM KADRO"
    ],
    [
+    "Anasınıfını yaş gruplarına ayırma (isteğe bağlı)",
+    "Norm Kadro ders tablosunun üstündeki “Anasınıfını yaş gruplarına ayır (4 – 5 – 6 yaş)” kutusu işaretlenince Anasınıfı sütunu üç yaş sütununa ayrılır. Her yaşın şubesi ve ders saati ayrı yazılır; boş saat kutusu Anasınıfı saatini kullanır. Norm saati = yaşın saati × yaşın şubesi. Üç şube kutusu da boşsa hesap Anasınıfı toplamıyla yapılır. Öğrenci sayısı ve elle yazılan fiyat değişmez. Öğretmen ihtiyacı artarsa gider artar; fiyatı program hesaplıyorsa ücret de değişebilir. Okulist V.1.1.9 ve öncesinde açılan çalışmada yaş grupları hesaba katılmaz."
+   ],
+   [
+    "Sınıfa özel indirim oranı (isteğe bağlı)",
+    "Fiyatlar › “Sınıfa özel indirim oranı gir” kutusu işaretlenince her sınıf için kayıt dönemi, sadakat, kardeş, personel çocuğu ve peşin indirimi ayrı yazılabilir. Boş kutu Varsayımlar’daki oranı kullanır, 0 o sınıfta indirimi kaldırır. Kutunun işareti kaldırılırsa yazılan oranlar saklanır ama hesaba girmez. Okulist V.1.1.9 ve öncesinde açılan çalışmada sınıfa özel oranlar hesaba katılmaz."
+   ],
+   [
     "Müdür yardımcılarıyla çalışma",
     "Norm Kadro › “Müdür yardımcıları için düzenleme dosyası oluştur”: tek başına açılan bir HTML dosyası iner; çift tıklanınca doğrudan norm kadro çalışması açılır. Dosyada yalnız norm kadro, ders planı, okutan atamaları, ders saatleri ve görev tanımları vardır; öğrenci ve şube sayıları bilgi olarak gelir; personel adı, ücret ve maliyet yoktur. Müdür yardımcıları düzeltip “Değişiklikleri kaydet” ile bir dosya (JSON) alır; ana çalışmada “Norm kadroyu içeri al” ile alınır (önce değişiklik özeti ve onay, sonra Geri al). “Maliyet sütunlarıyla oluştur” yönetim için salt okunur rapordur."
    ],
@@ -94,6 +102,18 @@
    [
     "Açığı kapatma yöntemi",
     "Ders saati yöntemli görevlerde açık iki yoldan fiyatlanır. Yeni kadro: açık saat × uygulanan birim maliyet (yeni öğretmen alınır). Ek ders: açık saat × ek ders birim maliyeti (mevcut öğretmenlere ek ders verilir; daha ucuzdur). Ek ders birim maliyeti = zam sonrası net ek ders ücreti ÷ (1 − SGK işçi − (1 − SGK işçi) × gelir vergisi 2. dilim oranı − damga) × (1 + SGK işveren). Ek ders kapasitesi = o görevdeki öğretmenlerin haftalık normal ders saati sınırına kadar alabileceği ilave saat; açık bunu aşarsa hücre kırmızı olur ve Özet uyarır."
+   ],
+   [
+    "Atölye / kulüp",
+    "Norm Kadro sayfasında okul geneli tek seçimdir; ders planında adı “Atölye” ya da “Kulüp” olan satırlara uygulanır. Atölye öğretmeni: saatler, tabloda seçilen okutan görevin norm kadrosuna girer. Mevcut öğretmenler, ek dersle: saatler norm kadroya girmez; yıllık gider = öğretmen saati × katsayı (1 saat kaç ek ders ücreti; boşsa 2) × ek ders saat ücreti × eğitim haftası. Öğretmen saati = haftalık ders saati × şube × grup. Grup, atölye / kulüp saatlerinin hepsine uygulanır: şubedeki öğrenci ÷ ortalama grup büyüklüğü, en yakın tam sayı (yarım yukarı), en az 1; kutu boşsa sınıf bölünmez. Örnek: 25 kişilik şube, grup 10 → 3 grup."
+   ],
+   [
+    "Ders dışı görevler",
+    "Personel sayfasındaki listede görev adı ve 1 saatin kaç ek ders ücreti sayıldığı yazılır (ör. ELS çalışması 1, zümre çalışması 3). Tanımlı her görev için Personel tablosunun sonunda bir haftalık saat sütunu açılır; saatler kişinin satırına yazılır. Kişi sayısı, toplam saat ve yıllık gider listede kendiliğinden görünür. Ödenen net ücret = saat × katsayı × ek ders saat ücreti × eğitim haftası; kişinin bordrosuna eklenir, SGK tavanı ve gelir vergisi dilimi kişinin kendisininkidir. Kişinin net maaşı ya da çalışma türü boşsa görev gideri hesaplanamaz, listenin altında yazar. Görev saatleri 40 / 45 saatlik ders sınırına sayılmaz. Aynı görevi ek ders saati ya da diğer ek ödeme olarak ayrıca yazmayın."
+   ],
+   [
+    "Ek ders giderinin tutarı ve ayları",
+    "Atölye / kulüp ve ders dışı görev için Varsayımlar’daki ek ders saat ücreti (net) ve onun artış takvimi kullanılır. Eğitim haftası, Varsayımlar’daki aylık hafta katsayısı × ek ders takvimidir (olağan değerlerle yılda 36 hafta); Temmuz ve Ağustos’ta ek ders ödenmez. Atölye / kulüpte dersi kimin vereceği belli olmadığından net ücret gelir vergisinin 2. dilimiyle brüte çevrilir (SGK işçi payı ve damga dahil) ve SGK işveren payı eklenir; tutar 740.01 satırına ve nakit akışında ayrı satıra yazılır. Ders dışı görevin tutarı kişinin bordrosundadır (net ücret, SGK ve muhtasar). İkisi de personel giderine bir kez girer ve Sonuç’ta “Ek ders: atölye / kulüp ve ders dışı görev” satırında ayrıca görünür."
    ],
    [
     "SENARYOLAR"
@@ -158,7 +178,7 @@
    ],
    [
     "Tahsil katsayısı",
-    "Eğitim ve Etüt: a × (1 − (kardeş × %5 + burslu × burs oranı + personel çocuğu × %50 + idari çocuk × %70) ÷ N) × (1 − peşin ÷ N × %5); a = Σ dönem [(yenileme × (1 − sadakat) + yeni kayıt) × (1 − erken kayıt indirimi)] ÷ N. Diğer kalemler: (1 − (personel çocuğu × %50 + idari çocuk × %70) ÷ N) × (1 − peşin ÷ N × %5). Takviye, yemek, kitapta erken kayıt, sadakat, kardeş ve burs indirimi uygulanmaz."
+    "Eğitim ve Etüt: a × (1 − (kardeş × %5 + burslu × burs oranı + personel çocuğu × %50 + idari çocuk × %70) ÷ N) × (1 − peşin ÷ N × %5); a = Σ dönem [(yenileme × (1 − sadakat) + yeni kayıt) × (1 − erken kayıt indirimi)] ÷ N. Burs, liste fiyatı üzerinden toplam indirimdir: burslunun payında dönem ve sadakat indirimi yerine burs uygulanır (hangisi büyükse); burslular dönemlere sınıfın dağılımıyla bölünür. Diğer kalemler: (1 − (personel çocuğu × %50 + idari çocuk × %70) ÷ N) × (1 − peşin ÷ N × %5). Takviye, yemek, kitapta erken kayıt, sadakat, kardeş ve burs indirimi uygulanmaz."
    ],
    [
     "Muaf öğrenci (%3 kontenjan)",

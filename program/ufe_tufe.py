@@ -34,7 +34,7 @@ def _metin(h):
 
 
 def _sayi(s):
-    """'29,57' / '29.57' / '%29,57' / '1.234,5' → sayı (yazılımcı incelemesi 27.11.2026: nokta ondalık da okunur)."""
+    """'29,57' / '29.57' / '%29,57' / '1.234,5' → sayı (27.11.2026: nokta ondalık da okunur)."""
     s = str(s).strip().replace("%", "").replace(" ", "")
     if "," in s:
         s = s.replace(".", "").replace(",", ".")

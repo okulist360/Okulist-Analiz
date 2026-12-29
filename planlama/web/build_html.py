@@ -1,9 +1,11 @@
 """Tek dosyalık planlama uygulamasını (web/Kayit_Ucreti_Planlama.html) üretir. planlama/ klasöründen çalıştırılır.
 Excel'e bağımlılık yoktur: yardım tabloları web/yardim_icerik.json dosyasından okunur (eski Excel kılavuzundan donduruldu)."""
-import json, re, sys, html
-OUT = sys.argv[1] if len(sys.argv) > 1 else 'web/Kayit_Ucreti_Planlama.html'
+import json, os, re, sys, html
+_yol = [a for a in sys.argv[1:] if not a.startswith('--')]
+OUT = _yol[0] if _yol else 'web/Kayit_Ucreti_Planlama.html'
+SABLON = '../program/sablon/Kayit_Ucreti_Planlama.html'
 rd = lambda p: open(p, encoding='utf8').read()
-engine, css, core, views = rd('web/engine.js'), rd('web/style.css'), rd('web/app_core.js'), rd('web/app_views.js') + '\n' + rd('web/app_norm.js') + '\n' + rd('web/app_ozet.js')   # app_norm.js: Norm Kadro İngilizce satırları, dışarı / içeri alma (11.12.2026)
+engine, css, core, views = rd('web/engine.js'), rd('web/style.css'), rd('web/app_core.js'), rd('web/app_views.js') + '\n' + rd('web/app_norm.js') + '\n' + rd('web/app_ozet.js') + '\n' + rd('web/app_ozel.js')   # app_norm.js: Norm Kadro İngilizce satırları, dışarı / içeri alma (11.12.2026)
 D = json.load(open('web/defaults_state.json', encoding='utf8'))
 # Açıklanan asgari ücret tek değerdir: beyanname tarafındaki brüt (program/muhtasar.py ACIKLANAN_ASGARI) ile planlamanın neti tutmazsa derleme durur
 _asg = re.search(r'^ACIKLANAN_ASGARI = \{(\d{4}): ([\d.]+)\}', rd('../program/muhtasar.py'), re.M)
@@ -18,7 +20,7 @@ for p in Sm['personel']: p['yeniNetOverride'] = None; p['sonrakiNetOverride'] = 
 Sm['mizan'] = []; Sm['meta']['okul'] = 'Örnek Okul'
 if Sm['meta']['butceYili'] == D['meta']['butceYili']: Sm['params']['asgOcak1'] = D['params']['asgOcak1']      # örnek veride de açıklanan asgari ücret
 Sm['params']['gvLimit1'] = list(D['params']['gvLimit1'])      # ve vergi dilimi beklentisi (24.12.2026)
-# İşletme Giderleri yer tutucuları (kullanıcı hata bildirimi 17.12.2026): sc_normal'de ig satırlarının C sütunu 50.000, 51.000 … (Excel başvurusunun
+# İşletme Giderleri yer tutucuları (17.12.2026): sc_normal'de ig satırlarının C sütunu 50.000, 51.000 … (Excel başvurusunun
 # deneme tutarları). Örnek veride bunlar satırı “elle” yapıyordu; sonradan aktarılan fatura / mizan verisi o satırlarda hiç kullanılmıyordu. Örnek
 # veride satırlar boş kalır, aynı tutarlar örnek MİZAN satırı olarak gelir (örneğin sonuçları değişmez); planlama, kayıtlı çalışmada ve veri
 # aktarımında bu dizinin birebir aynısını temizler (ORNEK_IG). sc_normal başvurusu değişmez.
@@ -83,7 +85,7 @@ for _st in (D, Sm):
 _BIRIM = {_g['ad']: _g['birim'] for _g in D['norm']['gorevler'] if _g.get('ad')}
 for _g in Sm['norm']['gorevler']:
     if _g.get('ad') in _BIRIM and _BIRIM[_g['ad']] is None: _g['birim'] = None
-for _st in (D, Sm): _st['params']['birimKurali'] = 'hesapla'; _st['params']['indirimKurali'] = 'sinirla'; _st['params']['adsizKurali'] = 'sayilmaz'
+for _st in (D, Sm): _st['params']['birimKurali'] = 'hesapla'; _st['params']['indirimKurali'] = 'sinirla'; _st['params']['adsizKurali'] = 'sayilmaz'; _st['params']['bursKurali'] = 'toplam'; _st['params']['ogrTabanKurali'] = 'toplam'; _st['params']['mezunOgr'] = None; _st['params']['nakitOncesi'] = 'ekle'; _st['params']['veliKurali'] = 'secim'; _st['params']['tahsilKurali'] = 'kkeg'; _st['params']['ayrilisKurali'] = 'faturasiz'
 # branş öğretmeni ölçütü 22 → 24 (karar 11.12.2026; D. Eğitimi 20 kalır); sc_normal başvurusu değişmez
 for _st in (D, Sm):
     for _g in _st['norm']['gorevler']:
@@ -121,8 +123,11 @@ hm.insert(idx + 1, ('Mizan eşleştirme', 'Mizan sayfasına yapıştırılan sat
 kar = [r for r in CAP['Kararlar']['rows'] if r[1] not in ('Biçim', 'Paket yapısı', 'Geçerli kriter')] + [('X', 'Uygulama', 'Çalışma tek dosyalık bir web uygulamasıdır; tarayıcıda çevrimdışı çalışır, veriler bilgisayarda kalır. Hesap kuralları 2026’ya kadar Excel modeliyle birebir doğrulanmıştır; Excel çıktısı üretilmez. Son hali ve son varsayımlar geçerli kriterlerdir.'), ('X', 'Fiyat politikası (tek paket)', 'Fiyat grupları: Anaokulu; İlkokul + Ortaokul (seçenekle Ortaokul ayrı). Grup başına tek paket (Eğitim + Etüt + Yemek). Eğitim kendi MEB tavanından; Etüt, Eğitim + Etüt’ü kademenin ortak tutarına tamamlar (İlkokul ve Ortaokul ayrı); Yemek = paket − eğitim − etüt, yemek maliyeti + kârının altına inmez. Kullanılmayan tavan sonraki yıllara taşınmadığı için eğitim tavandan alınır; fark yemekte dengelenir. Anaokulundan 1. sınıfa geçen öğrenci yeni kayıt gibi fiyatlanır.'), ('X', 'Gider tahmini (fatura verisi)', 'Bu yılın beklenen gideri Okulist Analiz programında hesaplanır: bu dönemin gerçekleşen ayları + geçen dönemin kalan ayları × (1 + kalemin son 12 aylık değişimi; verisi az ya da olağan dışıysa kurum geneli). Planlamada tek sütun olarak gelir; bütçe yılı tutarı = × (1 + enflasyon).'), ('X', 'Kolay veri girişi (yalnız web)', 'Öğrenci ekranı ayrıntılı girişle açılır; isteyen “Basit giriş”e geçer: sınıf başına yenileme ve yeni kayıt toplamı girilir, kayıt dönemlerine dağılım ve indirim / muafiyet adetleri okul geneli girilip sınıflara dağıtılır. Personelde görev seçilince boş sınıf, çalışma türü ve maaşa dahil ders saati dolar; branş ders saatleri ders planından dağıtılabilir. Varsayımlar’da her yıl değişen parametreler tek kartta toplanmıştır. Norm Kadro ve İşletme Giderleri’nde kullanılmayan satırlar gizlenebilir. Başlangıç ekranı eksik zorunlu verileri listeler.')]
 kar = [(str(i + 1), r[1], r[2]) for i, r in enumerate(kar)]
 kon = CAP['Kontroller']['rows'] + [
-    ('–', 'Sınır dışı değer yazılmış kutu', 'Başlangıç’taki ya da Özet’teki bağlantıyla ekrana gidin; kırmızı kutunun üzerine gelince neden sınır dışı olduğu yazar.'),
-    ('–', 'Yazım hatası olabilecek ücret / maaş', 'Aynı kademenin (maaşta aynı personel sınıfının) ortancasından üç kattan uzak değer. Bir sıfır fazla ya da eksik olabilir; değer doğruysa yanındaki “Doğru” düğmesine basın.'),
+    ('–', 'Sınır dışı değer yazılmış kutu', 'Başlangıç’taki ya da Sonuç (ayrıntı) › Kontroller’deki bağlantıyla ekrana gidin; kırmızı kutunun üzerine gelince neden sınır dışı olduğu yazar. Elle eksi gider yazılamaz (faturadan ya da mizandan gelen iade fazlası geçerlidir). Düzeltilmeden kâr / zarar gösterilmez.'),
+    ('–', 'Okunamayan değer yazılmış kutu', 'Kutu yazdığınız metni kırmızı gösterir; sayı yazın (nokta binlik, virgül ondalık). Düzeltilmeden kâr / zarar gösterilmez, plan dosyası üretilmez.'),
+    ('–', 'Oran kutusuna %1’in altında değer yazılmış', 'Kutuya yüzde yazılır: %27 için 27 (0,27 değil). “%27 yap” düğmesi düzeltir; değer gerçekten bu kadar küçükse “Doğru” deyin.'),
+    ('–', 'Kayıt dönemi tarihleri boş, ters ya da bütçe yılına uymuyor', 'Varsayımlar › Kayıt dönemleri tarihlerini düzeltin; taksit ayları ve 1 Eylül nakdi bu tarihlerden bulunur.'),
+    ('–', 'Yazım hatası olabilecek ücret / maaş / gider', 'Ücrette aynı kademenin, maaşta aynı personel sınıfının ortancasından üç kattan; giderde programın tahmininden ya da üç aylık gerçekleşenden beş kattan uzak değer. Bir sıfır fazla ya da eksik olabilir; değer doğruysa yanındaki “Doğru” düğmesine basın.'),
     ('–', 'HATA: adı boş ama görevi ya da maaşı dolu personel satırı', 'Adı boş satır maliyete girmez, norm kadroda mevcut sayılmaz; açığın ne kadar arttığı uyarıda yazar. Kişi belli değilse “Öğretmen 1” gibi bir ad yazın; satır gereksizse boşaltın.'),
     ('–', 'Mevcut net maaşı Ocak zammını içeriyor görünen personel', 'Mevcut net maaş, bütçe yılının Ocak zammından önceki Aralık maaşıdır. Zamlı maaş yazıldıysa Aralık maaşıyla değiştirin; yoksa zam iki kez hesaplanır. Ocak ya da sonrasının beyannamesinden gelen mavi netin üzerine Aralık netini yazın. Değer gerçekten Aralık maaşıysa Personel satırındaki “Doğru” düğmesine basın.'),
     ('–', 'Net maaşı asgari ücretin altında kalan personel', 'Personel sayfasında kırmızı satırlara bakın; hangi dönemin maaşının altta kaldığı satırda yazar.'),
@@ -130,6 +135,9 @@ kon = CAP['Kontroller']['rows'] + [
     ('–', 'Burslu öğrencisi olup burs oranı boş olan sınıf', 'Öğrenci sayfasında o sınıfın burs oranını yazın; oran boşken burs indirimi 0 sayılır.'),
     ('–', 'İndirimlerin toplamı %100’ü aşan sınıf', 'Aynı öğrenci birden çok indirimde sayılmış olabilir; her öğrenciyi tek indirimde sayın. Bu sınıfta gelir 0’ın altına inmez; önceden kaydedilmiş çalışmada ise Başlangıç’ta “Uygula” diyene kadar eksi indirimle hesaplanır (hangisi olduğu uyarıda yazar).'),
     ('–', 'Diğer gelirlerde birim fiyatı yazılı, adedi boş satır', 'Adedi yazın; adedi olmayan gelirde adet 1 yazıp tutarı birim fiyata girin.'),
+    ('–', 'POS payı ya da komisyon oranından yalnız biri yazılı', 'Varsayımlar’daki tahsilat kaybı kartında ikisini de yazın ya da ikisini de boşaltın.'),
+    ('–', 'Çalışma oranı 0 yazılmış personel', 'Personel sayfasında oranı yazın; tam zamanlıysa boş bırakın.'),
+    ('–', 'Eylül öncesi tahsilat ve nakit mevcudu birlikte yazılı', 'Nakit Akışı sayfasında, yazdığınız mevcudun erken kayıtta alınan parayı içerip içermediğini seçin.'),
 ]
 soz = CAP['Sözlük']['rows']
 sin = [
@@ -144,6 +152,9 @@ sin = [
     ('9', 'İndirim üst sınırları ve toplam indirimin %50 sınırı modelde denetlenmez.'),
     ('10', 'Veriler tarayıcının yerel depolamasında saklanır: tarayıcı geçmişi / site verisi silinirse ya da başka bir bilgisayarda açılırsa kaybolur veya görünmez. Düzenli Yedek al (JSON) kullanın.'),
     ('11', 'Mizan eşleştirmesi hesap kodunun metin olmasına dayanır; kodlar yanlış yazılırsa “Eşleşmedi” görünür.'),
+    ('12', 'Bursluların kayıt dönemlerine dağılımı, sınıfın yenileyen ve yeni öğrencilerinin dağılımıyla aynı varsayılır.'),
+    ('13', 'Yıl içi ayrılışta kalan ayların ücreti hiç alınmamış sayılır (Yönetmelikteki kesinti hesaba katılmaz); kitap gideri azalmaz.'),
+    ('14', 'Hazırlık ödeneğinin resmî tutarı ve bina kirası stopajı oranı girdidir; mali müşavirinizden teyit edin.'),
 ]
 steps = [   # ana akış: altı adım (soldaki menüyle aynı numaralar); diğer ekranlar Ayrıntılar'da
     ('–', 'Başlangıç / Program verisi', 'Okulist Analiz programının “Bütçe › Kayıt Ücreti” sayfasından hazır dosyayı (HTML) açın ya da veri dosyasını (JSON) “Program verisini yükle” ile yükleyin (program verisi: gider, mizan, aylık dağılım, satış (öğrenci ve ücret) ve personel; açık çalışmayı silmeden güncellemek için çalışmadaki veri yükle düğmesiyle kullanılır). Bu yılın beklenen gideri (hesap kodu bazında tek rakam), aylık dağılım, diğer gelirler ve satış faturalarından öğrenci, fiili ücret ve KDV gelir; elle girilenler değişmez. '),
@@ -151,9 +162,9 @@ steps = [   # ana akış: altı adım (soldaki menüyle aynı numaralar); diğer
     ('2', 'Öğrenci', 'Sınıf bazında mevcut öğrenci, yenileme ve yeni kayıt, şube sayısı, indirimli / burslu / muaf (%3 kontenjan) ve takviye alan öğrenci. Etüt alan boş bırakılırsa etüt ücreti uygulanan sınıfta tüm öğrenciler öder.'),
     ('3', 'Norm Kadro', 'Okula özgü ders planı, dersi okutan görevler ve öğretmen başına haftalık ders saati ölçütü.'),
     ('4', 'Personel', 'Her personel bir satır: ad, personel sınıfı, görev, tür, ders saatleri, mevcut net maaş. Yeni ve bir sonraki net maaş, ek ders ve bordro otomatik hesaplanır.'),
-    ('5', 'İşletme Giderleri', 'Program verisi varsa yalnız kontrol edin; yoksa tutarları girin ya da Ayrıntılar › Mizan’a mizanı yapıştırın. Personel gideri buraya yazılmaz.'),
+    ('5', 'İşletme Giderleri', 'Program verisi varsa yalnız kontrol edin; yoksa tutarları girin ya da Mizan sayfasına mizanı yapıştırın. Personel gideri buraya yazılmaz.'),
     ('6', 'Fiyatlar', 'Geçen yıl MEBBİS’e bildirilen ücretleri girin; program MEB tavanını hesaplar ve fiyatı önerir. Farklı fiyat gerekiyorsa yeşil kutuya yazın. Çalışma türü (Ücret Esaslı / Maliyet Esaslı) sayfanın başındadır; Maliyet Esaslı’nın ayrıntısı Ayrıntılar › Fiyat Politikası’ndadır.'),
-    ('Özet', 'Kâr / zarar', 'Kontrollerin TAMAM olduğunu doğrulayın; bütçe sonucunu okuyun. Pano, Yönetim Özeti, Veli Ücret Listesi ve Nakit Akışı “Çıktılar”dadır.'),
+    ('Özet', 'Kâr / zarar', 'Sonuç (ayrıntı) › Kontroller’in TAMAM olduğunu doğrulayın; bütçe sonucunu okuyun. Eksik ya da sınır dışı değer varken kâr / zarar gösterilmez. Pano, Yönetim Özeti, Veli Ücret Listesi ve Nakit Akışı “Çıktılar”dadır.'),
     ('–', 'Ayrıntılar', 'Fiyat Politikası, Mizan, Bordro, Senaryolar, Aylık Dağılım ve Yıl Devri gerektiğinde açılır.'),
 ]
 tips = [
@@ -161,13 +172,14 @@ tips = [
     'Excel’den kopyaladığınız bir bloğu (çok satır ve sütun) bir tabloya yapıştırabilirsiniz: yapıştırmayı başlatacağınız hücreye tıklayıp Ctrl+V yapın. Sütun sırası, tablonun sütun sırasıyla aynı olmalıdır (hesaplanan sütunlar atlanır).',
     'Enter bir alt satıra, Shift+Enter bir üst satıra geçer; Tab sağdaki hücreye.',
     'Oranları yüzde olarak yazın (ör. %10 için 10). Ondalık ayracı virgüldür (1,05); binlik ayraç nokta olabilir (1.200.000).',
+    'Personel tablosunda başlığın altındaki ⇅ düğmesi satırları sıralar, satır numarasının yanındaki ↑ ↓ taşır; sıra sonucu değiştirmez.',
     'Kırmızı hücre geçersiz ya da sınır dışı değerdir; imleci üzerine getirince açıklama görünür.',
     'Veriler otomatik, bu tarayıcıda saklanır. Yedek al (JSON) ile dosyaya kaydedin; Yedekten yükle ile geri açın.',
     'Bir hücre okunamazsa kırmızı kalır ve yapıştırdığınız metni gösterir; yapıştırma sonunda kaç hücrenin alındığı ve alınamadığı yazılır. “280.000 TL”, “₺190.000” gibi yazımlar okunur.',
     'Aynı çalışma iki sekmede açıksa bir sekme ötekinin kaydının üstüne yazmaz; üstteki uyarıdan hangisinin kalacağını siz seçersiniz.',
     'Yazdır düğmesi sonuç ekranlarındadır (Sonuç, Özet, Nakit Akışı, Pano, Veli Ücret Listesi …); Sonuç, Özet ve Nakit Akışı yatay A4 basılır. Tarayıcının yazdır penceresinden PDF olarak kaydedebilirsiniz.',
 ]
-# yardımdaki sayılar programın başlangıç değerlerinden yazılır ({V:alan}); elle yazılan sayı eskiyordu (V.1.2, B10)
+# yardımdaki sayılar programın başlangıç değerlerinden yazılır ({V:alan}); elle yazılan sayı eskiyordu (V.1.2)
 def _vars(t):
     def f(m):
         v = D['params'][m.group(1)]
@@ -177,7 +189,7 @@ H = '<div class="card help"><h2>Yardım</h2><p class="sub">Kayıt Ücreti Planla
 H += '<h3>Hızlı başlangıç</h3>' + table(['Adım', 'Bölüm', 'Ne yapılır'], steps)
 H += '<h3>Veri girişi ipuçları</h3><ul>' + ''.join(f'<li>{e(t)}</li>' for t in tips) + '</ul>'
 H += '<h3>Hesaplama mantığı</h3>' + table(['Konu', 'Kural'], hm)
-H += '<h3>Kontroller (Özet)</h3>' + table(['No', 'Kontrol', 'UYARI verirse ne yapılmalı'], kon)
+H += '<h3>Kontroller (Sonuç – ayrıntı sayfası)</h3>' + table(['No', 'Kontrol', 'UYARI verirse ne yapılmalı'], kon)
 H += '<h3>Kararlar</h3>' + table(['No', 'Konu', 'Karar'], kar)
 H += '<h3>Bilinen sınırlamalar</h3>' + table(['No', 'Sınırlama'], sin)
 H += '<h3>Sözlük</h3>' + table(['Terim', 'Anlamı'], soz) + '</div>'
@@ -192,5 +204,15 @@ body = f'''<div id="app"><nav id="nav"></nav><main><div class="top noprint"><h1 
 <!--FATURA_VERISI-->'''
 page = ('<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="copyright" content="' + e(TELIF_YIL) + '"><title>Kayıt Ücreti Planlama</title><style>' + css + '</style></head><body>' + body +
         '<script>const PLAN_LIB_DATA=' + json.dumps(json.load(open('web/plan_lib.json', encoding='utf8')), ensure_ascii=False) + ';</script><script>' + engine + '</script><script>const DEFAULTS=' + json.dumps(D, ensure_ascii=False) + ';const SAMPLE=' + json.dumps(Sm, ensure_ascii=False) + ';const ORNEK_IG=' + json.dumps(ORNEK_IG, ensure_ascii=False) + ';const HELP_HTML=' + json.dumps(_vars(H), ensure_ascii=False) + ';</script><script>' + core + '</script><script>' + views + '</script></body></html>')
+if '--denetle' in sys.argv:
+    # Yayındaki sayfa bu kaynaktan mı üretilmiş (V.1.2)? Hiçbir dosya yazmaz; fark varsa çıkış kodu 1. Satır sonu farkı sayılmaz.
+    yol = _yol[0] if _yol else SABLON
+    with open(yol, encoding='utf8') as f:
+        ayni = f.read() == page.replace('\r\n', '\n')
+    print('sayfa kaynakla aynı' if ayni else 'SAYFA ESKİ: ' + os.path.basename(yol) + ' bu kaynaktan üretilmemiş – planlama klasöründe  web/build_html.py --sablon  çalıştırıp sayfayı da commit edin')
+    sys.exit(0 if ayni else 1)
+if '--sablon' in sys.argv:
+    with open(SABLON, 'w', encoding='utf8') as f: f.write(page)
+    print('yazıldı: program/sablon/Kayit_Ucreti_Planlama.html')
 open(OUT, 'w', encoding='utf8').write(page)
 print('yazıldı:', OUT, len(page) // 1024, 'KB')

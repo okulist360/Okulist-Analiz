@@ -23,7 +23,7 @@ NS = {
 
 # Dış varlıkları çözmeyen ayrıştırıcı. Dosya önce KATI kurallarla okunur; okunamazsa onarıcı kiple denenir (bkz. _kok_oku):
 # yalnız tek tek harf / varlık bozukluğu olan dosya kabul edilir, yarıda kesilmiş ya da etiketi bozuk dosya yüklenmez
-# (inceleme 28.11.2026: yarım XML'den eksik kalemli fatura yükleniyordu).
+# (28.11.2026: yarım XML'den eksik kalemli fatura yükleniyordu).
 def _parser(onar):
     return etree.XMLParser(recover=onar, huge_tree=True, resolve_entities=False, no_network=True)
 
@@ -84,7 +84,7 @@ def _temiz(metin):
 
 
 def _kod_gibi(ad):
-    """'R211304025', 'W-202' gibi: boşluksuz ve rakam içeren kısa adlar."""
+    """'R211304025', '' gibi: boşluksuz ve rakam içeren kısa adlar."""
     return " " not in ad and len(ad) <= 30 and any(c.isdigit() for c in ad)
 
 
@@ -114,7 +114,7 @@ def _sayi(el, yol):
 
 def _tutar_coz(metin, ad):
     """Tutar metni → sayı. Ondalık ayracı nokta ya da virgül olabilir; ikisi birlikteyse sondaki ondalıktır ("1.481,47").
-    Okunamayan tutar sessizce boş / sıfır sayılmaz: dosya hatası verilir (inceleme 28.11.2026)."""
+    Okunamayan tutar sessizce boş / sıfır sayılmaz: dosya hatası verilir (28.11.2026)."""
     m = (metin or "").strip().replace("\xa0", "").replace(" ", "")
     ham = m
     if "," in m and "." in m:
@@ -340,7 +340,7 @@ TOLERANS = 0.05
 
 def _tutar_denetimi(satir_toplami, satir_var, satir_iskonto, iskonto, artirim, belge_iskonto, kdv_haric, vergi, vergi_stopajsiz, kdv,
                     kdv_dahil):
-    """Faturanın kendi içinde tutarlılığı (inceleme 28.11.2026). Tutmuyorsa kısa Türkçe açıklama, tutuyorsa None.
+    """Faturanın kendi içinde tutarlılığı (28.11.2026). Tutmuyorsa kısa Türkçe açıklama, tutuyorsa None.
       1) kalem toplamı − iskontolar + artırımlar ≈ vergiler hariç tutar
       2) vergiler hariç tutar + vergiler ≈ vergiler dahil tutar
     UBL-TR'de iskonto kimi zaman kaleme, kimi zaman fatura altına, kimi zaman ikisine birden yazılır; yanlış uyarı vermemek için
@@ -394,7 +394,7 @@ def _fatura_coz(f, dosya_adi):
         raise ValueError("Fatura tarihi bulunamadı")
     if tarih_gecerli(tarih) is None:
         # geçersiz tarih (15.10.2026, 2026-13-45, 0001-01-01, 2099-…) kaydedilirse dönem, kur ve ikaz hesapları sonraki her
-        # yüklemede hata verir (inceleme 28.11.2026): dosya yüklenmez
+        # yüklemede hata verir (28.11.2026): dosya yüklenmez
         raise ValueError(f"Faturadaki tarih geçersiz (“{tarih[:20]}”); dosya yüklenmedi. Tarih YYYY-AA-GG biçiminde, "
                          "2000 yılından sonra ve en çok bir yıl ileri olmalı.")
     tarih = tarih[:10]
@@ -450,7 +450,7 @@ def _fatura_coz(f, dosya_adi):
             kdv = round(sum(kalem_kdv), 2)
     if kdv_dahil is not None and kdv is None and (vergi or 0.0) > 0 and kdv_haric is not None:
         # Vergi var ama hangisinin KDV olduğu yazılmamış (vergi kodu 0015 yok): vergiler dahil tutar gider yazılırsa KDV de
-        # gidere girerdi; vergiler hariç tutar esas alınır (inceleme 28.11.2026)
+        # gidere girerdi; vergiler hariç tutar esas alınır (28.11.2026)
         gider = kdv_haric
     elif kdv_dahil is not None:
         gider = kdv_dahil - (kdv or 0.0)
@@ -465,7 +465,7 @@ def _fatura_coz(f, dosya_adi):
     kalem_var = bool(satirlar)
     if not satirlar:
         # Kalemsiz fatura (yalnız toplamları var): gideri taşıyan tek bir satır eklenir; yoksa fatura toplamı ile grup / kalem
-        # analizlerinin toplamı tutmaz (inceleme 28.11.2026)
+        # analizlerinin toplamı tutmaz (28.11.2026)
         tutar0 = kdv_haric if kdv_haric is not None else gider * isaret
         satirlar.append({
             "sira": 1, "mal_adi": "(kalem yok)", "ham_ad": None, "ham_aciklama": None, "not": "", "aciklama": None,
@@ -615,7 +615,7 @@ _PARSER = _parser(True)      # eski ad (başka modüller için); yeni kod _kok_o
 
 def xml_ayristir(veri, dosya_adi):
     """Bir XML içeriğindeki faturaları döndürür: kök faturaysa yalnız o; zarf ise içindeki faturalar. Bir faturanın İÇİNDE
-    (ör. ekinde) geçen başka bir fatura öğesi ayrı fatura sayılmaz (inceleme 28.11.2026: ekteki öğeden hayali fatura çıkıyordu)."""
+    (ör. ekinde) geçen başka bir fatura öğesi ayrı fatura sayılmaz (28.11.2026: ekteki öğeden hayali fatura çıkıyordu)."""
     kok = _kok_oku(veri)
     etiket = "{%s}Invoice" % INV_NS
     if kok.tag == etiket:
@@ -705,11 +705,11 @@ def dosyadan_oku(ad, veri, _derinlik=0, _durum=None):
     Her kaynak dosya için bir sözlük üretir:
       {"ad": ..., "faturalar": [...], "hata": None | str, "fatura_degil": bool}
     Bozuk, yarım ya da şifreli ZIP ve bozuk üye aktarımı DURDURMAZ: her biri kendi satırında hata olarak bildirilir, okunabilen
-    üyeler yüklenir (inceleme 28.11.2026)."""
+    üyeler yüklenir (28.11.2026)."""
     if veri[:2] == b"PK":  # ZIP imzası
         _durum = {} if _durum is None else _durum
         if _derinlik > 3:
-            # sınama 14.12.2026: 6 kat × 16 iç ZIP 65.536 hata satırı üretiyordu – aynı yüklemede tek ileti
+            # 14.12.2026: 6 kat × 16 iç ZIP 65.536 hata satırı üretiyordu – aynı yüklemede tek ileti
             if not _durum.get("derin"):
                 yield _hata(ad, "İç içe ZIP çok derin (en çok 3 kat); bu ve daha derindeki ZIP'ler okunmadı")
             _durum["derin"] = _durum.get("derin", 0) + 1

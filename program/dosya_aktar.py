@@ -47,7 +47,7 @@ EN_COK_ACIK_BAYT = 200 * 1024 * 1024
 
 
 def excel_denetle(veri, en_cok_satir, en_cok_sutun=600):
-    """Excel dosyası okunmadan önce boyut denetimi (V.1.2, G2-4): birkaç kilobaytlık dosya açılınca yüz binlerce satır olabilir ve okuma
+    """Excel dosyası okunmadan önce boyut denetimi (V.1.2): birkaç kilobaytlık dosya açılınca yüz binlerce satır olabilir ve okuma
     programı dakikalarca meşgul eder. Açılmış toplam boyut ZIP dizininden, satır / sütun sayısı sayfa metni parça parça taranarak bulunur.
     ZIP olmayan (bozuk / parolalı) dosyada bir şey yapmaz; hatayı okuyan işlev söyler."""
     import zipfile
@@ -113,7 +113,7 @@ def oku(veri, ad):
     except Exception:
         raise Hata("Dosya okunamadı. Şablonu indirip onun üzerine yazmayı deneyin.")
     import veritabani as vt
-    df = vt.tablo_denetim_karakterlerini_at(df)          # güvenlik incelemesi 28.11.2026: denetim karakteri kayda girmez
+    df = vt.tablo_denetim_karakterlerini_at(df)          # 28.11.2026: denetim karakteri kayda girmez
     df = df.loc[:, [not str(c).startswith("Unnamed") or not df[c].map(bos).all() for c in df.columns]]
     df = df[~df.apply(lambda r: all(bos(v) for v in r), axis=1)].reset_index(drop=True)
     if len(df) > EN_COK_SATIR:
@@ -138,11 +138,15 @@ def sutun_esle(df, sutunlar, zorunlu=()):
     return df[list(esleme)].rename(columns=esleme), [y for y in yoksayilan if not y.startswith("Unnamed")]
 
 
+MIKTAR_ILETISI = "Ondalık için virgül kullanın: 1,5 (nokta yalnız binlik ayıracıdır: 1.200)."
+
+
 def ondalik(v, miktar=False):
     """Kullanıcının yazdığı sayı → Decimal (okunamazsa ValueError). Kural (07.12.2026): NOKTA BİNLİK, VİRGÜL
     ONDALIK – '1.234' = bin iki yüz otuz dört, '1.234.567' kabul edilir, '1,5' = bir buçuk. Nokta binlik yazımına uymuyorsa ('12.5') en çok iki
     haneli ondalık sayılır (kv.kurus gibi); '1234.567' belirsizdir, reddedilir.
-    miktar=True (yalnız yemekhane miktar alanı): noktadan sonra TAM 3 hane yoksa nokta ondalıktır ('1.5' = 1,5; '0.25' = 0,25; '1.234' = 1.234).
+    miktar=True (miktar alanları – yemekhane, stok, satın alma; V.1.2): nokta YALNIZ binliktir ('1.200' = 1200; '1.200,5' = 1200,5); '1.5', '1.25',
+    '0.500' sessizce kabul edilmez, MIKTAR_ILETISI ile reddedilir.
     Excel'in kendi sayısı (int / float) olduğu gibi alınır."""
     if isinstance(v, Decimal):
         return v
@@ -163,9 +167,9 @@ def ondalik(v, miktar=False):
                 raise ValueError(v)
             s = s.replace(",", ".")
         elif "." in s:
-            if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+            if re.fullmatch(r"\d{1,3}(\.\d{3})+", s) and not (miktar and s[0] == "0"):
                 s = s.replace(".", "")
-            elif not re.fullmatch(r"\d*\.\d{1,2}" if not miktar else r"\d*\.(\d{1,2}|\d{4,})", s):
+            elif miktar or not re.fullmatch(r"\d*\.\d{1,2}", s):
                 raise ValueError(v)
         if not re.fullmatch(r"\d+(\.\d*)?|\.\d+", s):
             raise ValueError(v)

@@ -3,7 +3,7 @@
 Program tek kalır; bölümler kuruluma bağlı, Ed25519 imzalı modül anahtarının DÜZEYİNE göre açılır:
   0 Okulist Analiz (anahtarsız; gider analizi, bütçe), 1 Okulist Kayıt (kayıt + sözleşme + tahsilat),
   2 Okulist Kampüs (+ eğitim, ürün stok ve satış, yemekhane), 3 Okulist Tam (+ muhasebe).
-Anahtar, programın DIŞINDAKİ araçla üretilir (araclar\\modul_anahtari.py) – güncelleme imza anahtarından ayrı bir anahtarla. Program
+Anahtar programın dışında üretilir, güncelleme imza anahtarından ayrıdır. Program
 yalnız açık anahtarı taşır ve anahtarı çevrimdışı doğrular.
 
 Kurulum numarası YALNIZ bilgisayar kimliğinden (Windows MachineGuid) türetilir (karar 14.12.2026): klasör aynı bilgisayarda
@@ -24,6 +24,7 @@ import datetime as dt
 import hashlib
 import json
 
+import bolumler
 import imza
 
 URUN = "okulist"
@@ -45,7 +46,7 @@ PAKET_ICERIKLERI = {0: "harcama analizi ve bütçe takibi (e-fatura / e-Arşiv o
                     3: "muhasebe (kasa ve banka, cari hesaplar, çek / senet, gider belgeleri, mizan ve defterler, ay kapanışı)."}
 PAKET_TABANI = {1: "Okulist Analiz", 2: "Kayıt paketi", 3: "Kampüs paketi"}
 TURLER = ("satis", "deneme")            # yükteki isteğe bağlı "tur"; yoksa satış
-DENEME_SONU = " Kullanmaya devam etmek için anahtar isteyin (Ayarlar › Okulist modülleri › Anahtar iste)."     # V.1.1.4 (K-10)
+DENEME_SONU = " Kullanmaya devam etmek için anahtar isteyin (Ayarlar › Okulist modülleri › Anahtar iste)."     # V.1.1.4
 # Anahtar isteğinin alıcısı: programla gelen lisans metnindeki iletişim adresi (sablon\lisans_analiz.txt; test aynı adresi denetler)
 ISTEK_ADRESI = "okulist360@gmail.com"
 GONDERMEZ = "Program bu bilgiyi kendisi göndermez; metni siz iletirsiniz."
@@ -132,7 +133,7 @@ def coz(metin, anahtarlar=None):
         assert yuk.get("urun") == URUN and yuk.get("duzey") in (1, 2, 3) and kurulum_no_duzelt(yuk.get("kurulum")) == yuk["kurulum"]
         bas, bit = dt.date.fromisoformat(yuk["baslangic"]), dt.date.fromisoformat(yuk["bitis"])
         assert bas <= bit and isinstance(yuk.get("no"), int) and str(yuk.get("kurum") or "").strip()
-        # Okulist sınaması (14.12.2026): süre en çok EN_COK_YIL yıl – araçtaki sınır programda da (imzalı ama daha uzun anahtar geçersiz)
+        # (14.12.2026): süre en çok EN_COK_YIL yıl – araçtaki sınır programda da (imzalı ama daha uzun anahtar geçersiz)
         try:
             _sinir = bas.replace(year=bas.year + EN_COK_YIL)
         except ValueError:                                   # 29 Şubat başlangıç
@@ -151,6 +152,18 @@ _ONBELLEK = {}
 _HESAPLA = object()
 
 
+PAKET_EKSIK_ILETISI = ("Modül anahtarınız Okulist Tam'ı açıyor; bu paket Muhasebe bölümlerini içermez. Kayıt ve Kampüs bölümleri açıktır. "
+                       "Muhasebe için Okulist Tam paketi ayrıca verilir: programı veren kişiden isteyip Ayarlar › Program güncelleme'den kurun; "
+                       "anahtarınız ve verileriniz aynı kalır.")
+
+
+def pakete_gore(d):
+    """Düzey 3 anahtarı, Muhasebe bölümleri olmayan pakette (açık depodaki kurulum) Kampüs düzeyinde çalışır; "paket_ileti" nedenini söyler."""
+    if d["duzey"] == 3 and not bolumler.duzey3_var():
+        d.update(duzey=2, urun=URUN_ADLARI[2], urun_etiket=URUN_ADLARI[2] + (" (deneme)" if d["deneme"] else ""), paket_ileti=PAKET_EKSIK_ILETISI)
+    return d
+
+
 def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
     """Anahtar metninden durum. Dönen sözlük:
       duzey        – açık bölümlerin düzeyi (0–3; geçersiz imzalı / anahtarsız 0),
@@ -159,11 +172,12 @@ def durum_hesapla(metin, bugun=None, kurulum=_HESAPLA, anahtarlar=None):
       salt_okunur  – True: bölümler görünür ama değiştirilemez (süre bitti / başka bilgisayar),
       urun, kurum, bitis, kalan_gun (bitişe; geçtiyse eksi), ek_sure_bitis, no, kurulum (bu bilgisayar), ileti (kullanıcıya),
       saat_ileti   – bilgisayarın tarihi son işlem gününden önceyse uyarı metni (yalnız durum / etkin_durum),
+      paket_ileti  – anahtar Tam, ama kurulu pakette Muhasebe bölümleri yoksa açıklama (yalnız durum / etkin_durum; düzey 2 sayılır),
       deneme       – True: deneme anahtarı (yükte "tur": "deneme"); urun_etiket – durum satırı için ad (“Okulist Kayıt (deneme)”)."""
     bugun = bugun or dt.date.today()
     kurulum = kurulum_no() if kurulum is _HESAPLA else kurulum
     d = {"duzey": 0, "evre": "yok", "salt_okunur": False, "urun": URUN_ADLARI[0], "kurum": None, "bitis": None,
-         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None, "saat_ileti": None, "deneme": False,
+         "kalan_gun": None, "ek_sure_bitis": None, "no": None, "kurulum": kurulum, "ileti": None, "saat_ileti": None, "paket_ileti": None, "deneme": False,
          "urun_etiket": URUN_ADLARI[0]}
     if not (metin or "").strip():
         return d
@@ -240,7 +254,7 @@ def anahtar_metni(ana_con):
     return vt.ayar_oku(ana_con, ANAHTAR_AYARI) or ""
 
 
-SINAMA = {}              # sınama ayarları: YALNIZ test süreci doldurur; program ortam değişkeninden okumaz (V.1.2, G2-11)
+SINAMA = {}              # sınama ayarları: YALNIZ test süreci doldurur; program ortam değişkeninden okumaz (V.1.2)
 
 
 def sinama(ad):
@@ -248,7 +262,7 @@ def sinama(ad):
     return SINAMA.get(ad)
 
 
-# ---------------------------------------------------------------- bilgisayar saati geri alınmışsa (V.1.2, S7; karar 24.12.2026)
+# ---------------------------------------------------------------- bilgisayar saati geri alınmışsa (V.1.2; karar 24.12.2026)
 SAAT_PAYI = 1            # gün: saat dilimi / yaz saati farkı geri alınmış sayılmaz
 SAAT_GUN_SAYISI = 3      # bugünden sonraki en az üç ayrı işlem günü aranır: saatin bir kez yanlış ileri gitmesi süreyi kısaltmaz
 _ISLEM_GUNLERI = {}      # veritabanı yolu → [okunan son satır, işlem günleri]
@@ -312,7 +326,7 @@ def _saatli_durum(metin):
             d = d2
             d["saat_ileti"] = (f"Bilgisayarın tarihi ({_tarih(bugun)}) son işlem gününden ({_tarih(gun)}) önce görünüyor. Windows'un tarih ve saat "
                                "ayarını denetleyin; modül süresi son işlem gününe göre hesaplanıyor. Kayıtlarınıza erişim sürer.")
-        _ONBELLEK[k] = d
+        _ONBELLEK[k] = pakete_gore(d)
     return _ONBELLEK[k]
 
 
@@ -358,7 +372,7 @@ def durum(ana_con, bugun=None):
     if k not in _ONBELLEK:
         if len(_ONBELLEK) > 64:
             _ONBELLEK.clear()
-        _ONBELLEK[k] = durum_hesapla(metin, bugun)
+        _ONBELLEK[k] = pakete_gore(durum_hesapla(metin, bugun))
     return dict(_ONBELLEK[k])
 
 
@@ -384,7 +398,7 @@ def kaydet(ana_con, metin, bugun=None):
               f"{URUN_ADLARI[yuk['duzey']]} no {yuk['no']}, bitiş {yuk['bitis']}", commit=False)
     ana_con.commit()
     onbellegi_temizle()
-    return d
+    return pakete_gore(d)
 
 
 def coz_sessiz(metin):

@@ -104,7 +104,7 @@ details.ayr{margin:-4px 0 10px;font-size:13px;color:#3a4654}details.ayr>summary{
   .card{border:none;padding:0}.tw{border:none;overflow:visible}
   @page{size:A4 portrait;margin:14mm}
 }
-/* Geniş tablolu çıktılar yatay A4'te, bütün sütunlarıyla (V.1.1.7, B2): Nakit Akışı (12 ay + toplam), Sonuç (toplam paket, paket artışı), Özet */
+/* Geniş tablolu çıktılar yatay A4'te, bütün sütunlarıyla (V.1.1.7): Nakit Akışı (12 ay + toplam), Sonuç (toplam paket, paket artışı), Özet */
 @page yatay{size:A4 landscape;margin:9mm}
 @media print{
   #v-nakit,#v-ozet,#v-sonuc{page:yatay;font-size:11px}
@@ -118,6 +118,23 @@ details.ayr{margin:-4px 0 10px;font-size:13px;color:#3a4654}details.ayr>summary{
 
 .adv{display:none}.showadv .adv{display:table-cell}
 body.print-cur .view.act{display:block!important}
+/* Yazdırma (V.1.2): sayfa boyu kadar yüksekliğe zorlanan gövde ve son kartın alt boşluğu boş bir sayfa ekliyordu; kaydırmalı ve başlığı sabit tablolar kâğıtta
+   bütünüyle yazılır. Sınıf verilmemişse (tarayıcının kendi Ctrl+P'si, app_views.js yazdirSinifi çalışmadıysa) görünen sayfa yazılır. */
+@media print{
+  html,body,#app,main,#views{height:auto!important;min-height:0!important}.view>.card:last-child{margin-bottom:0!important}
+  .tw{max-height:none!important}.tw th,.tw td{position:static!important}
+  body:not([class*="print-"]) .view.act{display:block!important}
+  #v-senaryo{font-size:12px}#v-senaryo table{font-size:11.5px}#v-senaryo .grid2{display:block}#v-senaryo .tw{margin-bottom:8px}#v-senaryo td{white-space:normal}#v-senaryo td.l{white-space:nowrap}#v-senaryo tr,#v-senaryo h2,#v-senaryo h3{break-inside:avoid}#v-senaryo h2,#v-senaryo h3{break-after:avoid}
+  #v-ig,#v-personel,#v-norm,#v-varsayim,#v-ogrenci,#v-mizan,#v-dagilim,#v-ucret,#v-bordro{page:yatay}
+  #tblpers{zoom:.6}
+  /* sayfa sonları (V.1.2): grafik ve satır bölünmez, toplam satırı ve bölüm başlığı yalnız başına kalmaz */
+  .charts{display:block!important}.chart{display:inline-block;width:49%;max-width:49%;vertical-align:top;box-sizing:border-box;margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}
+  .charts>.chart:nth-child(even){margin-left:1%}.chart .chart{width:100%;max-width:none;margin:0;border:none;padding:0}#v-nakit>.card>.chart,#v-nakit .chart{width:42%;max-width:42%}#v-nakit .chart .chart{width:100%;max-width:none}
+  #v-nakit .sub,#v-nakit li,#v-nakit summary{font-size:9.5px;line-height:1.35}#v-nakit ul{margin:3px 0;padding-left:16px}#v-nakit .msg{padding:4px 8px}
+  .kpis,.msg{break-inside:avoid}.view tr{break-inside:avoid}.view tr.tot{break-before:avoid}.view tr.sec,.view h2,.view h3{break-after:avoid}
+  body.print-pano .kpis{gap:8px;margin-bottom:8px}body.print-pano .kpi{flex:1 1 150px;padding:6px 10px}body.print-pano .kpi .v{font-size:18px}
+  #v-bordro{font-size:11px}#v-bordro th,#v-bordro td{font-size:9.5px;padding:2px 4px}#v-bordro #r-bordro-tum{break-before:auto}
+}
 
 .okin{display:none;min-width:46px;text-align:center}td.ed .okin{display:block}td.ed span.o{display:none}td.ed{background:var(--lgreen)!important}
 
@@ -128,6 +145,7 @@ body.print-cur .view.act{display:block!important}
 
 .telif{font-size:11.5px;color:var(--mut);text-align:center;padding:14px 0 6px}
 @media print{.telif{display:none!important}}
+.yalnizYazdir{display:none}@media print{.yalnizYazdir{display:block}}
 table.dgt input.txt{min-width:240px}tr.kitapnot td{color:#7F6000;background:#FFF8E1;border-top:none}
 table.nakit td:first-child{white-space:normal;min-width:240px}table.nakit tr.kum td{border-top:2px solid var(--navy)}table.nakit td.redc{color:#9C0006;background:#FFC7CE}
 #tbldag input.in{min-width:58px}
@@ -141,26 +159,63 @@ td.inc.kapali{background:#e5e7eb}td.inc.mzElle input.in{background:#fde68a;borde
 .kapali input.in{background:#e5e7eb;border-color:#d1d5db;cursor:not-allowed}
 /* Personel tablosu: sağa kaydırınca S. No ve Ad soyad solda sabit kalır (istek 09.12.2026). İkinci sütunun left değeri birinci
    sütunun genişliğidir (--pc1; ekranda RENDER.personel gerçek genişliği yazar). Satır uyarı renkleri (!important) sabit hücrelerde de görünür. */
-#tblpers{--pc1:56px}
+#tblpers{--pc1:84px}
 #persPerde .btn:disabled{opacity:.45;cursor:not-allowed}
 #tblpers .persSec{margin:0 0 0 4px;vertical-align:middle;cursor:pointer}
 #tblpers th:first-child,#tblpers td:first-child{width:var(--pc1);min-width:var(--pc1);max-width:var(--pc1);box-sizing:border-box}
-#tblpers th:nth-child(2),#tblpers td:nth-child(2){position:sticky;left:var(--pc1);z-index:1;box-shadow:inset -2px 0 0 #94a3b8}
 #tblpers td:nth-child(2){background:#f4fbf5}
 #tblpers tr.tot td:first-child,#tblpers tr.tot td:nth-child(2){background:var(--light)}
-#tblpers thead th:nth-child(2){z-index:3;background:var(--green)}
+#tblpers thead th:nth-child(2){background:var(--green)}
 @media (max-width:600px){#tblpers td:nth-child(2) input.in.txt{min-width:110px}}
 /* Norm kadro: satır Durum'a göre (karar 09.12.2026) – EKSİK açık kırmızı, FAZLA açık sarı */
 #tblnorm tr.nk-eksik td{background:#ffe1e4}#tblnorm tr.nk-fazla td{background:#fff4c7}
 #tblnorm td.nk-24 input{background:#ffd966;font-weight:600}#tblnorm td.nk-30 input{background:#ff8f8f;color:#600;font-weight:700}
 /* Personel filtre satırı: başlığın altında yapışık (top = ilk başlık satırının yüksekliği, --ph1), ilk iki sütunu sabit */
 #tblpers{--ph1:58px}
-#tblpers thead tr.filtre th{top:var(--ph1);background:#eef2f7;color:#1f2937;padding:3px;font-weight:400}
+#tblpers thead tr.filtre th{background:#eef2f7;color:#1f2937;padding:3px;font-weight:400}
 #tblpers thead tr.filtre th select.pf,#tblpers thead tr.filtre th input.pf{width:100%;min-width:70px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid #b6c2d2;border-radius:4px;background:#fff;box-sizing:border-box}
-#tblpers .pf-x{border:none;background:none;cursor:pointer;font-size:13px;color:#b91c1c;padding:0;visibility:hidden}#tblpers .pf-say{font-size:10.5px;color:#374151;white-space:nowrap}
+#tblpers .pf-x{border:none;background:none;cursor:pointer;font-size:13px;color:#b91c1c;padding:0;visibility:hidden}#tblpers .pf-s{border:none;background:none;cursor:pointer;font-size:13px;line-height:1;color:var(--navy,#1f4e79);padding:1px 3px}#tblpers .pf-s:hover,#tblpers .pf-s:focus-visible{background:#dbeafe;border-radius:4px}#tblpers .pf-say{font-size:10.5px;color:#374151;white-space:nowrap}
 #tblpers .kiraNet{display:block;font-size:10.5px;color:#374151;white-space:nowrap;text-align:right}#tblpers .kiraNet:empty{display:none}
 /* İngilizce toplam (bilgi): tek satır, öbür ders satırlarıyla aynı yükseklik; gri, italik ad, normal ağırlıkta rakam (karar 11.12.2026) */
 tr.ingTop td{color:#777;font-weight:normal;white-space:nowrap}tr.ingTop td i{font-weight:normal}tr.ingTop td .o,tr.ingTop td.o{color:#777;font-weight:normal}
 .ornek-serit{background:#fff2cc;border:1px solid #e6c34a;border-radius:7px;padding:8px 12px;margin:6px 14px 0;font-size:13px}.ornek-serit .btn{margin-left:8px}
 .kyn{color:#6b7a8a;font-size:11px;white-space:nowrap}.kyn-elle{color:#9a5b00}.kyn-uyari{color:#b45309;font-weight:600}
 thead th .thust{font-size:10.5px;font-weight:400;opacity:.85;border-bottom:1px solid rgba(255,255,255,.35);margin-bottom:2px;padding-bottom:1px}
+/* Geniş tablolar (V.1.2; Personel, Norm Kadro, Öğrenci, Mizan, Aylık Dağılım, Nakit Akışı, Bordro, ücret ayrıntıları): İşletme Giderleri ile aynı
+   düzen – başlık ve grup başlığı üstte, ilk sütunlar (s1 / s2 / s3) solda sabit. Yerleri app_core.js sbtSabitle() yazar. */
+.sbt{max-height:70vh}
+.sbt>table{border-collapse:separate;border-spacing:0}
+.sbt>table th,.sbt>table td{border-width:0 1px 1px 0}
+:where(.sbt>table>tbody>tr>td:nth-child(-n+3)){background-color:#fff}
+.sbt>table>thead>tr>th{position:sticky;top:var(--st,0px);left:auto;z-index:5}
+.sbt>table>thead>tr>th[data-sk="1"],.sbt>table>thead>tr>th[data-sk="2"],.sbt>table>thead>tr>th[data-sk="3"]{z-index:6;left:0}
+.sbt>table>thead>tr>th[data-sk="2"],.sbt.s2>table>tbody>tr>td:nth-child(2),.sbt.s3>table>tbody>tr>td:nth-child(2){left:var(--c2)}
+.sbt>table>thead>tr>th[data-sk="3"],.sbt.s3>table>tbody>tr>td:nth-child(3){left:var(--c3)}
+.sbt.s2>table>tbody>tr>td:nth-child(2),.sbt.s3>table>tbody>tr>td:nth-child(2),.sbt.s3>table>tbody>tr>td:nth-child(3){position:sticky;z-index:1}
+.sbt.s1>table>tbody>tr>td:first-child,.sbt.s2>table>tbody>tr>td:nth-child(2),.sbt.s3>table>tbody>tr>td:nth-child(3){box-shadow:inset -2px 0 0 #94a3b8}
+.sbt tr.tot td:first-child{background:var(--light)}.sbt tr.sec td:first-child{background:var(--bar)}
+.sbt tr.igSabit td{position:sticky;top:calc(var(--igb,0px) + var(--igit,0px));z-index:3}.sbt tr.igSabit td:first-child{z-index:4}
+.sbt tfoot.yapisik td{z-index:4}.sbt tfoot.yapisik td:first-child{z-index:5}
+/* Telefon (V.1.2): yalnız başlık satırı sabit; dar ekranda sabit ilk sütun tablonun çoğunu kaplıyordu */
+@media (max-width:600px){.st:not(.igTw)>table>tbody>tr:not(.igSabit)>td:nth-child(-n+3){position:static!important;box-shadow:none!important}.st:not(.igTw)>table>thead>tr>th:nth-child(-n+3){left:auto!important;z-index:5}.st:not(.igTw)>table>tfoot>tr>td:first-child{left:auto!important}}
+@media print{.sbt{max-height:none!important}.sbt th,.sbt td,.sbt tr.igSabit td{position:static!important;box-shadow:none!important}}
+/* İşletme Giderleri: sütun başlığı ve içinde bulunulan grubun başlığı üstte, Hesap ile Gider kalemi solda sabittir (25.12.2026).
+   Katman sırası: köşe 6 > sütun başlığı 5 > grup başlığının sabit hücreleri 4 > grup başlığı 3 > sabit sütunlar 1. --ic1, --igb, --igit: igSabitle(). */
+.igTw{max-height:70vh}
+#tblig{--ic1:76px;--igb:0px;--igit:0px;border-collapse:separate;border-spacing:0}   /* ayrı kenarlık: sabit hücrelerin arasından kayan hücre görünmez */
+#tblig th,#tblig td{border-width:0 1px 1px 0}
+#tblig th:first-child,#tblig td:first-child{width:76px;min-width:76px;box-sizing:border-box}
+#tblig th:nth-child(2),#tblig td:nth-child(2){position:sticky;left:var(--ic1);z-index:1;box-sizing:border-box;width:300px;min-width:240px;max-width:300px;white-space:normal;overflow-wrap:break-word;box-shadow:inset -2px 0 0 #94a3b8,3px 0 4px -2px rgba(15,40,70,.25)}
+#tblig td:nth-child(2){background:#fff}
+#tblig tr.tot td:first-child,#tblig tr.tot td:nth-child(2){background:var(--light)}
+#tblig tr.sec td:first-child,#tblig tr.sec td:nth-child(2){background:var(--bar)}
+#tblig tr.kitapnot td:first-child,#tblig tr.kitapnot td:nth-child(2){background:#FFF8E1}
+#tblig tr.kitapnot td:nth-child(2){position:static;width:auto;max-width:none;box-shadow:none}
+#tblig thead th{z-index:5}
+#tblig thead th:first-child,#tblig thead th:nth-child(2){z-index:6;background:var(--navy)}
+#tblig tr.igSabit td{position:sticky;top:calc(var(--igb) + var(--igit));z-index:3}
+#tblig tr.igSabit td:first-child,#tblig tr.igSabit td:nth-child(2){z-index:4}
+@media (max-width:1100px){#tblig th:nth-child(2),#tblig td:nth-child(2){width:210px;min-width:180px;max-width:210px}#tblig td:nth-child(2) select.in{min-width:0}}
+@media (max-width:600px){#tblig th:nth-child(2),#tblig td:nth-child(2){left:auto;box-shadow:none}#tblig thead th:nth-child(2){z-index:5}#tblig tr.sec td:nth-child(2){left:var(--ic1)}}
+@media print{.igTw{max-height:none!important;overflow:visible!important}#tblig th,#tblig td,#tblig tr.igSabit td{position:static!important;box-shadow:none!important}}
+input.in.ozelOran{background:#dbeafe;border-color:#3b82f6;font-weight:600}small.ozelInd{color:#1d4ed8;font-weight:600}

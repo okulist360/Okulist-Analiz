@@ -29,6 +29,7 @@ from datetime import date, datetime
 import pandas as pd
 
 import bolumler
+import veritabani as vt
 
 BICIM = b"MABR"                  # dosya imzası
 SURUM = 1
@@ -167,7 +168,7 @@ def ac(icerik, kod=None, numara=None):
 
 
 def yapi_hatasi(r):
-    """Merkez panelinin okuduğu alanların türü (güvenlik incelemesi 02.12.2026: eksik / yanlış türde alan paneli her açılışta
+    """Merkez panelinin okuduğu alanların türü (02.12.2026: eksik / yanlış türde alan paneli her açılışta
     çökertiyordu). Dönen: ilk sorunun kısa açıklaması ya da None."""
     import math
     sayi = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
@@ -248,7 +249,16 @@ def _gider(con, bugun):
     fatura = [[b, a, n, _yuvarla(t)] for b, a, n, t in con.execute(
         "SELECT birim, substr(tarih, 1, 7), COUNT(*), SUM(tl_gider) FROM faturalar WHERE tarih >= ? "
         "AND uuid NOT IN (SELECT uuid FROM fatura_durum) GROUP BY 1, 2 ORDER BY 1, 2", [bas])]      # reddedilen / iptal fatura sayılmaz
-    return {"baslangic": bas[:7], "satirlar": satir, "fatura": fatura}
+    kb = vt.kapali_butce()
+    for b in kb.birimler() if kb else ():          # kapalı ay, ay kapanırken yazılan kayıttan; sonraki değişiklikler açık ayda (V.1.2)
+        df = pd.read_sql_query("SELECT fatura_uuid, sira, tarih, grup, tl_net_tutar AS tutar FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? "
+                               "AND tl_net_tutar IS NOT NULL", con, params=[b, bas])
+        df = kb.satirlari_uygula(con, b, df, bas, "9999-12-31")
+        t = df.groupby([df["grup"].fillna(""), df["tarih"].astype(str).str[:7]])["tutar"].sum() if not df.empty else {}
+        satir = [r for r in satir if r[0] != b] + [[b, g or "Grupsuz", a, _yuvarla(v)] for (g, a), v in t.items() if _yuvarla(v)]
+        fatura = [r for r in fatura if r[0] != b] + [[b, a, n, _yuvarla(v)] for a, (n, v) in (kb.fatura_sayilari(con, b) or {}).items()
+                                                     if a >= bas[:7] and (n or _yuvarla(v))]
+    return {"baslangic": bas[:7], "satirlar": sorted(satir), "fatura": sorted(fatura)}
 
 
 def _kurum_sayilari(con):
@@ -278,7 +288,7 @@ def _butce(con, birimler, bugun):
     return sonuc
 
 
-ASGARI_KISI = 3      # güvenlik incelemesi 02.12.2026: bundan az kişili grupta tutar yazılmaz (ortalama tek kişinin ücreti / borcu olur)
+ASGARI_KISI = 3      # 02.12.2026: bundan az kişili grupta tutar yazılmaz (ortalama tek kişinin ücreti / borcu olur)
 
 
 def _personel(con):
@@ -363,11 +373,6 @@ def kurulum_numarasi():
     return modul.kurulum_no()
 
 
-def kurum_kodu(con):
-    import veritabani as vt
-    return vt.ayar_oku(con, AYAR_KOD) or None
-
-
 def kurum_kodu_yaz(con, kod):
     import veritabani as vt
     kod = kod_duzelt(kod) if str(kod or "").strip() else None
@@ -397,16 +402,6 @@ def rapor_dosyasi(con, bugun=None, numara=None):
 def son_rapor(con):
     import veritabani as vt
     return vt.ayar_oku(con, AYAR_SON)
-
-
-def hatirlatma(con):
-    """Ay kapanışında gösterilecek hatırlatma (şube rapor gönderiyorsa: eski kod tanımlı ya da en az bir rapor üretilmiş) ya da None."""
-    son = son_rapor(con)
-    if not kurum_kodu(con) and not son:
-        return None
-    ek = f" Son rapor: {son[8:10]}.{son[5:7]}.{son[:4]}." if son else " Henüz rapor gönderilmedi."
-    return ("Ay kapandıysa şube raporunu Şubeler panelini kullanan yöneticiye göndermeyi unutmayın: **Veri ve ayarlar › Şube raporu**."
-            + ek)
 
 
 # ================================================================ panel tarafı
@@ -478,7 +473,7 @@ def rapor_yukle(con, icerik):
         veri = ac(icerik, numara=kurum["numara"])
     else:
         veri = ac(icerik, kod=kurum["kod"])
-    hata = yapi_hatasi(veri)       # güvenlik incelemesi 02.12.2026: bozuk / kötü niyetli rapor saklanmaz (panel çökmesin)
+    hata = yapi_hatasi(veri)       # 02.12.2026: bozuk / kötü niyetli rapor saklanmaz (panel çökmesin)
     if hata:
         raise Hata(f"Rapor dosyasının yapısı bozuk ({hata}); şubeden programın güncel sürümüyle yeniden üretmesini isteyin.")
     onceki = kurum_raporu(con, kurum)

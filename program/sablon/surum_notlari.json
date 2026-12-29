@@ -25,6 +25,10 @@
         "duzey": 0
       },
       {
+        "metin": "Yemekhane › Mal kabul: kâğıt irsaliyenin fotoğrafı eklenince “Fotoğraftan satırları öner” ürün adı ve miktarları okuyup tabloya önerir; kaydetmeden önce kontrol edip düzeltirsiniz.",
+        "duzey": 2
+      },
+      {
         "metin": "Personel › Ayarlar › Kişi → şube: tek SGK işyeriyle beyan edilen şubelerde personel kişi kişi şubelere dağıtılır; Personel ve Kayıt Ücreti planlaması şube bazında doğru görünür.",
         "duzey": 0
       },
@@ -33,12 +37,24 @@
         "duzey": 0
       },
       {
+        "metin": "Üst pakete geçiş (ör. Okulist Analiz'den Kayıt'a): modül anahtarı girilince yönetici hesabı penceresi açılır, Analiz şifrenizle devam edersiniz.",
+        "duzey": 1
+      },
+      {
         "metin": "Fatura yüklemede .ubl uzantılı dosyalar da okunur (bazı entegratörler e-faturayı bu uzantıyla verir).",
         "duzey": 0
       },
       {
         "metin": "Yardım: destek hattına gelen sorulardan dört yeni yanıt (iaşe ile yemekhane personeli ayrımı, ders planını okulun programına göre girme, norm kadro açığını ücrete eklememe, Varsayımlar'daki “Tüm parametreler”).",
         "duzey": 0
+      },
+      {
+        "metin": "Ayarlar › Okulist modülleri: dört paket basamaklı listede görünür (Okulist Analiz, Kayıt, Kampüs, Tam); kullandığınız paket işaretlidir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Yemekhane › Mal kabul: fotoğraftan okunan her irsaliye satırı “İrsaliyeyle karşılaştırdım” işaretlenmeden stoğa alınmaz; onaylayan ve zaman kaydedilir. Fotoğraftan güvenle eşleşen malzeme “📷 öneri” etiketiyle gelir.",
+        "duzey": 2
       }
     ],
     "degisen": [
@@ -77,6 +93,18 @@
       {
         "metin": "Kayıt Ücreti Planlama’ya veri aktaran “Fatura verisi (JSON)” düğmesinin adı “Program verisi (JSON)” oldu.",
         "duzey": 0
+      },
+      {
+        "metin": "Başlatıcı Python'u daha çok yerde arar; 3.12 dışı sürümde uyarı verir. İstemci kurulumu Okulist adıyla yapılır, aynı adlı başka kısayola dokunmaz.",
+        "duzey": 1
+      },
+      {
+        "metin": "Öğrencinin ayrılışından sonraki bildirim ve KDV mahsup notu fatura listesinin yeni yerini (Öğrenci kaydı › Fatura listesi) gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Öğrenci sözleşmesi: Genel Hususlar MEB'in düzelttiği metinle (okul adlı ilk cümle, “Kurum” dili, 16 madde).",
+        "duzey": 1
       }
     ],
     "kaldirilan": []
@@ -85,11 +113,19 @@
     "tarih": "2026-12-21",
     "eklenen": [
       {
+        "metin": "Arama: öğrenci ve faturaların yanında gider belgesi, cari kartı, çek, senet, kasa-banka hareketi ve ürün de aranır; her biri kendi sekmesinde, başlıkta sonuç sayısıyla. Sonucu olan ilk sekme açık gelir; satıra tıklayınca ilgili ekran açılır. Sonuç yoksa “Sonuç bulunamadı” yazar.",
+        "duzey": 1
+      },
+      {
         "metin": "Klavye kısayolları: “/” arama kutusu, Alt + N yeni kayıt, Ctrl + Enter formu kaydet (Yardım › Klavye kısayolları).",
         "duzey": 0
       }
     ],
     "degisen": [
+      {
+        "metin": "Okulist Kayıt, Kampüs ve Tam açılışta doğrudan giriş ekranıyla gelir; şifresiz görüntüleme “Şifresiz Okulist Analiz'e dön” ile açılır.",
+        "duzey": 1
+      },
       {
         "metin": "Ana sayfadaki “Bu dönem harcama” ile Harcama analizi aynı tutarı gösterir: “Harcama analizi” düğmesi aynı dönemi seçili açar.",
         "duzey": 0
@@ -97,6 +133,14 @@
       {
         "metin": "Fatura yükleme sonucunun altında “Harcama analizine git” ve (açık ikaz varsa) “İkazları incele (sayı)” düğmeleri; “imza yok” notu oturumda bir kez ayrıntılı, sonra tek satır.",
         "duzey": 0
+      },
+      {
+        "metin": "Öğrenci kaydı sekmeleri: Yeni kayıt · Sözleşmeler · Öğrenci kartı · Kayıt yenileme · Fatura listesi · Diğer (Görüşmeler, İndirim raporu, İçe aktarma).",
+        "duzey": 1
+      },
+      {
+        "metin": "Ayarlar sayfasının başında “Ayar bölümleri” kartları (Kurum bilgileri, Kayıt, Stok, Yemekhane, Personel ayarları); öbür ayar sayfalarının başında “← Ayarlar”.",
+        "duzey": 1
       },
       {
         "metin": "Tarayıcı sekmesinin adı açılırken de programın adıyla gelir.",
@@ -107,11 +151,44 @@
   },
   "1.1.2": {
     "tarih": "2026-12-21",
-    "eklenen": [],
+    "eklenen": [
+      {
+        "metin": "Taksitler: geciken taksiti olan velilerden seçtikleriniz için nazik bir ödeme hatırlatma yazısı (Word ya da yazdırılacak sayfa; birden çok veli tek dosyada, her veli ayrı sayfada). Yazının metni Kayıt ayarları › Sözleşme ve senet metni › “Veli borç hatırlatma yazısı”ndan düzenlenir. İhtar, faiz, yasal işlem ve icra gibi sözler yazıda hiç kullanılamaz; takılan söz ekranda gösterilir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Toplu yazdırma: Sözleşmeler, Tahsilat listesi (makbuzlar) ve Cari ekstresi listelerinin sonunda seçtiklerinizi tek dosyada alırsınız (her biri yeni sayfadan; en çok 200, ilerleme çubuğuyla).",
+        "duzey": 1
+      },
+      {
+        "metin": "Kenar menüde arama kutusunun altında “Son açılanlar”: son açtığınız 10 öğrenci, sözleşme ve cari kartı; tek tıkla açılır. Liste size özeldir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Tutar kutularında ve gider fişi tablosunda işlem yazabilirsiniz: 1500+250, 1200*3, 1000-150, 900/3, 1.500,50+250; kutudan çıkınca sonuç yazılır. Yanlış yazılırsa kutunun altında ileti çıkar, değer değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Sabit kıymet › Zimmet: her demirbaşın kimde, nerede olduğu ve teslim tarihi tutulur; iade ve başka kişiye devir geçmişiyle saklanır. Kişi listede yoksa adı elle yazılır. İmza satırlı zimmet / teslim tutanağı Word ya da yazdırılabilir sayfa olarak alınır; tutanakta kişinin tam adı düzeltilebilir. Personele göre zimmet listesi Excel'e alınır; kişinin zimmet dökümü ve anonimleştirmesi (KVKK) aynı yerden yapılır. Zimmet amortismanı ve muhasebe kayıtlarını etkilemez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Eğitim › Öğrenci yoklaması: sınıf ve ders saati seçilerek yoklama alınır (var / yok / geç / izinli). Her öğrencinin devamsızlık özeti ve dönem toplamı görülür, sınıf listesi Excel'e alınır. Bu yoklama okul içi takip içindir; resmî devamsızlık kaydı e-Okul'dadır ve veliye bildirim gönderilmez.",
+        "duzey": 2
+      },
+      {
+        "metin": "Ayarlar › Okulist modülleri › “Anahtar iste”: istediğiniz paketi seçince kurum adı, kurulum numarası, sürüm ve tarihten oluşan istek metni hazırlanır; metni kopyalayabilir ya da e-posta taslağı açabilirsiniz (program bu bilgiyi kendisi göndermez). Deneme anahtarıyla açılan programda Ayarlar'da deneme süresinin bittiği gün yazar.",
+        "duzey": 1
+      }
+    ],
     "degisen": [
       {
         "metin": "Okulist Analiz kurulumunda yalnız Analiz'in kendi dosyaları bulunur; önceki sürümde gereksiz yere gelen birkaç dosya güncellemeyle kaldırılır.",
         "duzey": 0
+      },
+      {
+        "metin": "Ana sayfada onay sayıları ayrıldı: menüdeki rozet “N yetkili onayı” (Muhasebe / Yönetici onayını bekleyen taslak ve sözleşme değişiklikleri), iş listesindeki satır “Onaylanmamış N taslak sözleşme” (seçili dönemin bütün taslakları). Önceden ikisi de “onay” dediği için farklı sayılar çelişkili görünüyordu.",
+        "duzey": 1
       },
       {
         "metin": "Kayıt Ücreti › Senaryolar: öğrenci sayısı senaryosunda her sınıfın öğrenci sayısı tam sayıya yuvarlanır (kız / erkek ayrı sınıflarda da toplam bozulmaz); gelir, gider ve şube hesabı bu sayılarla yapılır. Önceden kesirli öğrenci (ör. 48,3) gereksiz yere yeni şube açtırıyordu. Değişim %0'ken kâr plandan farklıysa tablonun altında nedeni (birleştirme tasarrufu) yazar.",
@@ -152,6 +229,10 @@
         "duzey": 0
       },
       {
+        "metin": "Okulist modülleri: “Anahtar iste” penceresinde kurum adı yazılmadan istek metni oluşmaz; kurulum numarası dar ekranda kesilmez.",
+        "duzey": 1
+      },
+      {
         "metin": "Yarım inmiş güncelleme paketi seçildiğinde “paket bozuk ya da yarım inmiş, yeniden indirin” denir.",
         "duzey": 0
       },
@@ -170,6 +251,34 @@
       {
         "metin": "Kayıt Ücreti Planlama: Personel tablosunda ders saati ücreti ve kişiye özel ek ders ücreti sütunlarının üstünde “Mevcut tutarlar (program enflasyonla artırır)” başlığı; Yardım'daki bilinen sınırlamalar maddesi düzeltildi.",
         "duzey": 0
+      },
+      {
+        "metin": "Tam TL gösterimde yuvarlama yarım yukarıdır (292.959,85 TL → 292.960); eksi tutarlarda da aynı kural.",
+        "duzey": 1
+      },
+      {
+        "metin": "Tahsilat, gider ve virman şirketin açılış tarihinden (açılış yoksa geçen yılın 1 Ocak'ından) önceki bir tarihle girilmez; tarih kutuları da bu günden önceyi seçtirmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kullanıcılar: programda işlemi olan kullanıcı silinmez, yalnız pasif yapılır; silinen hesabın adı başka bir kullanıcıya verilmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Modül anahtarı: paketi düşüren ya da süreyi kısaltan anahtar kaydedilmeden önce kapanacaklar gösterilip onay istenir; önceki anahtar Okulist modülleri bölümünde saklanır. Süresi geçmiş (ek süredeki) anahtar kaydedilince açık uyarı çıkar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ana sayfa: Ön kayıt rolü geciken taksit ve çek / senet sayılarını görmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Sözleşme ayrıntısında adında oran yazılı indirimin oranı iki kez yazılmaz; yüzde ekleri okunuşa göre (%96'sı, %100'ü, %50'si).",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt hunisinde aşamanın adı “Taslak sözleşme”.",
+        "duzey": 1
       },
       {
         "metin": "Sabit Kıymetler › Onay bekleyenler: “Bu kalemi hep böyle” yalnız kararın verildiği faturadan sonraki alımlara uygulanır; özel maliyette yalnız aynı şubeye. Kaydetmeden önce kuralın şu an alacağı satırlar (tarih, şube, tutar) gösterilir. Karar yalnız onay listesindeki satırlara verilir.",
@@ -194,6 +303,18 @@
       {
         "metin": "Kayıt Ücreti Planlama: bilgi iletilerinde yazım düzeltmeleri.",
         "duzey": 0
+      },
+      {
+        "metin": "Ayrılan öğrencinin sözleşmesi Bütçe – Gerçekleşen, ana sayfa özeti, tahsilat oranı ve öğrenci sayılarında hak edilen tutarla sayılır; indirim maliyeti raporunda ayrılanlar ayrı satırda gösterilir. Öğrenci taksitleri ve Luca değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Şubesi değişen öğrencinin sözleşme ayrıntısında “… şubesinden nakil (tarih)” yazar; şubeye göre raporlarda nakil olan öğrencinin önceki tahsilatlarının bugünkü şubesinde göründüğü not edilir.",
+        "duzey": 1
+      },
+      {
+        "metin": "KVKK: erişim kayıtlarının saklama süresi en az 1 yıl, tam sayı girilir; geçersiz değerde hiçbir kayıt silinmez (2 yıl sayılır). Rıza amaçları tablosunda iç kod sütunu gösterilmez.",
+        "duzey": 1
       }
     ],
     "kaldirilan": []
@@ -218,6 +339,18 @@
       {
         "metin": "Ekran kitaplığının İngilizce yazıları (“Choose an option” gibi) sayfa açılırken bir an bile görünmez, baştan Türkçe gelir.",
         "duzey": 0
+      },
+      {
+        "metin": "Tahsilat kaydedildikten sonra öğrenci seçimi ekranda da boşalır; “Sıradaki tahsilat için öğrenciyi seçin.” yazar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Bölüm eklendikten sonra “Önceki sürüme dön”, bölüm eklemeden önceki gerçek kuruluma döner ve ne yapıldığını söyler (“… bölümleri kaldırıldı, Okulist Analiz'e dönüldü”); hedefi kalmayan “Sunucu Başlat” kısayolu silinir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Nakil: öğrenci başka şubeye geçince şube raporlarında (ana sayfa, Tahsilat › Rapor, İndirim maliyeti, Bütçe – Gerçekleşen) nakilden önceki tahsilatlar ve geçmiş ayların tutarı önceki şubede kalır; sonraki aylar ve kalan alacak yeni şubede görünür. Öğrenci bugünkü şubesinde sayılır, eski şubede “Nakil giden” olarak ayrı görünür. Nakil onaylandığı gün geçerlidir; onay ekranında tarih yazar.",
+        "duzey": 1
       }
     ],
     "kaldirilan": []
@@ -242,12 +375,28 @@
     "tarih": "2026-12-23",
     "eklenen": [
       {
+        "metin": "Ana sayfa: velinin carideki borcu açık taksitleriyle tutmuyorsa sözleşme listelenir (Muhasebe / Yönetici).",
+        "duzey": 1
+      },
+      {
         "metin": "Personel › Ayarlar › Yıl parametreleri: SGK tavanı (asgari ücretin katı) yıla göre yazılır (2025: 7,5; 2026: 9).",
         "duzey": 0
       },
       {
         "metin": "Kayıt Ücreti Planlama: tabloya “280.000 TL”, “₺190.000” gibi rakamlar yapıştırılabilir; kaç hücrenin alındığı yazılır, alınamayan hücre kırmızı kalır.",
         "duzey": 0
+      },
+      {
+        "metin": "Sözleşme onaylanınca aynı sözleşme açık kalır; sonuç iletisinin altında “Yazdır” ve “Peşinat al” düğmeleri vardır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ürün teslimi: “Teslim et”in üstünde verilecek ürün, adet ve tutar dökümü görünür; arama ya da kategori değişince sepet korunur.",
+        "duzey": 2
+      },
+      {
+        "metin": "Yemekhane › Ay sonu: depo değeri ile 150 hesabı yan yana gösterilir; tutmuyorsa uyarı çıkar.",
+        "duzey": 2
       },
       {
         "metin": "Bütçe ve Kayıt Ücreti Planlama: geçen dönemin bazı aylarının faturası yoksa kaç ayın eksik olduğu ve tutarın nasıl tamamlandığı yazar.",
@@ -260,16 +409,64 @@
     ],
     "degisen": [
       {
+        "metin": "Yeni kayıt: taksit sayısı boş gelir, “Tamamı peşin” ayrı bir seçenektir; zorunlu alanlar * ile işaretlidir, eksikler üstte listelenir ve adım başlığında ⚠ çıkar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Fatura listesi: şubeyle sınırlı kullanıcı yalnız kendi şubesinin velilerini görür; dosyayı şube sınırı olmayan kullanıcı üretir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Velileri birleştir: şubeyle sınırlı kullanıcı öbür şubenin velisini göremez ve birleştiremez; iki şubede kaydı olan veliyi yalnız Yönetici birleştirir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Sözleşme iptali, karşılıksız çek ve tahsilat iptalinden sonra velinin carisi ile açık taksitleri aynı tutarı gösterir.",
+        "duzey": 1
+      },
+      {
         "metin": "Kayıt Ücreti Planlama: aynı çalışma iki sekmede açıkken biri ötekinin kaydının üstüne yazmaz; Nakit Akışı, Sonuç ve Özet yatay A4'e eksiksiz sığar.",
         "duzey": 0
+      },
+      {
+        "metin": "Tarih kutuları: ekranda görünen tarih ile kaydedilen tarih her zaman aynıdır. Sınır dışı tarihte kayıt yapılmaz, ne yapılacağı yazar; kayıt iletileri kayıt gününü gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Yemekhane: fatura – irsaliye eşleşmesi geri alınıp yeniden yapılınca sayım noksanı ikinci kez gider yazılmaz.",
+        "duzey": 2
       },
       {
         "metin": "Beklenen gider: geçen dönemin faturası olmayan ayları sıfır sayılmaz, eldeki ayların ortalamasıyla tamamlanır.",
         "duzey": 0
       },
       {
+        "metin": "Word sözleşmesindeki boş sayfalar kalktı; sözleşme metni aynıdır.",
+        "duzey": 1
+      },
+      {
+        "metin": "İmza sütunlu puantaj yatay A4'e iki bölüm olarak sığar; ad ve imza her bölümde, ay toplamları son bölümdedir.",
+        "duzey": 2
+      },
+      {
+        "metin": "Yaz aylarında ayrılan öğrencide iade tutarı fatura listesinde görünür; sözleşme değişikliğinden sonra KDV farkı ve veli değişikliğinde borç doğru veliye yazılır; ayrılışta taksite bağlanmamış ödeme iadeye katılır. Bütçe – Gerçekleşen iadeyi sözleşmenin kendi döneminde gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Başka şubede kayıtlı veli, şubeyle sınırlı kullanıcının ekranında adıyla görünmez; bağlamak için yöneticiye başvurulur.",
+        "duzey": 1
+      },
+      {
+        "metin": "Şubeyle sınırlı kullanıcı Senetler, İade, mahsup ve tahsilat oranı ekranlarında yalnız kendi şubesinin kayıtlarını ve tutarlarını görür. Başka şubenin velisine bağlı öğrenci, sözleşmesi olmasa da listelenmez.",
+        "duzey": 1
+      },
+      {
         "metin": "Bütçe – Gerçekleşen: geçen dönemin eksik ayları ortalamayla tamamlandıysa ekranda yazar.",
         "duzey": 0
+      },
+      {
+        "metin": "Yeni kayıt formunda “* zorunlu alan” açıklaması ve nakit taksit yasal sınırı aşınca uyarı vardır; zimmet, satın alma, rıza ve yemekhane kayıt iletileri kayıt gününü gösterir.",
+        "duzey": 1
       },
       {
         "metin": "Kayıt Ücreti Planlama, İK çalışması: aynı dosya iki sekmede açıkken biri ötekinin şifreli kaydının üstüne yazmaz.",
@@ -290,6 +487,22 @@
         "duzey": 0
       },
       {
+        "metin": "Okul Yılı görünümü: Tahsilat sayfasının üstünde eğitim yılının ayları durur. Bir aya basınca sayfanın tarih süzgeci o aya geçer.",
+        "duzey": 1
+      },
+      {
+        "metin": "Stok › Faturadan giriş: koli ya da paketle gelen üründe “1 birimde adet” yazılır; aynı ürünün sonraki faturasında hatırlanır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Öğrenci yoklaması: öğrenciler sınıfa topluca atanır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Müdür yardımcısı, Aşçı ve Destek ana sayfasında “Bugün”: gelmeyen öğretmen, girilmemiş yoklama, bekleyen talep.",
+        "duzey": 2
+      },
+      {
         "metin": "Arama kutusu fatura tutarını ve sayfa adını da bulur.",
         "duzey": 0
       },
@@ -308,9 +521,33 @@
       {
         "metin": "Kayıt Ücreti Planlama › İşletme Giderleri: haklar (260) ve özel maliyetler (264) için tablo; gidere yıllık amortismanı, nakit akışına planlanan alım yazılır.",
         "duzey": 0
+      },
+      {
+        "metin": "Bilgisayarın tarihi son işlemlerden eskiyse ana sayfada uyarı çıkar.",
+        "duzey": 1
       }
     ],
     "degisen": [
+      {
+        "metin": "Tahsilat listesinde iptal ve karşılıksız çek kendi gününde eksi satırdır; kapanmış ayın toplamı değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt yenilemede yalnız öğrencinin geçen yıl aldığı hizmetler gelir; bursu taşınır ve onaya gider.",
+        "duzey": 1
+      },
+      {
+        "metin": "KDV oranı değişince listelenmiş ayların faturası ve fişi eski oranda kalır; fark listelenmemiş ilk aydan başlar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Yazın yapılan, biten döneme ait kaydın faturası kayıt ayının listesinde çıkar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Vadesi geçmiş senet “Gecikti” olarak görünür.",
+        "duzey": 1
+      },
       {
         "metin": "İkaz sayısı menüde, ana sayfada ve İkazlar'da aynıdır.",
         "duzey": 0
@@ -328,6 +565,18 @@
         "duzey": 0
       },
       {
+        "metin": "Büyük kurumda ana sayfa, tahsilat, kayıt yenileme ve ay kapanışı daha çabuk açılır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kişisel veri imhasında yükseltme öncesi yedek kopyalar da silinir.",
+        "duzey": 1
+      },
+      {
+        "metin": "KDV oranı değiştikten sonra fatura listesi geri alınırsa o ayın farkı da veliye yazılır.",
+        "duzey": 1
+      },
+      {
         "metin": "Gruplanmamış güvenlik hizmeti, çevre temizlik vergisi ve havuz kimyasalı giderleri kendi grubuna yazılır; grubu olan satır yerinde kalır.",
         "duzey": 0
       },
@@ -336,8 +585,32 @@
         "duzey": 0
       },
       {
+        "metin": "Ayrılış ve iade hesap pusulası, kayıtta kabul edilmeyecek hak edilen tutarla basılmaz.",
+        "duzey": 1
+      },
+      {
         "metin": "Kayıt Ücreti Planlama, 264 Özel maliyetler: kira süresine 0 yazılması boş bırakmakla aynıdır (5 yıl).",
         "duzey": 0
+      },
+      {
+        "metin": "Bütçe – Gerçekleşen'de fatura listesi üretilmiş ayın tutarı o listenin KDV hariç toplamıdır. KDV oranı değişikliğinden önce üretilmiş listelerde bu ayların tutarı güncellemeyle değişebilir; fatura ve fiş değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "KDV oranı değiştikten sonra ayrılan öğrencide iade faturası ile velinin carisi aynı tutarı gösterir; hak edilen elle düşürülürse KDV oranı farkı da aynı oranda düşer. Önceden işlenmiş ayrılışlar değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Veliye iadesi yapılmış tahsilat ya da sözleşme, önce iade iptal edilmeden iptal edilmez; ne yapılacağı ekranda yazar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ana sayfa özeti ve tahsil oranı, hesabı kapanmış ayrılan öğrencileri de sayar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ayrılan öğrencinin kalan borcu, kapanmış planın ileri tarihli taksitiyle “vadesi gelmemiş” görünmez.",
+        "duzey": 1
       }
     ],
     "kaldirilan": []
@@ -385,6 +658,594 @@
       },
       {
         "metin": "Kayıt Ücreti Planlama: “Diğer aylık ek ödeme”nin hangi aylarda ödendiği başlıkta ve yardımda yazar.",
+        "duzey": 0
+      }
+    ],
+    "kaldirilan": []
+  },
+  "1.2": {
+    "tarih": "2026-12-29",
+    "eklenen": [
+      {
+        "metin": "İlk açılışta yapılacak 1: Kayıt ayarları › İndirimler'de her indirimin türünü seçin (erken kayıt, sadakat ya da diğer); seçilmezse burslu sözleşme taslak olarak bekler.",
+        "duzey": 1
+      },
+      {
+        "metin": "İlk açılışta yapılacak 2: Kayıt Ücreti Planlama'da kayıtlı çalışmanızı açıp Başlangıç'taki bilgi satırlarını “Uygula” ya da “Kalsın” ile karara bağlayın.",
+        "duzey": 0
+      },
+      {
+        "metin": "İlk açılışta yapılacak 3: Kayıt Ücreti Planlama › İşletme Giderleri'nde elle yazılmış kira satırlarında brüt ya da net seçin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Örnek okulla gez: kendi verinizi yüklemeden programı hayali bir okulla gezebilirsiniz; verinize dokunmaz.",
+        "duzey": 0
+      },
+      {
+        "metin": "Sözleşme ve kira takvimi: kira, bakım, sigorta gibi sözleşmelerin bitiş ve artış günlerini hatırlatır, artıştan sonraki beklenen bedeli ve bütçeye etkisini gösterir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Sabit kıymet onayında “Bu firmanın bu kalemi hep gider” seçeneği.",
+        "duzey": 0
+      },
+      {
+        "metin": "Güncellemede son iki sürüm saklanır; gerekirse iki sürüm geriye dönülebilir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Tahsilat › Geciken ve yaklaşan taksitler: veliyle yapılan görüşme ve ödeme sözü kaydedilir; söz günü ana sayfada hatırlatılır, sözün tutulup tutulmadığı tahsilattan görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt yenileme: öğrencilerin gelecek dönem durumu, şube ve sınıf bazında yenileme oranı, hedef ve geçen yılın aynı günüyle karşılaştırma.",
+        "duzey": 1
+      },
+      {
+        "metin": "Tahsilatı kaydetmeden önce makbuzun ön izlemesine bakabilirsiniz.",
+        "duzey": 1
+      },
+      {
+        "metin": "Okul Yılı görünümünde ana sayfa: en önemli üç iş üstte, para durumu yanında.",
+        "duzey": 1
+      },
+      {
+        "metin": "Eğitim › Servis listesi: güzergâh ve duraklar, öğrenci ataması, doluluk, yazdırılabilir yolcu listesi, servis geliri ile maliyetinin karşılaştırması.",
+        "duzey": 2
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Eğitime Hazırlık Ödeneği. Kişi başı net tutarı yazarsınız; brütü ve işveren maliyetini program hesaplar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: kira satırında Brüt / Net seçimi. Net yazılan kira, stopaj eklenerek brüte çevrilir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: tahsil edilemeyen alacak, POS komisyonu ve yıl içinde ayrılan öğrenci hesaba katılır; oranları Varsayımlar'dan girilir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Personel: yıl ortasında başlayan ve kısmi süreli çalışan için “Başladığı ay” ve “Çalışma oranı” sütunları.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Nakit Akışı: Eylül'den önce erken kayıtla alınan para ay ay görünür; isterseniz 1 Eylül nakit mevcuduna eklenir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Personel: satırlar göreve, gruba, ada ya da net maaşa göre sıralanır; tek satır yukarı ve aşağı taşınır.",
+        "duzey": 0
+      },
+      {
+        "metin": "İndirim tanımında “Burslu öğrencide nasıl sayılır?” seçimi: erken kayıt, sadakat ya da diğer.",
+        "duzey": 1
+      },
+      {
+        "metin": "Tahsilat listesi: iptal edilen makbuzlar numarası, tutarı, iptal eden kişi ve nedeniyle ayrı listede görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "İndirim için “Burslu öğrencide nasıl sayılır?” seçilmemişse kayıt bekletilmez: sözleşme taslak olarak saklanır, Yönetici bütün indirimleri tek ekranda seçer, tutarlar kendiliğinden hesaplanır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Örnek okulda hayali bir bütçe planı da vardır; Bütçe – Gerçekleşen dolu gelir.",
+        "duzey": 0
+      },
+      {
+        "metin": "İndirim raporunda burslar, indirimi veren ve onaylayan kişi görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Norm Kadro: isteğe bağlı “Anasınıfını yaş gruplarına ayır (4 – 5 – 6 yaş)” kutusuyla her yaşın şubesi ve ders saati ayrı yazılır. Kutu kapalı gelir; işaretlenmezse hesap değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Fiyatlar: isteğe bağlı “Sınıfa özel indirim oranı gir” kutusuyla kayıt dönemi, sadakat, kardeş, personel çocuğu ve peşin indirimi sınıf bazında değiştirilebilir. Boş kutu Varsayımlar’daki oranı kullanır; kutu kapalı gelir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Varsayımlar'da hazırlık ödeneğinin resmî olarak açıklanan brüt tutarı yazılabilir. Yazılırsa bu tutarı aşan kısım çalışanın dilimine göre vergilenir; kutu boşsa hesap aynı kalır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Yeniden basılan sözleşme imza günündeki bilgilerle çıkar: adresler, okul adı, açık rıza amaçları, saklama süreleri, başvuru adresi, yetkili mahkeme ve ödeme planı. İptal ya da ayrılıştan sonra da imzalanan plan basılır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Sözleşmenin açık rıza sayfasında, velinin cep telefonunun servis firmasıyla paylaşılması ayrı satırda sorulur. Kendi amaç listesini kullanan kurum satırı Kayıt ayarları › Kişisel veriler'den ekler.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: atölye / kulüp saatlerini mevcut öğretmenlerin ek dersle okutması seçilebilir, bu saatlerde sınıfın kaç kişilik gruplara bölündüğü yazılabilir (Norm Kadro). Ders dışı haftalık görevler Personel sayfasındaki listede tanımlanır, saatleri Personel tablosunda kişinin satırına yazılır. Ek ders gideri Sonuç'ta ayrı satırda görünür; bu alanları doldurmazsanız sonuçlar değişmez.",
+        "duzey": 0
+      }
+    ],
+    "degisen": [
+      {
+        "metin": "Sözleşme takviminde yanlış yapılan yenileme geri alınabilir; artış tarihi bitişten sonraysa uyarı çıkar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Listelerde ad ve tutar başta durur; tablo yana kayınca ad yerinde kalır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Simgeler tek biçimde; Koyu görünümde düğmeler ve eksi tutarlar daha okunaklı.",
+        "duzey": 0
+      },
+      {
+        "metin": "Program daha hızlı açılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Dönem ve ay listeden seçilir; izleme sayfalarında seçtiğiniz dönem öbür sayfada da seçili gelir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Aynı anda 30 kullanıcıya kadar sınandı.",
+        "duzey": 1
+      },
+      {
+        "metin": "Çok kullanıcı aynı anda çalışırken sayfalar daha hızlı açılır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt sürerken aynı kaydet düğmesine yeniden basılırsa ikinci kayıt oluşmaz.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ayrılan öğrencinin önceden listelenmiş ayı, verilen tutarla görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Tahsilat listesinde karşılıksız çıkan çek notuyla görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Şubesi değişen öğrencinin tahsilatları, listede ve öğrenci kartında tahsilat günündeki şubede görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Görme yetkiniz olmayan bir sayfanın bağlantısıyla girince kısa bir not çıkar.",
+        "duzey": 1
+      },
+      {
+        "metin": "FIFO yönteminde iade edilen ürün, stoğa alındığı fiyatla geri döner.",
+        "duzey": 2
+      },
+      {
+        "metin": "Deneme verilerini temizleme: zimmet kartının silinen belgeye bağı da kaldırılır; ekran nelerin silineceğini eksiksiz sayar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Bütçe – Gerçekleşen'de planın faturadan gelmeyen tahmini kalemleri (tahsil edilemeyen alacak, yıl içi ayrılış) ayrı bölümde gösterilir; farka ve tasarrufa girmez, dönem sonu tahmininde plan tutarıyla sayılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: burs, liste fiyatı üzerinden toplam indirimdir; erken kayıt ve sadakat indirimiyle birlikte uygulanmaz, büyük olan uygulanır. Kayıtlı çalışmanız siz seçmeden değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Sözleşmede burs, liste fiyatı üzerinden toplam indirimdir; erken kayıt ve sadakat indirimiyle birlikte uygulanmaz, büyük olan uygulanır. Kayıtlı burslu sözleşme siz seçmeden değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Toplu kayıt yenilemede burslu öğrencinin tutarı, taslak açılmadan önceki hesapla yan yana gösterilir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: hızlı deneme, “Plana uygula” ile aynı sonucu gösterir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Norm Kadro: sınır dışı ders adıyla, yazılan saat ve izin verilen aralıkla yazılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Bütçe – Gerçekleşen'de planın kalem notları görünür (ör. “içinde POS komisyonu”).",
+        "duzey": 0
+      },
+      {
+        "metin": "İşlem günlüğü: beyannamenin yerine yenisi yüklenince dönemi ve şubesi yazılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Sınıf değiştiren öğrencinin geçtiği sınıfta yoklama aynı gün kaydedilir.",
+        "duzey": 2
+      },
+      {
+        "metin": "Burslu öğrencinin ödeme planı ekinde bursun oranı ve tutarı, burs nedeniyle uygulanmayan indirimler yazar. Kayıtlı sözleşmelerin belgesi aynı basılır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Aynı sözleşmeyi, öğrenciyi ya da veliyi iki kişi açtıysa sonradan kaydeden uyarılır; öbürünün yazdığı silinmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt görevlisi kendi açtığı yanlış taslağı nedenini yazarak iptal edebilir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Aramada büyük / küçük harf ve ı-i, ş-s, ğ-g, ç-c, ö-o, ü-u ayrımı yapılmaz.",
+        "duzey": 1
+      },
+      {
+        "metin": "Excel'den içe aktarmada 1 ve altındaki burs ya da indirim oranı okunmaz, satır “oran belirsiz” diye bildirilir; “5.9.2026” biçimindeki tarih okunur.",
+        "duzey": 1
+      },
+      {
+        "metin": "Yanlış şifre sınırı kullanıcı adına göre sayılır; aynı ağdan giren öbür kullanıcılar etkilenmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "İşlem günlüğü: sabit kıymet kararı, kalem ve firma grubu, VUK sınırı değişince eski ve yeni değer yazılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Bütçe planı dosyasında eksi, sayı olmayan ya da aylarını tutmayan tutar varsa dosya yüklenmez, nedeni söylenir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kişisel veri envanteri ve ilgili kişi dökümü tamamlandı (bordro, burs, satıcı kartı, görüşme ve sözleşme notları, fatura bilgileri). Deneme temizliğinden önce alınan kopya 30 gün sonra silinir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ayrılma nedenini yalnız Kayıt, Muhasebe ve Yönetici rolleri görür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Velinin telefonunu gösteren servis listesini yalnız Muhasebe ve Yönetici alır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: hızlı denemede görülen fiyat, plana uygulanınca kuruşu kuruşuna aynı kalır (Ücret Esaslı ve Maliyet Esaslı).",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Veli Ücret Listesi ve CSV dosyası Fiyatlar sayfasıyla aynı hesaptan gelir; erken kayıt indiriminin etüde ve yemeğe uygulanma seçimine uyar. Kayıtlı çalışmanızda liste değişmez; Başlangıç sayfasında TL etkisiyle sorulur.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: zorunlu bilgi (KDV ve SGK işveren oranı dahil) eksikken, sınır dışı, eksi, kesirli ya da okunamayan bir değer varken hiçbir sayfa kâr / zarar ve nakit akışı göstermez ve plan dosyası üretilmez; nedeni ve gidilecek sayfa yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: işletme giderindeki öğrenci artışı, bu yılın toplam öğrencisiyle (mezun olacaklar dahil) karşılaştırılarak bulunur. Kayıtlı çalışmanız değişmez; Başlangıç sayfasında etkisiyle sorulur.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: %27 yerine 0,27 yazılması, gidere bir basamak fazla yazılması ve ters ya da boş kayıt dönemi tarihleri uyarılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Başlangıç’taki “Uygula” kararları aynı satırdaki “Geri al” ile geri alınabilir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: hazırlık ödeneği, tahsil kaybı, POS komisyonu ve yıl içi ayrılış Özet ve Yönetim Özeti’nde ayrı satırdır; hedef farkı ve başa baş öğrenci sayısı bütün sayfalarda aynıdır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Fatura yükle sayfasında yüklü faturaların özeti ve “Tüm faturaları sil” her zaman görünür; modüller açıkken yalnız Yönetici siler.",
+        "duzey": 0
+      },
+      {
+        "metin": "İşlem günlüğüne beyanname silme, beyannamede görünmeyen ödemeler ve bütçe hesap kodu eşlemesi de yazılır; Excel günlüğün tamamını verir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Günlükte tahsilatın numarası ve tarihi, taslak sözleşmenin önceki tutarı ve bursu yazar; listelerde giriş zamanı sütunu vardır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ekrandan alınan rapor ve listelerin altında alan kişi ve alınma zamanı yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Rapor altındaki alan kişi ve zaman satırı sözleşmeye, makbuza ve muhasebe programına verilen dosyalara yazılmaz.",
+        "duzey": 1
+      },
+      {
+        "metin": "Yardım: önceki sürüme dönüş, işlem günlüğü ve faturaları silme soruları yanıtlı; menü yolları ekranla aynı.",
+        "duzey": 0
+      },
+      {
+        "metin": "Yardım: indirim türü, burslu öğrencide indirim, aynı anda kaç kişi, başka bilgisayardan giriş, iptal edilen makbuz soruları yanıtlı.",
+        "duzey": 1
+      },
+      {
+        "metin": "Öğrenci yoklaması: aynı sınıf ve saati iki kişi açarsa sonraki kayıt öncekinin üzerine yazılmaz; ekran yenilemenizi ister. İşlem günlüğünde hangi öğrencinin durumunun neyden neye değiştiği görünür.",
+        "duzey": 2
+      },
+      {
+        "metin": "Okul değiştiren öğrenci eski okulun yoklama listesinden düşer, geçtiği okulda “sınıf atanmadı” olarak görünür; geçmiş yoklamaları kalır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Miktar alanlarında tek yazım kuralı: nokta binlik, virgül ondalık (1.200 = bin iki yüz; 1,5 = bir buçuk). “1.5” yazımı kabul edilmez, program virgülü hatırlatır. Kayıt iletisi miktarı birimi ve deposuyla geri yazar; adetle izlenen malda kesirli miktar onay ister.",
+        "duzey": 2
+      },
+      {
+        "metin": "Birden çok mutfak gören kullanıcıda depo hazır seçili gelmez; önce depo seçilir.",
+        "duzey": 2
+      },
+      {
+        "metin": "Puantaj dosyasında yokluğun türü (raporlu, izinli gibi) yalnız Muhasebe ve Yöneticinin indirdiği dosyada yazar; diğerlerinde “yok” yazar.",
+        "duzey": 2
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama, İşletme Giderleri: tabloda aşağı inince sütun başlığı ve bulunduğunuz grubun adı üstte, sağa kaydırınca Hesap ve Gider kalemi solda kalır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Yoklama: geçmiş, hafta sonu, tatil ya da öğretim yılı dışındaki günde onay sorulur; “kaydedildi” iletisi düğmenin altında da görünür; ana sayfadaki eksik yoklama satırında okul adı yazar. Müdür yardımcısının kısayollarında Öğrenci yoklaması ve Servis listesi vardır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Güncelleme paketi: Okulist Analiz, Kayıt ve Kampüs aynı paketle kurulur ve güncellenir; hangi bölümlerin açılacağını modül anahtarı belirler.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Veli Ücret Listesi'nin çıktısında boş sayfa çıkmaz; Senaryolar çıktısında tablolar alt alta, eksiksiz yazılır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Ctrl+P, açık sayfanın Yazdır düğmesiyle aynı çıktıyı verir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: zorunlu bilgi eksikken Fiyat Politikası'nda hedef kâra göre fark yazılmaz; mezun öğrenci kutusu tam sayı ister.",
+        "duzey": 0
+      },
+      {
+        "metin": "Program güncelleme: program dosyalarından biri kullanımdaysa bütün Okulist pencerelerini kapatmanız istenir, salt okunur ya da yazma izni yoksa bu neden yazar; paketi yeniden seçmeniz gerekmez, güncelleme sonraki açılışta yeniden denenir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Ayarlar › Görünüm: “Kendi görselimi kaldır” düğmesi arka planı varsayılana döndürür.",
+        "duzey": 0
+      },
+      {
+        "metin": "Yoklama: gün içinde sınıf değiştiren öğrencinin önceki sınıfta yazılan yokluğu geçtiği sınıfın ekranında görünür, siz değiştirmeden “Var” olmaz.",
+        "duzey": 2
+      },
+      {
+        "metin": "Hatırlatma yazısı: “cezai müeyyide” ve “kanun yolu” da kabul edilmez; “icracı”, “icraat” gibi sözcükler engellenmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt ve Kampüs'te ekran yazıları ve yardım, bu ürünlerde bulunmayan Muhasebe bölümlerine yönlendirmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Sürüm haberi Okulist Kayıt ve Okulist Kampüs'te de çalışır: program açılınca günde en çok bir kez yayımlanmış son sürüme bakar, varsa ana sayfada haber verir. Hiçbir bilgi gönderilmez; Ayarlar › Program güncelleme'deki “Yeni sürümü açılışta denetle” tikiyle kapatılır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: SGK işçi payı, SGK tavanı, gelir ve kurumlar vergisi, ders haftası, ek ders ücreti gibi hesapta kullanılan bir varsayım boşsa kâr / zarar yerine eksik bilgi yazılır; 0 yazılmışsa hesap yapılır, uyarı çıkar. Yemek ve kitap-kırtasiye kâr marjı da böyledir. Bir sınıfın geçen yıl ücretlerinden biri ya da bütün satırı boşsa ve hesap ona bağlıysa sınıf ve kutu adı yazılır; hizmet verilmediyse ya da sınıf bu yıl açılıyorsa 0 yazılır, bu yılın fiyatı Karar'a yazıldıysa sorulmaz. Ücreti etkileyen herhangi bir kutu (enflasyon, ÜFE + TÜFE, asgari ücret gibi) boşken hesaplanamayan ücretler ekranda, yazdırmada ve dosyalarda “—” görünür, boş kutunun adı yanında yazar. Yeni kayıt sayısı girilmeyen sınıf sonuç sayfalarında ve yazdırmada bilgi notu olarak görünür; isteğe bağlı boş kutuların nasıl sayıldığı Kontroller'in altında listelenir. Geçen yıl etüt ücreti ya da öğrenci tablosundaki sayısı boş sınıfın nasıl sayıldığı, boş bırakılan indirim, yuvarlama ve sonraki yıl enflasyonunun nasıl sayıldığıyla birlikte Kontroller'de yazar. Uyarı bağlantıları kutunun bulunduğu sayfayı açar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Önceki sürüme dönüş: program dosyalarından biri açık ya da salt okunursa dönüş hiç başlamaz, program kurulu sürümle açılır; nedeni yazar ve sonraki açılışta yeniden denenir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Fatura yükleme: program o sırada başka bir iş yapıyorsa (süren bir yükleme, ikinci pencere) bunu söyler ve birkaç saniye sonra yeniden denemenizi ister; yükleme yarım kalmaz, art arda basılan düğme ikinci bir yükleme başlatmaz.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Veli Ücret Listesi ile Fiyatlar'daki kitap-kırtasiye tutarı farklıysa nedeni ekranda yazar; ücreti etkileyen boş indirim kutusu ekranda her zaman belirtilir ve personel adı bu notta geçmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Hızlı deneme ve öğrenci olasılığı kutularındaki hatalı değer planın kendisini kapatmaz; norm kadro ölçütüne eksi sayı girilirse uyarılır; bu yıl mezun olacak öğrenci sayısı yalnız tahminle bulunabiliyorsa kutunun doldurulması istenir; yıl devrinden sonra önceki yılın “Geri al” satırı kalmaz.",
+        "duzey": 0
+      },
+      {
+        "metin": "Hatırlatma yazısı: “faizsiz”, “müzik icra edildi”, “Noterlik Caddesi” gibi masum sözler engellenmez; “adli makamlar” ve “icracı memur” engellenir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kullanılmayan hesap kodu kutuları Kayıt ayarları'nda gösterilmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "SGK tavanı, kişi – şube eşlemesi, yemek yiyen personel sayısı ve sayım iptali işlem günlüğüne yazılır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Sözleşmede başka birinin bekleyen değişiklik önerisi varsa üzerine yazmadan önce kimin olduğu gösterilir; ekrandaki öneri bu arada değiştiyse onaylanmaz. Kapatılmış ve kullanılmayan indirim, çeşidi seçilecekler listesinde görünmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ürün fiyatı dosyadan alınırken “1.5” gibi iki anlama gelebilen yazım kabul edilmez; kuruş virgülle yazılır.",
+        "duzey": 2
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Personel, Norm Kadro, Öğrenci, Mizan, Aylık Dağılım, Nakit Akışı, Bordro, Fiyatlar, Fiyat Politikası ve Sonuç tablolarında aşağı inince sütun başlıkları, sağa kayınca ilk sütunlar yerinde kalır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama yazdırma: Pano'nun grafikleri sayfa ortasında bölünmez ve tek sayfaya sığar; Bordro'nun toplam satırı tablodan ayrılmaz; Nakit Akışı iki sayfaya iner.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: öğretmenin boş bırakılan maaşa dahil, ek ders, takviye ve ücretli ders saati, eklediğiniz ders satırının boş saati, adedi yazılıp fiyatı boş bırakılan gelir ve boş kitap-kırtasiye uygulama oranı, sonucu 1.000 TL'den çok değiştirebiliyorsa uyarı olarak yazar. Ücreti değiştiren boş varsayım, öğrenci, personel, norm görev ve hesap kodu kutuları Veli Ücret Listesi'nin ekranında adıyla belirtilir. Boş bırakılması olağan kutular uyarı vermez: Karar ve işletme gideri kararı (programın hesapladığı tutar kullanılır), sınıfın kitap uygulama fiyatı (oran ya da maliyet + kâr kullanılır, Fiyatlar'da yazar), çalışma oranı (tam), görevin yıllık kişi maliyeti (o görevin personelinden bulunur), tahsil kaybı, hazırlık ödeneği, diğer gider, geçmiş yıl zararı ve önceki yıl demirbaşlarının amortismanı (yok sayılır). Veliye verilen yazdırma ve CSV dosyasında kutu adı yazmaz; ücreti etkileyebilecek boş kutu uyarısı varken ücretlerin kesin olmadığı tek cümleyle belirtilir.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: tahsil edilemeyen alacak kurumlar vergisi tahmininde kanunen kabul edilmeyen gider sayılabilir; gider görünür, vergiyi düşürmez. Kayıtlı çalışmada Başlangıç'ta Uygula ya da Kalsın seçilene kadar tutarlar aynıdır. Dava ya da icra yoluna gidilen alacak için mali müşavirinize danışın.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: takviye alan öğrenci varken boş kalan takviye saati ve ders saat ücretli öğretmenin boş saat ücreti ya da saati uyarı olarak yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: ücreti hesaplanamayan sınıf varken gelir, indirim ve ortalama ücret toplamları “—” gösterilir. “Devam eden öğrencide sözleşme tavanı kontrolü” tablosunda öğrencisi ya da geçen yıl ücreti olmayan sınıfın bu yılki ücreti ve artışı “—” yazar. Sonucu değiştirmeyen boş vergi dilimi oranı planı kapatmaz, uyarı olarak kalır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: hızlı denemede ve Senaryolar'daki göstergede ücret artışı, etüt alan öğrencisi olmayan sınıfta etüde değil yemeğe yazılır. Kayıtlı fiyatlar siz plana uygulamadan değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: telefonda geniş tabloların yalnız başlık satırı sabit kalır, ilk sütun tabloyla birlikte kayar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Tahsilatın tarihi sözleşme tarihinden önceyse program onay ister; banka dökümünden işlenen satırda da.",
+        "duzey": 1
+      },
+      {
+        "metin": "Öğrencinin nakil olduğu gün, nakilden önce alınan tahsilat eski şubenin listelerinde ve makbuzunda kalır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Ücretsiz okuma nedenini yalnız Yönetici, Muhasebe ve sözleşmeyi düzenleyen kullanıcı görür; öbür kullanıcılar “ücretsiz” görür. Sözleşme belgesinin içeriği aynıdır; nedeni işaretli sözleşmeyi yalnız bu kullanıcılar açar ve yazdırır. Neden sonradan kaldırılsa da bu sözleşmeye yüklenmiş belgeleri yalnız bu kullanıcılar açar.",
+        "duzey": 1
+      },
+      {
+        "metin": "Açık rıza amaçları, imha tutanağı, kişisel veri dökümü, veri envanteri ve çalışan aydınlatma metnindeki “taslak” ve “hukukçu onayı bekliyor” etiketleri kaldırıldı; metinler aynıdır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Programın ürettiği Excel ve Word dosyalarında oluşturan olarak “Okulist” yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Burs %100'e kadar girilir. Burslu sözleşme yalnız burs dahil toplam indirimi %50'yi aşarsa Muhasebe ya da Yönetici onayına gider; onay bekleyen taslaklar da bu kurala göre değerlendirilir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Servis yolcu listesinde veli telefonu yalnız velinin açık rızası kayıtlıysa yazılır; kaç velide rıza olmadığı ekranda görünür. Rıza veliye bağlıdır: öğrencinin velisi değişirse rıza bu velinin adına ayrıca işlenir; önceki veliye dönülürse rıza yeniden alınır. Veli birleştirmede rıza korunur.",
+        "duzey": 2
+      },
+      {
+        "metin": "Kayıt Ücreti planı: yıl içi ayrılışın alınmayacak ücreti plan dosyasında 610 hesabında değil, hesap kodu olmadan ayrı satırda gösterilir; ücretler ve kâr değişmez. Kayıtlı çalışmada Başlangıç'ta sorulur.",
+        "duzey": 0
+      },
+      {
+        "metin": "Hatırlatma metninde icra, adli takip, yargı yolu, faiz ve vade farkı sözleri hangi anlamda kullanılırsa kullanılsın kabul edilmez (“faizsiz” ve sokak adındaki “Faiz” dahil). “Ödemelerinizi takip edebilirsiniz” gibi cümleler engellenmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Hatırlatma yazısında gecikme bedeli, takip başlatma, ödeme emri, vekil ve arabulucu anlatan sözler de kabul edilmez. Önceden kaydedilmiş yazıda böyle bir söz varsa ekran bunu söyler, yazı düzeltilene kadar basılmaz.",
+        "duzey": 1
+      },
+      {
+        "metin": "Saklama süresi dolan veli ya da öğrenci anonimleştirilince açık rıza kayıtları da silinir. Velisi değişmiş öğrencinin önceki velisi, başka öğrencisi, sözleşmesi ve carisinde bakiyesi yoksa onunla birlikte anonimleştirilir; sözleşme değişikliği geçmişindeki veli adları, nedenler ve senet notları da silinir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Lisans metni (sürüm 1.1) Okulist Analiz, Okulist Kayıt ve Okulist Kampüs'ü birlikte kapsar. Program ilk açılışta, kurulu olduğu bilgisayarda metni bir kez gösterir; kabul edilince devam edilir. Metin Ayarlar › Program güncelleme'de her zaman okunur.",
+        "duzey": 0
+      },
+      {
+        "metin": "Hatırlatma yazısında yasal hakların saklı tutulduğunu, suç duyurusunu, senet protestosunu ve “takibe alma”yı anlatan sözler de kabul edilmez. Ödeme satırı da aynı kuralla denetlenir: şube adında böyle bir söz varsa (“… Adliye Şubesi”) banka adı, şube kodu ve IBAN yazılır.",
+        "duzey": 1
+      },
+      {
+        "metin": "Hatırlatma yazısı ve ödeme satırı yalnız Latin harfleriyle kaydedilir; Kiril ya da Yunan harfi varsa ekran Türkçe klavyeyle yeniden yazmanızı ister. “İndirim hakkınız saklıdır”, “kanuni temsilcinin imzası gereken belgeler”, “kayıt formundaki numarayı silebilirsiniz” gibi cümleler engellenmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Anonimleştirilen öğrencinin taranmış belge dosyaları, kayıt işlemi tamamlandıktan sonra silinir. O an silinemeyen dosya (başka programda açık, yedek diski takılı değil) sayısıyla bildirilir ve program her açılışta yeniden dener.",
+        "duzey": 1
+      },
+      {
+        "metin": "Anonimleştirilen veli ve öğrencinin adı, telefonu, e-postası ve adresi, iptal nedeni, çek / senet açıklaması ve banka alanı gibi elle yazılmış metinlerden de silinir. Aynı adı taşıyan başka velinin kayıtları değişmez.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kişi anonimleştirilince işlem günlüğünde ona ait satırların içeriği de silinir; işlemin adı, zamanı ve kullanıcısı kalır. “Günlüğü doğrula” içeriği silinmiş satır sayısını ayrıca gösterir.",
+        "duzey": 1
+      },
+      {
+        "metin": "Tahsilat, belge, sözleşme ve değişiklik önerisi iptal edilirken ya da geri çevrilirken yazılan neden kaydın kendisinde durur; işlem günlüğünde yalnız işlemin yapıldığı görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Önceki sürüme dönüş yarıda kalırsa program karışık dosyalarla açılmaz; durumu söyler ve bir sonraki açılışta dönüşü tamamlar. Dönüş ikinci kez de yapılamazsa yeniden denenmez; ne yapılacağını söyler.",
+        "duzey": 0
+      },
+      {
+        "metin": "Aynı faturalar iki pencereden ya da iki bilgisayardan aynı anda yüklenirse ikinci yükleme hata vermez; zaten yüklenmiş faturayı mükerrer sayıp geçer.",
+        "duzey": 0
+      },
+      {
+        "metin": "“Yükleme yarım kaldı” uyarısı araya başka bir dosya yüklenince kaybolmaz; yarım kalan dosyalar yeniden yüklenince ya da siz kapatınca kalkar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Süresi biten modül anahtarıyla ürün paketi kurulmak istenince ileti, anahtarın yenilenmesi gerektiğini söyler.",
+        "duzey": 0
+      },
+      {
+        "metin": "Demirbaş sınırında (VUK md. 313) hesap döneminin başladığı yılın tutarı esas alınır (ör. Mart 2027 alımında 2026 sınırı). Önce yüklenmiş faturalar ve verilmiş kararlar olduğu gibi kalır; Ayarlar'dan seçim yapmış kurumda hiçbir şey değişmez. Mali müşavirinizle teyit edin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Binek araçta alındığı dönemde ayrılmayan amortisman, ömrün sonuna değil ikinci döneme eklenir (600.000 TL araç, 5 yıl, ilk dönem 3 ay: 30.000, 210.000, sonra her yıl 120.000 TL). İkinci dönemi önceden bitmiş araçlar eskisi gibi kalır. Mali müşavirinizle teyit edin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Satıcının vergi numarası olmayan fatura stoğa alınmak istenirse program nedenini yazar.",
+        "duzey": 2
+      },
+      {
+        "metin": "Bir şubenin bütün çalışanları başka şubeye taşınsa da o şubeye elle girilen ek ödeme yerinde kalır; kurumun personel toplamı değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "İki şubenin adı tek kayıtta birbiriyle değiştirilemez; program nedenini ve izlenecek yolu yazar, şubelerin faturaları karışmaz.",
+        "duzey": 1
+      },
+      {
+        "metin": "V.1.2'den V.1.1 sürümlerine “Önceki sürüme dön” düğmesiyle dönülmez, çünkü veri yapısı farklıdır; güncellemeden önce alınan veri yedeği durur.",
+        "duzey": 0
+      },
+      {
+        "metin": "Güncelleme yarıda kalır ve önceki dosyalar da geri konamazsa (ör. disk doluysa) program karışık dosyalarla açılmaz; durumu söyler ve sonraki açılışta önceki sürümün dosyalarını yeniden geri koyar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: öğrencisi olmayan sınıfın maliyetten bulunan ücreti (Maliyet Esaslı ve Tek paket) hiçbir tabloda, yazdırmada ve dosyada yazılmaz, “—” görünür. Karar'a yazdığınız ücret ve Ücret Esaslı türde MEB tavanından gelen ücret yazılır. Geçen yılki ücret kutusu boşsa o kalemin ve paketin artışı “—” görünür; hizmet verilmediyse 0 yazın. Toplamlar ve kâr / zarar değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Ücret Esaslı çalışmada öğrencisi ve geçen yıl ücreti olmayan sınıfın ücreti bütün listelerde ve dosyalarda “—” görünür; kâr değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: Yıl Devri, öğrencisi ve dayanağı olmayan sınıfların taşınan tutarını sınıf adıyla bildirir; gözden geçirince not kalkar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: norm kadro birim maliyeti sorusu, kâr hesaplanamazken hesaplanabilen etkiyi rakamla, hesaplanamayanı nedeniyle yazar.",
         "duzey": 0
       }
     ],

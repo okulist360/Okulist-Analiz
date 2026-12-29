@@ -1,4 +1,4 @@
-// Yayın öncesi inceleme (28.11.2026): beyannameden personel ekleme (aynı kısaltma, boş ad, 100 satır sınırı), meslek kodundan
+// 28.11.2026: beyannameden personel ekleme (aynı kısaltma, boş ad, 100 satır sınırı), meslek kodundan
 // görev / branş (istek), bozuk yedek yükleme, yıl devri engeli ve 29 Şubat, sıfır ders haftası, bozuk gider kalemi.
 // Bütün kişiler hayalidir.
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -16,7 +16,8 @@ async function ac(html) {
   await new Promise((r) => setTimeout(r, 250));
   return { w, errors, alerts, ev: (c) => w.eval(c), J: (c) => JSON.parse(w.eval(`JSON.stringify(${c})`)) };
 }
-const sonsuz = (t, expr) => JSON.parse(t.ev(`(function(){ const out=[]; const seen=new Set(); (function walk(o,p,d){ if(d>12||out.length>20) return; if(typeof o==='number'){ if(!isFinite(o)) out.push(p+'='+o); return; } if(o&&typeof o==='object'){ if(seen.has(o)) return; seen.add(o); for(const k in o) walk(o[k],p+'.'+k,d+1); } })(${expr},'${expr}',0); return JSON.stringify(out); })()`));
+// ham hesap: ekranda hesaplanamayan ücretler (eksik giriş) bilerek “—” yazılır
+const sonsuz = (t, expr) => JSON.parse(t.ev(`(function(){ const out=[]; const seen=new Set(); (function walk(o,p,d){ if(d>12||out.length>20) return; if(typeof o==='number'){ if(!isFinite(o)) out.push(p+'='+o); return; } if(o&&typeof o==='object'){ if(seen.has(o)) return; seen.add(o); for(const k in o) walk(o[k],p+'.'+k,d+1); } })(${expr.replace(/^R\b/, 'E.compute(S)')},'${expr}',0); return JSON.stringify(out); })()`));
 const kisi = (ad, grup, meslek, brut, gorev) => ({ ad, grup, meslek, gun: 30, brut, giris: null, gorev: gorev === undefined ? null : gorev });
 
 (async () => {

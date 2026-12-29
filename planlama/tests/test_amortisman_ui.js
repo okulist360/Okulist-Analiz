@@ -1,4 +1,4 @@
-// Sabit kıymet amortismanı ve kurumlar vergisi matrahı (muhasebeci incelemesi, karar 27.11.2026; VUK md. 313/315).
+// Sabit kıymet amortismanı ve kurumlar vergisi matrahı (karar 27.11.2026; VUK md. 313/315).
 // 253/254/255 alımları ücret hesabında ve vergi öncesi kârda nakit gider olarak kalır (ücret DEĞİŞMEZ); kurumlar vergisi
 // matrahında yalnız amortisman indirilir. Veriler HAYALİDİR.
 //  A) eski kayıt (amortisman parametreleri yok) hatasız açılır, varsayılan ömürler (10 / 5 / 5 yıl) gelir

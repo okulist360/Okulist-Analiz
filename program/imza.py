@@ -1,4 +1,4 @@
-"""Ed25519 imza (RFC 8032) – saf Python, ek kitaplık yok (güvenlik incelemesi 26.11.2026: güncelleme paketi imzalı olmalı).
+"""Ed25519 imza (RFC 8032) – saf Python, ek kitaplık yok (26.11.2026: güncelleme paketi imzalı olmalı).
 
 Program yalnız DOĞRULAR (`dogrula`); imzalama paketi üreten geliştirici bilgisayarında yapılır (`imzala`, özel anahtar program
 klasörünün ve paketlerin DIŞINDA tutulur). Hız önemli değildir (paket başına bir doğrulama, ~50 ms).

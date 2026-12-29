@@ -27,7 +27,7 @@ setTimeout(() => {
   yaz(0, 6, 8);
   ok(ev('R.plan.eff[0][6]') === 8 && ev('R.plan.eff[0][0]') === 17 && ev('R.plan.toplam[0]') === 40, 'Anasınıfı İngilizce 8 → Okul öncesi 17 (2 saat kendiliğinden düştü), toplam 40');
   yaz(0, 6, 12);
-  ok(d(0, 6).classList.contains('ortakFark') && ev('R.plan.durum[0]') === '⚠ Sınır dışı ders var' && ev('R.plan.eff[0][6]') === 12 && ev('R.plan.toplam[0]') === 42,
+  ok(d(0, 6).classList.contains('ortakFark') && /^⚠ Sınır dışı ders: Ana Sınıfı – İngilizce 12 saat; izin verilen/.test(ev('R.plan.durum[0]')) && ev('R.plan.eff[0][6]') === 12 && ev('R.plan.toplam[0]') === 42,
      'Anasınıfı İngilizce 12 → açık sarı + Eğitim Birimi uyarısı; hesap 12 saatle (Okul öncesi 10 saatlik plandaki gibi, toplam 42) – 09.12.2026');
   yaz(0, 6, 6);
   yaz(1, 6, 10); yaz(1, 8, 2);
@@ -43,7 +43,7 @@ setTimeout(() => {
   yaz(5, 1, 6);
   ok(ev('R.plan.toplam[5]') === 40 && ev('R.plan.durum[5]') === '✔ Uygun' && ev('R.plan.ad[5]') === 'İngilizce Hazırlık 1 (değiştirildi)', 'Türkçe 6 → 40 tamam, plan “değiştirildi”');
   yaz(5, 1, 8);
-  ok(d(5, 1).classList.contains('ortakFark') && ev('R.plan.durum[5]') === '⚠ Sınır dışı ders var', 'Türkçe 8 → izin verilen aralık dışı');
+  ok(d(5, 1).classList.contains('ortakFark') && /^⚠ Sınır dışı ders: .*8 saat; izin verilen/.test(ev('R.plan.durum[5]')), 'Türkçe 8 → izin verilen aralık dışı');
   s.value = 'Okul Programı'; fire(s, 'change');
   ok(ev('JSON.stringify(S.norm.plan.duz[5])') === '{}' && d(5, 1).value === '' && ev('R.plan.toplam[5]') === 37 && ev('R.plan.durum[5]') === '⚠ Toplam 37 saat (40 olmalı)',
      'program değişince eski değişiklikler silinir; Okul Programı 37 saat, uyarı');
@@ -55,7 +55,7 @@ setTimeout(() => {
   yaz(7, 1, 5); yaz(7, 2, 7);
   ok(ev('R.plan.eff[7][1]') === 5 && ev('R.plan.eff[7][2]') === 7 && ev('R.plan.toplam[7]') === 40, '7. sınıf 2. Program saatleri (Türkçe 5, Mat 7) elle → 40');
   yaz(7, 2, 9);
-  ok(d(7, 2).classList.contains('ortakFark') && ev('R.plan.durum[7]') === '⚠ Sınır dışı ders var', '7. sınıf Matematik 9 → iki programın aralığı (6–7) dışında');
+  ok(d(7, 2).classList.contains('ortakFark') && /^⚠ Sınır dışı ders: .*Matematik 9 saat; izin verilen 6–7$/.test(ev('R.plan.durum[7]')), '7. sınıf Matematik 9 → iki programın aralığı (6–7) dışında');
   yaz(7, 2, 6);
   ok(ev('R.plan.toplam[7]') === 39 && ev('R.plan.durum[7]') === '⚠ Toplam 39 saat (40 olmalı)', '7. sınıf Türkçe 5 + Mat 6 → 39, uyarı');
   const old = ev(`(function(){ const o = clone(S); o.norm.plan = { secim: 'İngilizce Hazırlık 2', okul: [6, 5, 4, 3, 9] }; return JSON.stringify(o); })()`);

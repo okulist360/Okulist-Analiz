@@ -26,7 +26,7 @@ GUNLUK = KLASOR / "veri" / "program.log"
 
 
 def gunluk_dondur(en_cok=5 * 1024 * 1024, adet=3):
-    """program.log 5 MB'ı aşınca program.log.1 … .3 olarak döndürülür (yönetici incelemesi, 22.11.2026: sınırsız büyümesin)."""
+    """program.log 5 MB'ı aşınca program.log.1 … .3 olarak döndürülür (22.11.2026: sınırsız büyümesin)."""
     try:
         if GUNLUK.exists() and GUNLUK.stat().st_size > en_cok:
             for i in range(adet, 0, -1):
@@ -39,7 +39,7 @@ def gunluk_dondur(en_cok=5 * 1024 * 1024, adet=3):
     except OSError:
         pass
 GIZLI = 0x08000000 if os.name == "nt" else 0     # CREATE_NO_WINDOW
-# Paketle gelen Python yalıtılmış çalışır (sürüm öncesi inceleme 28.11.2026): -E → PYTHONPATH / PYTHONHOME gibi ortam değişkenleri,
+# Paketle gelen Python yalıtılmış çalışır (28.11.2026): -E → PYTHONPATH / PYTHONHOME gibi ortam değişkenleri,
 # -s → kullanıcının kendi site-packages klasörü yok sayılır. Bilgisayarda başka bir Python kuruluysa onun paketleri programa karışmaz.
 PY_YALITIM = ["-E", "-s"]
 KILIT_ADI = "baslatici.kilit"
@@ -86,7 +86,7 @@ def klasor_yazilabilir(klasor=None):
 
 
 def calistir(islev):
-    """main / sunucu_kipi'yi sarar (sürüm öncesi inceleme 28.11.2026): klasöre yazılamıyorsa ya da beklenmeyen bir hata olursa program
+    """main / sunucu_kipi'yi sarar (28.11.2026): klasöre yazılamıyorsa ya da beklenmeyen bir hata olursa program
     konsolsuz çalıştığı için sessizce kapanıyordu; artık sade bir ileti kutusu gösterilir."""
     try:
         tamam, ayrinti = klasor_yazilabilir()
@@ -108,7 +108,7 @@ def calistir(islev):
 
 
 class BaslaticiKilidi:
-    """Başlatıcılar arası kilit (sürüm öncesi inceleme 28.11.2026). Kısayola iki kez hızlı tıklanınca iki başlatıcı aynı anda bekleyen
+    """Başlatıcılar arası kilit (28.11.2026). Kısayola iki kez hızlı tıklanınca iki başlatıcı aynı anda bekleyen
     güncellemeyi kurmaya ve sunucuyu başlatmaya kalkıyor, güncelleme yarıda kalabiliyordu. Güncelleme denetimi ve sunucunun
     başlatılması bu kilit altında yapılır; ikinci başlatıcı birincinin bitmesini bekler, sonra yalnız pencereyi açar.
     Kilit dosyanın VARLIĞI değil, işletim sisteminin dosya kilididir: kilidi tutan süreç çökerse / kapatılırsa Windows kilidi
@@ -193,7 +193,7 @@ _VEKILSIZ = urllib.request.ProxyHandler({})       # sistem / ortam vekil sunucus
 
 
 def _iste(yol, tls=False, sure=2):
-    """Bu bilgisayardaki sunucudan (127.0.0.1) bir adres ister. Sürüm öncesi inceleme (28.11.2026): denetim önceden sistemin vekil
+    """Bu bilgisayardaki sunucudan (127.0.0.1) bir adres ister. 28.11.2026: denetim önceden sistemin vekil
     sunucusundan (HTTP_PROXY / Windows proxy ayarı) geçiyordu; vekil “localhost”u tanımadığında program çalıştığı hâlde
     “başlatılamadı” deniyordu. Dönen: (durum kodu, gövdenin başı) ya da None (yanıt yok / hata)."""
     isleyiciler = [_VEKILSIZ]
@@ -296,7 +296,7 @@ def tarayici_bul():
 def program_adi():
     """Okulist (14.12.2026): modüller açıkken anahtarın ürün adı (Okulist Kayıt / Kampüs / Tam), kapalıyken “Okulist Analiz”.
     app.py PROGRAM_ADI ile aynı kaynak (kv.acik_mi: kayit_modulu = 1 VE geçerli anahtar düzeyi ≥ 1); etkin kullanıcı ŞART DEĞİL
-    ilk yönetici açılmadan da kısayol / pencere ürünün adını ve simgesini taşır (sınama 14.12.2026)."""
+    ilk yönetici açılmadan da kısayol / pencere ürünün adını ve simgesini taşır (14.12.2026)."""
     return kayit_modulu_acik(ad=True) or "Okulist Analiz"
 
 
@@ -319,7 +319,7 @@ def _simge_ad(ad, uzanti):
 
 
 def ceviri_betigini_koy(metin):
-    """V.1.1.5 (sınama T3-26): açılış sayfasının <head>'ine Türkçe çeviri betiği (ceviri.INDEX_JS) – İngilizce yazılar ilk çizimde Türkçe gelir.
+    """V.1.1.5: açılış sayfasının <head>'ine Türkçe çeviri betiği (ceviri.INDEX_JS) – İngilizce yazılar ilk çizimde Türkçe gelir.
     Önceki betik (işaretler arası) yenisiyle değişir; <head> bulunamazsa metin aynen döner."""
     import ceviri
     temiz = re.sub(re.escape(ceviri.ISARET_BAS) + ".*?" + re.escape(ceviri.ISARET_SON), "", metin, flags=re.S)
@@ -342,7 +342,7 @@ def acilis_basligi(python, ad=None):
     else:
         return False
     try:
-        ad = ad or program_adi()          # ad: çalışan programın bildiği ad (app.py, kullanılabilirlik 1.13)
+        ad = ad or program_adi()          # ad: çalışan programın bildiği ad (app.py)
         sayfa = statik / "index.html"
         eski = sayfa.read_text(encoding="utf-8")
         yeni = re.sub(r"<title>.*?</title>", f"<title>{html.escape(ad)}</title>", eski, count=1, flags=re.S)
@@ -478,7 +478,7 @@ def kisayol_olustur():
         betik += (f"Yaz (Join-Path {t(KOK)} {t(SUNUCU_KISAYOL_ADI)}) $py ({t(pencere)} + ' --sunucu') $simge "
                   "'Okulist – ağdan kullanım için sunucu' $true\n")
     elif KOK != KLASOR:
-        # V.1.1.5 (sınama K-12): bölümler kaldırılınca (Analiz'e dönüş) hedefi kalmayan sunucu kısayolu silinir – yalnız bu kurulumun
+        # V.1.1.5: bölümler kaldırılınca (Analiz'e dönüş) hedefi kalmayan sunucu kısayolu silinir – yalnız bu kurulumun
         # yazdığı kısayol (çalışma klasörü ve bağımsız değişkeni bu kurulumunki); kullanıcının başka kısayoluna dokunulmaz.
         betik += (f"$y = Join-Path {t(KOK)} {t(SUNUCU_KISAYOL_ADI)}\n"
                   f"if (Test-Path -LiteralPath $y) {{ $m = $k.CreateShortcut($y); if ($m.WorkingDirectory -eq {t(KLASOR)} -and "
@@ -507,10 +507,11 @@ def _kisayol_izi():
 
 def guncelleme_denetle():
     """Sunucu başlamadan: bekleyen güncelleme / önceki sürüme dönüş kurulur, sürüm değiştiyse önce veri yedeği alınır
-    (guncelleme.py; istek 26.11.2026). Hiçbir durumda başlatmayı durdurmaz.
-    V.1.1.5 (sınama K-12): güncelleme bölüm ekleyip kaldırdıysa kısayollar güncelleme UYGULANDIKTAN SONRA yeniden yazılır (ağ kısayolu
+    (guncelleme.py; istek 26.11.2026). Hata başlatmayı durdurmaz; yalnız program dosyaları iki sürümden karışık kaldıysa
+    (yarıda kalmış dönüş, V.1.2) gösterilecek ileti döner ve program açılmaz.
+    V.1.1.5: güncelleme bölüm ekleyip kaldırdıysa kısayollar güncelleme UYGULANDIKTAN SONRA yeniden yazılır (ağ kısayolu
     bölüm eklendikten sonraki ilk açılışta oluşur, bölümler kaldırılınca silinir)."""
-    once = _kisayol_izi()
+    once, ileti = _kisayol_izi(), None
     def yaz(metin):
         try:
             with open(GUNLUK, "a", encoding="utf-8") as g:
@@ -520,11 +521,12 @@ def guncelleme_denetle():
     try:
         sys.path.insert(0, str(KLASOR))
         import guncelleme
-        guncelleme.baslangicta_calistir(KLASOR, gunluk=yaz)
+        ileti = guncelleme.baslangicta_calistir(KLASOR, gunluk=yaz)
     except Exception as e:
         yaz(f"Güncelleme denetimi yapılamadı: {type(e).__name__}: {e}")
     if _kisayol_izi() != once:
         kisayol_olustur()
+    return ileti
 
 
 def kilit_al(bilgi_penceresi=True):
@@ -557,7 +559,7 @@ def main():
         return 1
     try:
         if not calisiyor() and calisiyor_tls():
-            # Yazılımcı incelemesi 27.11.2026: bu bilgisayarda ağ sunucusu (--sunucu, HTTPS) çalışıyor. Güncelleme kurulmaz, günlük
+            # 27.11.2026: bu bilgisayarda ağ sunucusu (--sunucu, HTTPS) çalışıyor. Güncelleme kurulmaz, günlük
             # döndürülmez, ikinci sunucu başlatılmaz (çalışan sunucunun dosyaları altından değişmesin); yalnız program açılır.
             webbrowser.open(f"https://localhost:{PORT}")
             return 0
@@ -573,7 +575,14 @@ def main():
                                        KLASOR / ".venv" / "Scripts" / "python.exe") if p.exists()),
                           Path(sys.executable))
             gunluk_dondur()
-            guncelleme_denetle()
+            ileti = guncelleme_denetle()
+            if ileti:
+                if bilgi:
+                    bilgi.destroy()
+                    bilgi = None
+                kilit.birak()
+                hata_kutusu(HATA_BASLIGI, ileti)
+                return 1
             kimlik_yaz()                              # güncelleme static klasörünü değiştirmiş olabilir
             acilis_basligi(python)
             with open(GUNLUK, "ab") as gunluk:
@@ -620,7 +629,7 @@ def main():
         "--lang=tr-TR", "--disable-features=Translate,msTranslate,msEdgeTranslate",
     ])
     if sunucu is None:
-        # Mimari incelemesi (24.11.2026): sunucu zaten çalışıyordu (program açıkken kısayola yeniden tıklandı). Pencere açıldı;
+        # 24.11.2026: sunucu zaten çalışıyordu (program açıkken kısayola yeniden tıklandı). Pencere açıldı;
         # bu başlatıcının bekleyeceği bir şey yok – önceden pencere kapanana dek arka planda kalıp her 2 sn PowerShell
         # çalıştırıyordu, her tıklamada bir tane birikiyordu.
         return 0
@@ -647,7 +656,7 @@ KAPATMA_ICIN_OLUMSUZ = 3
 
 
 def pencere_kapanana_dek_bekle(denetle=None, uyu=time.sleep, gerekli=KAPATMA_ICIN_OLUMSUZ, aralik=2):
-    """Pencere kapanana dek bekler. tarayıcı sınaması (14.12.2026): yoğun yükte denetim sorgusu hata verince ya da zaman aşımına
+    """Pencere kapanana dek bekler. (14.12.2026): yoğun yükte denetim sorgusu hata verince ya da zaman aşımına
     uğrayınca pencere açıkken sunucu kapanıyordu. Artık yalnız üst üste `gerekli` kez açıkça “pencere yok” sonucu kapatır; hata / zaman
     aşımı (None) “bilinmiyor” sayılır ve sayacı sıfırlar."""
     denetle = denetle or pencere_acik
@@ -695,7 +704,7 @@ def kayit_modulu_acik(ad=False):
             return None if ad else False
         import datetime
         import modul          # Okulist (14.12.2026): geçerli modül anahtarı yoksa (düzey 0) ağa açılmaz, ad “Okulist Analiz”
-        md = modul.durum_hesapla(anahtar[0] if anahtar else "", datetime.date.today())
+        md = modul.pakete_gore(modul.durum_hesapla(anahtar[0] if anahtar else "", datetime.date.today()))
         if md["duzey"] < 1:
             return None if ad else False
         if ad:
@@ -714,7 +723,7 @@ def calisiyor_tls():
 
 def izinli_adlar():
     """Ağ kipinde programa bağlanılabilecek adlar (bilgisayar adı, tam adı, ağ adresleri): --server.allowedHosts bağımsız değişkenleri.
-    Güvenlik incelemesi 26.11.2026 – başka adla gelen bağlantı (DNS rebinding) kabul edilmez."""
+    26.11.2026 – başka adla gelen bağlantı (DNS rebinding) kabul edilmez."""
     import socket
     adlar = {"localhost", "127.0.0.1"}
     try:
@@ -760,7 +769,11 @@ def sunucu_kipi():
             mb.showerror("Okulist – Sunucu", YABANCI_SUNUCU.format(klasor=KOK))
             return 1
         gunluk_dondur()
-        guncelleme_denetle()
+        ileti = guncelleme_denetle()
+        if ileti:
+            kilit.birak()
+            mb.showerror("Okulist – Sunucu", ileti)
+            return 1
         kimlik_yaz()
         sys.path.insert(0, str(KLASOR))
         import bolumler
@@ -847,7 +860,7 @@ def sunucu_kipi():
     surec = {"p": sunucu, "yeniden": 0}
 
     def saglik():
-        """30 sn'de bir: sunucu süreci kapandıysa yeniden başlatılır (yönetici incelemesi, 22.11.2026)."""
+        """30 sn'de bir: sunucu süreci kapandıysa yeniden başlatılır (22.11.2026)."""
         if surec["p"].poll() is not None:
             surec["yeniden"] += 1
             gunluk_dondur()

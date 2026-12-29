@@ -129,6 +129,9 @@ GİRİŞ ŞİFRESİ
 -------------
 - İlk açılışta bir giriş şifresi belirlemeniz istenir (zorunludur, kaldırılamaz); program her açılışta
   şifre sorar. Şifreyi Ayarlar > Şifre ve yedek sekmesinden değiştirebilirsiniz.
+- PROGRAMIN KURULU OLDUĞU BİLGİSAYARI BAŞKA KİŞİLER DE KULLANIYORSA giriş şifresi koyun: Okulist Kayıt, Kampüs ve Tam'da
+  bu bilgisayarda oturum kapalıyken Okulist Analiz açılır; giriş şifresi konmamışsa fatura, personel gideri ve bütçe
+  rakamlarını bilgisayarın başındaki herkes görür. Şifre Ayarlar > Şifre ve yedek'ten konur.
 - Şifre programın ekranını korur. Veri tabanı dosyası şifrelenmez: bilgisayarın kendisi de parolayla korunmalıdır.
 - Şifreyi unutursanız: "program\veri" klasörüne "sifre_sifirla.txt" adlı boş bir dosya koyup programı yeniden açın;
   eski şifre kaldırılır ve yeni şifre belirlemeniz istenir. Verileriniz silinmez.
@@ -154,9 +157,9 @@ GÜVENLİK
 
 PROGRAM GÜNCELLEME (yeni sürüm geldiğinde; verileriniz korunur)
 -------------------------------------------------------------
-1. Size gönderilen güncelleme dosyasını bilgisayara kaydedin (açmanız gerekmez). Her ürünün ayrı güncelleme paketi vardır;
-  adı ürünü söyler: "Okulist_<Ürün>_Guncelleme_V<sürüm>.zip" (ör. Okulist_Analiz_Guncelleme_V1.1.zip). Kurulu ürününüzün
-  paketini kurun.
+1. Güncelleme dosyasını bilgisayara kaydedin (açmanız gerekmez). Okulist Analiz, Kayıt ve Kampüs aynı dosyayla güncellenir:
+  "Okulist_Analiz_Guncelleme_V<sürüm>.zip" (indirme adresi: https://okulist360.github.io/Okulist-Analiz/). Okulist Tam'ın dosyası
+  ("Okulist_Tam_Guncelleme_V<sürüm>.zip") size ayrıca iletilir.
 2. Ayarlar > Program güncelleme > dosyayı seçin > "Paketi denetle ve kuruluma hazırla". Program paketin bozulmadığını,
   yalnız program dosyası içerdiğini ve kurulu sürümden yeni olduğunu denetler.
 3. Programı kapatıp yeniden açın (ağdan kullanımda önce herkes çıkar). Açılırken önce bütün verilerin kopyası alınır (veri\surum_yedekleri, son 3 kopya), değişen program dosyalarının eski hâli saklanır
@@ -164,10 +167,17 @@ PROGRAM GÜNCELLEME (yeni sürüm geldiğinde; verileriniz korunur)
 4. Veri tabanı yapısı değiştiyse yeni sürüm ilk açılışta veriyi adım adım yükseltir; bir adım tamamlanamazsa o adımın hiçbir
   değişikliği kalmaz ve program açılmaz (veri önceki hâlinde). Eski bir sürümle yeni veri açılmaz.
 5. Sorun çıkarsa Ayarlar > Program güncelleme > "Önceki sürüme dön" (veri yapısı değişmediyse).
-Üst ürüne geçiş (ör. Okulist Analiz kurulu, Okulist Kayıt alındı): o ürünün güncelleme paketi aynı yolla kurulur; yeni
-bölümlerin dosyaları eklenir, veriler değişmez. Bölümler, modül anahtarı Ayarlar > Şifre ve yedek > Okulist modülleri'nden girilince açılır.
-Kurulu üründen daha alt bir ürünün paketi kurulmaz.
-Sürüm, kenar menünün altında yazar (V.1.0, V.1.1 …: her güncelleme ve hata düzeltmesi son rakamı, yeni bir modül ya da
+GÜNCELLEMEDEN SONRA İLK AÇILIŞTA YAPILACAKLAR (kayıtlı rakamlarınız siz seçim yapmadan değişmez):
+  a) Kayıt Ücreti Planlama: kayıtlı çalışmanızı açın, Başlangıç sayfasındaki bilgi satırlarının her birini "Uygula" ya da "Kalsın"
+     ile karara bağlayın (yanında etkisi yazar; "Geri al" ile dönülür).
+  b) Kira satırları: aynı dosyada İşletme Giderleri'ndeki elle yazılmış her kira satırında tutarın brüt mü net mi olduğunu seçin;
+     net seçilirse stopaj eklenir.
+  Okulist Kayıt, Kampüs ve Tam'da ayrıca indirim türleri seçilir.
+Üst ürüne geçiş: Kayıt ve Kampüs bölümleri aynı kurulumda bulunur; modül anahtarı Ayarlar > Şifre ve yedek > Okulist modülleri'nden
+girilince açılır, veriler değişmez. Okulist Tam bölümleri için Okulist Tam paketi aynı yolla kurulur.
+Okulist Tam kuruluyken onun bölümlerini içermeyen paket, ancak modül anahtarı Okulist Kayıt ya da Kampüs anahtarıysa kurulur; o
+bölümlerin ekranları kalkar, girilmiş bilgiler silinmez. Okulist Tam anahtarı ve paketiyle yeniden açılır.
+Sürüm, kenar menünün altında yazar (V.<ana>.<alt>.<düzeltme>: her güncelleme ve hata düzeltmesi son rakamı, yeni bir modül ya da
 köklü değişiklik ilk rakamı artırır). Tam kurulum paketini (python klasörü olan) eski klasörün üzerine açmayın; yalnız
 "python" klasörü değişen büyük sürümlerde bu size ayrıca söylenir.
 
@@ -193,3 +203,235 @@ yasal saklama süresince ayrıca saklanmalıdır (program XML dosyalarının kop
 © 2026 Dijital Eğitim. Tüm hakları Dijital Eğitim'e aittir.
 Programla birlikte dağıtılan açık kaynak bileşenler (Python, Streamlit, pandas ve diğerleri) kendi lisanslarına
 tabidir; liste ve lisansların yeri için LISANSLAR.txt dosyasına bakın.
+
+OKULİST MODÜLLERİ (modül anahtarıyla: kayıt, eğitim, ürün satışı, yemekhane, muhasebe)
+-----------------------------------------------------------------------------------
+Program dört düzeydir: Okulist Analiz (gider analizi, bütçe; anahtarsız), Okulist Kayıt (öğrenci kaydı, sözleşme,
+tahsilat), Okulist Kampüs (Kayıt + ders programı, ürün satışı, yemekhane) ve Okulist Tam (Kampüs + muhasebe).
+Analiz, Kayıt ve Kampüs aynı dosyayla kurulur, Tam'ın paketi ayrıca verilir; bölümler kuruma verilen imzalı modül anahtarıyla açılır. Anahtar bu bilgisayara (Ayarlar > Şifre ve yedek >
+Okulist modülleri > "Kurulum numarası") verilir: program aynı bilgisayarda başka klasöre taşınırsa anahtar geçerli kalır; başka bir
+bilgisayara taşınırsa program salt okunur açılır ve yeni anahtar gerekir. Süre bitmeden 30 gün önce ana sayfada uyarı
+çıkar; bitişten sonra 15 gün tam kullanım sürer, sonra program salt okunur olur (görme, dışa alma ve KVKK işleri açık).
+Bu pakette Okulist Analiz, Kayıt ve Kampüs bölümleri bulunur; Muhasebe bölümleri Okulist Tam paketiyle ayrıca verilir.
+Bu modül veli ve öğrencinin kimlik ve iletişim bilgilerini saklar; bu yüzden açıldığında programa
+giriş kişiye özel kullanıcı adı ve şifreyle zorunlu olur.
+
+GÜNCELLEMEDEN SONRA İLK AÇILIŞTA: Yönetici, Kayıt ayarları > İndirimler'de her indirim için "Burslu öğrencide nasıl sayılır?"
+sorusunu yanıtlar. Yanıtlanmazsa burslu öğrencinin sözleşmesi taslak olarak bekler.
+
+Açmak için: Ayarlar > Şifre ve yedek > "Okulist modülleri" > anahtarı yapıştırın > yönetici hesabını oluşturun.
+Sonra sol menüde "Kayıt ayarları" sayfasından sırasıyla: şirket ve şube, banka ve POS hesapları,
+ilan edilen ücretler, indirimler; kullanıcılar Ayarlar > Kullanıcılar ve roller'de tanımlanır.
+
+Kayıt verisini başka bilgisayara taşımak: Kayıt ayarları > İşlem günlüğü ve yedek > "Şifreli yedek üret"; diğer
+bilgisayarda aynı ekranda "Şifreli yedeği geri yükle". Bu .myedek dosyası kayıt verisiyle birlikte kurum logolarını ve
+imzalı belge taramalarını da taşır (eski sürümle alınmış .myedek dosyası da açılır; logo içermediği için geri yüklemeden
+sonra logoyu yeniden yüklemeniz istenir).
+
+Ağdan kullanım (öğrenci kaydı yapılan öbür bilgisayarlar, telefon): dış klasörde "Sunucu Başlat (ağdan kullanım)" kısayolu
+ve hazırlanınca "Istemci_Kurulum" klasörü bulunur (aşağıda, ağdan kullanım).
+
+İndirimler: kurumun uyguladığı indirimler "Kayıt ayarları > İndirimler"de bir kez tanımlanır; kayıt ekranında
+listeden seçilir, oran elle yazılmaz. Farklı oran için yeni kalem açılır. Bir sözleşmede kullanılmış kalem
+değiştirilemez ve silinemez, yalnız kapatılır. İstisnalar da birer kalemdir (ör. "Eksik kontenjan indirimi").
+"Öğrenci ve sözleşme > Diğer > İndirim raporu" hangi indirimin kime, ne kadar uygulandığını gösterir.
+
+Görüşmeler ve onay: okulu ziyaret eden adaylar "Öğrenci ve sözleşme > Diğer > Görüşmeler"e sade olarak yazılır; aynı adla
+sözleşme açılınca görüşme "kayda dönmüş" sayılır ve kayıt hunisi (görüşme > ön kayıt > kesin kayıt > ayrılan)
+kendiliğinden hesaplanır. Onay isteyen taslaklar (sınırı aşan indirim, farklı ücret, ön kayıttan gelen) Muhasebe
+ve Yöneticinin ana sayfasında listelenir, menüde "(n onay)" olarak görünür. Taslak nedeni yazılarak geri
+çevrilebilir; açan kişi bunu kendi ana sayfasında görür, düzeltip kaydedince taslak yeniden onaya düşer.
+
+Kontenjan: şube "Kayıt ayarları > Kurum > Bütçe bağı"ndan fatura analizindeki kuruma bağlanırsa sınıf kontenjanı
+Kayıt Ücreti planındaki öğrenci sayısından gelir; "Kayıt ayarları > Ücretler > Sınıf kontenjanları"ndan
+değiştirilebilir. Ana sayfa sınıf bazında kayıt, kontenjan, boş yer, doluluk ve geçen yılın aynı gününü gösterir.
+
+Yönetici için: Birden çok şube varsa ana sayfada şube
+karşılaştırması görünür. "Ayarlar > Kullanıcılar ve roller" her kullanıcının son girişini ve işlem sayısını gösterir; ayrılan
+çalışanın hesabı kapatılır ya da silinir (kendi hesabınız ve son yönetici silinemez). "İşlem günlüğü ve yedek" sekmesinde
+günlük kullanıcıya, tarihe ve aranan sözcüğe göre süzülür ve Excel'e indirilir.
+
+Şube yetkisi: "Ayarlar > Kullanıcılar ve roller"de bir kullanıcı belirli şubelere bağlanabilir. Şubeyle sınırlı
+kullanıcı yalnız o şubelerin öğrencilerini, sözleşmelerini ve tahsilatını görür;
+fatura analizi sayfaları ona kapalıdır.
+
+TAHSİLAT VE BÜTÇE RAPORLARI
+-----------------------------------------
+Vadesi gelip ödenmeyen senet Tahsilat > "Senetler" sekmesinden protesto edildi ya da ertelendi olarak işaretlenir.
+Ana sayfada 7 gün içinde vadesi gelen evrakların sayısı ve tutarı görünür.
+
+Tahsilat > Rapor: şube / sınıf bazında tahsilat oranı.
+Bütçe bağı: şube fatura analizindeki kuruma bağlanırsa "Bütçe – Gerçekleşen" sayfasında bütçelenen gelir,
+sözleşmelerin aylara düşen tutarı ve gerçek tahsilatla karşılaştırılır; ana sayfada bütçe – sözleşme – tahsilat
+üçlüsü görünür.
+
+KİŞİSEL VERİLER (KVKK)
+---------------------
+Rıza ve aydınlatma metinleri sözleşmenin içindedir. Velinin her amaç için verdiği ya da vermediği rıza öğrenci
+kartındaki "Açık rızalar" kutularına işlenir (tarihli; geri alınırsa geçmiş silinmez). Amaç listesi "Kayıt
+ayarları > Kişisel veriler (KVKK)"den düzenlenir; hukukçunuzun onayladığı sözleşme metniyle aynı olmalıdır.
+  - Saklama süresi aynı sekmeden girilir; boş bırakıldıkça hiçbir kayıt imha edilmez. Süre dolan öğrenci ve
+    veliler listelenir; iki aşamalı onayla anonimleştirilir (ad, kimlik no, telefon, adres silinir; mali kayıtlar
+    kalır) ve imha tutanağı üretilir. Geri alınamaz.
+  - Erişim kaydı: kim hangi öğrenci kartını, sözleşmeyi açtı, hangi listeyi Excel'e indirdi kayda geçer (ad ya da
+    kimlik no değil, kayıt numarası yazılır). Velinin "hakkımda hangi veriler var" başvurusu için öğrenci kartında
+    "Kişisel veri başvurusu" bölümü tek düğmeyle döküm üretir.
+  - Veri envanteri (VERBİS çalışmasına girdi) aynı sekmeden Word olarak alınır.
+  - Sözleşme ve senet metni "Sözleşme ve senet metni" sekmesinden düzenlenir; her kayıt yeni bir sürümdür.
+    Onaylanan sözleşme o günkü sürüme bağlanır, metin sonradan değişse de aynı metinle yeniden basılır.
+
+Birden çok bilgisayardan kullanım (yalnız ofis ağı):
+  1. Sunucu olacak bilgisayarda "Sunucu Başlat (ağdan kullanım)" kısayoluna (ilk seferde "Sunucu Başlat"
+     dosyasına) çift tıklayın (program açıksa önce kapatın). Bağlantı şifrelidir (https); ilk açılışta program bunun için bir sertifika
+     üretir. Açılan küçük pencere diğer bilgisayarların adresini ve sertifikanın parmak izini gösterir.
+  2. Windows güvenlik duvarı izin sorarsa yalnız "Özel ağlar" için izin verin.
+  3. Küçük penceredeki "İstemci kurulumunu hazırla" düğmesi program klasöründe "Istemci_Kurulum" klasörünü hazırlar.
+     Klasörü öğrenci kaydı yapılacak bilgisayara kopyalayıp "Okulist_Istemci_Kur.bat" dosyasına çift
+     tıklayın: masaüstüne Okulist kısayolu (ör. "Okulist Kayıt") konur. O bilgisayara program kurulmaz, veri yazılmaz.
+     Kurulum, tarayıcı uyarısı çıkmasın diye sertifikaya güvenilmesini önerir (isteğe bağlı; Windows
+     ayrıca onay ister).
+     Telefon / tablet (isteğe bağlı, girişi zorlaştırmaz): giriş ekranındaki "Telefon için güvenlik sertifikası"
+     bölümünden sertifika indirilip kurulursa tarayıcı uyarısı çıkmaz. Kurulmazsa tarayıcı uyarı verir: devam
+     etmeden önce uyarıdaki sertifika parmak izinin sunucu penceresinde ve giriş ekranında yazanla AYNI olduğunu
+     kontrol edin; farklıysa devam ETMEYİN (araya biri girmiş olabilir) ve yöneticiye haber verin.
+  4. Yalnız öğrenci kaydı yapacak kişiye "Ön kayıt" rolü verin: mali bilgileri görmez, tahsilat girmez.
+  5. Küçük pencere açık kaldıkça sunucu çalışır. Açık oturumlar "Ayarlar > Kullanıcılar ve roller"de görünür;
+     yönetici tanımadığı bir oturumu oradan kapatabilir.
+  6. Sunucu bilgisayarın ağ adresini SABİTLEYİN: ağ cihazının (modem / yönlendirici) ayarlarında bu bilgisayara her zaman
+     aynı adresin verilmesini sağlayın ("adres ayırma", "DHCP reservation" ya da "statik IP" adıyla geçer; bilmiyorsanız
+     ağı kuran kişiden isteyin). Adres değişirse rakamlı adresle bağlananlar (özellikle telefonlar) programa ulaşamaz ya da
+     tarayıcı "güvenli değil" uyarısı verir. Bilgisayar ADIYLA bağlanan istemciler (kurulum önce adı dener) adres
+     değişikliğinden etkilenmez; adres değişince sertifika DEĞİŞMEZ.
+  7. Sunucunun sertifikası yalnız şu durumlarda yenilenir: bilgisayarın adı değişirse, sertifikanın süresi (5 yıl) dolmak
+     üzereyse ya da sertifika dosyaları bozulursa. Program bunu sunucu penceresinde açıkça bildirir ve "Istemci_Kurulum"
+     klasörünü kendiliğinden yeniler; o zaman her istemci bilgisayarda bu klasördeki kurulum bir kez yeniden yapılmalıdır.
+     Bu yüzden sunucu bilgisayarın adını sonradan değiştirmeyin.
+
+Sunucu bilgisayar için denetim listesi:
+  [ ] Windows oturumu şifreli; ekran koruyucu / kilit birkaç dakikada devreye giriyor.
+  [ ] Diskte BitLocker açık; kurtarma anahtarı güvenli bir yerde (program yedeği de bu diske alır).
+  [ ] Misafir Wi-Fi, ofis ağından ayrı (misafirler sunucuya ulaşamamalı).
+  [ ] "veri" klasörüne yalnız yetkililer erişiyor; klasör ağda paylaşılmıyor.
+  [ ] Program internete açılmıyor (modem / güvenlik duvarında 8765 numaralı kapı dışarıya yönlendirilmiyor).
+
+Güvenlik için:
+  - Sunucu bilgisayarın diskinde BitLocker AÇIK OLMALIDIR. Program bunu kendisi denetler: "veri" klasörünün
+    bulunduğu disk şifreli değilse öğrenci, veli ve tahsilat girişi kapalı kalır (kayıtlar görüntülenir,
+    ayarlar yapılır). Açmak için: Başlat > "BitLocker'ı yönet" > sürücü için "BitLocker'ı aç". Şifreleme başlayınca
+    program kısa süre içinde veri girişine kendiliğinden izin verir. Kurtarma anahtarını güvenli bir yerde saklayın.
+  - Şifreler en az 6 karakterdir. Yönetici yeni kullanıcıya basit bir ilk şifre verebilir; kullanıcı ilk girişinde
+    kendine özel bir şifre belirler ve orada kolay tahmin edilen şifreler kabul edilmez.
+  - Bir bilgisayardan 5 yanlış denemeden sonra o bilgisayar 5 dakika bekletilir (hesap kilitlenmez, başka bilgisayardan doğru şifreyle girilir).
+  - Her işlem günlüğe yazılır ve satırlar birbirine zincirlenir. "Kayıt ayarları > İşlem günlüğü ve yedek > Günlüğü
+    doğrula" veri tabanında program dışından yapılan bir değişikliği bulur.
+  - Program her gün ilk açılışta yedek alır (Kayıt ayarları'nda seçilen klasöre; varsayılan "veri\yedek_kayit").
+    Son 30 gün ve her ayın ilk yedeği 12 ay saklanır. Yedek klasörünün diski BitLocker'lı değilse yedek yazılmaz ve
+    yönetici uyarılır. Geri yükleme de aynı ekrandadır; o anki veri önce ayrıca saklanır.
+  - Yedekten dönme tatbikatı (yılda bir; ana sayfa hatırlatır): başka bir bilgisayarda boş bir program klasörünün
+    "veri" klasörüne yedek klasöründeki son "kayit_<tarih>.db" dosyasını "kayit.db", son "analiz_<tarih>.db" dosyasını
+    "faturalar.db" adıyla koyun; "ek\logo" ve "ek\sertifika" klasörlerini "veri" içine "logo" ve "sertifika" olarak, "belgeler"
+    klasörünü de "veri\belgeler" olarak kopyalayın. Programı açın (kayıt bölümü analiz veri tabanındaki ayarla kendiliğinden
+    açılır); öğrenci sayısını, son tahsilatı ve bir velinin cari bakiyesini asıl programla karşılaştırın. Tutuyorsa ana
+    sayfadaki hatırlatmada "Yaptım"a basın.
+  - Yedek klasörü verilerle aynı diskteyse program ana sayfada uyarır: disk ya da bilgisayar arızasında ikisi birlikte
+    kaybolur. Yedek klasörünü bu bilgisayara takılı, BitLocker'lı İKİNCİ bir diske ya da harici diske alın; bir kopyayı
+    binadan uzakta saklayın. Ağ klasörü (\\sunucu\paylaşım ya da ağ sürücüsü) yedek klasörü olarak SEÇİLEMEZ: program,
+    ağdaki klasörün kime ait ve şifreli olup olmadığını denetleyemediği için oraya yedek yazmaz. Yedeği ağ diskinde de saklamak
+    isterseniz yedek klasörünü oraya elle kopyalayın (kişisel veri içerir; yalnız şifreli ve yetkililere açık bir yere).
+
+
+Oturum güvenliği: program her açılışta kullanıcı adı ve şifre ister. Pencere kapatılıp yeniden açıldığında da
+(program arkada çalışmaya devam etse bile) şifre yeniden sorulur. Fare ve klavye 15 dakika kullanılmazsa program
+kendiliğinden kilitlenir; süre "Kayıt ayarları > Parametreler"den değiştirilir.
+
+Şifre unutulursa:
+  - Bir kullanıcının şifresini yönetici sıfırlar (Ayarlar > Kullanıcılar ve roller).
+  - Yönetici kendi şifresini unutursa: programın çalıştığı bilgisayarda "veri" klasörüne
+    "yonetici_sifre_sifirla.txt" adlı boş bir dosya koyup programı o bilgisayarda açın. Giriş ekranı
+    geçici bir şifre gösterir; onunla girince program yeni şifre ister. Dosya kendiliğinden silinir.
+Bu modül resmî defter değildir; resmî muhasebe kendi muhasebe programınızda (ör. Luca) tutulur.
+
+ÇIKIŞTAN SONRA: ŞİFRESİZ OKULİST ANALİZ (yalnız programın kurulu olduğu bilgisayarda)
+------------------------------------------------------------------------------------------
+Kayıt modülü açıkken çıkış yapıldığında ya da oturum süresi dolduğunda, programın KURULU OLDUĞU bilgisayarda program
+"Okulist Analiz" olarak (giriş şifresi konmamışsa şifresiz) açılır: fatura analizi ve bütçe sayfaları yalnız görüntülenir, değişiklik yapılamaz;
+öğrenci, veli, öğretmen, satış, muhasebe sayfaları ve Ayarlar görünmez. Sol menüdeki "Kullanıcı adıyla
+giriş" düğmesi kullanıcı adı ve şifre ekranını açar. Ağdan ya da telefondan bağlananlar her zaman kullanıcı adı ve şifreyle girer.
+
+Menü bölümleri (modüller açıkken): bulunduğunuz sayfanın bölümü açık, diğerleri kapalı gelir; kapalı bölümün başlığında kaç
+sayfa içerdiği yazar (▸ KAYIT · 2). Başlığa basınca bölüm açılır. Az sayfası olan rollerde (müdür yardımcısı, destek) bütün
+bölümler hep açıktır. Sık kullanılanlar listesi her kullanıcının kendisinindir.
+
+EXCEL / CSV DOSYASINDAN İÇE AKTARMA
+-----------------------------------
+Şu tabloların üstünde "Excel / CSV dosyasından içe aktar" bölümü vardır: Stok > Ürün kartları (ürün, beden, fiyat),
+Ders programı > Tanımlar (öğretmenler, dersler, sınıflar, derslikler), Ders programı > Ders atamaları ve
+Kayıt ayarları > Ücretler (sınıf bazında ilan edilen ücretler).
+1. "Şablonu indir" ile Excel şablonunu alın; sütun başlıklarını değiştirmeden doldurun (CSV de kabul edilir).
+2. Dosyayı seçin; program ilk satırları gösterir. "İçe aktar"a basın.
+İçe aktarma yeni kayıtları ekler, aynı adlı kaydı günceller; dosyada olmayan kaydı SİLMEZ. Boş bırakılan hücre mevcut değeri
+değiştirmez. Bir satır hatalıysa hiçbir satır yazılmaz ve hatalı satır numarasıyla bildirilir. Ücret şablonu, seçili şube ve
+dönemin bugünkü ücretleriyle dolu iner. Öğrenci ve sözleşmelerin içe aktarımı
+"Öğrenci ve sözleşme > Diğer" sekmesindedir.
+
+TELEFONDAN KULLANIM
+-------------------
+Telefon okulun Wi-Fi ağındayken sunucu adresi tarayıcıya yazılır (Sunucu_Baslat penceresinde yazan adres); aynı anda 30 kişiyle
+sınandı. Telefondan bağlanınca "Telefon görünümü" kendiliğinden açılır; sayfanın üstündeki anahtarla değiştirilir.
+- Ana sayfa: rolünüzün işleri büyük düğmelerle gelir (Tahsilat gir, Öğrenci kartı, Görüşme notu, Ürün satışı, Günlük takip)
+  ve altında öğrenci / veli arama kutusu bulunur.
+- Ürün satışı > Teslim ve iade: adetler + / − düğmeleriyle girilir.
+- Günlük takip ve ikame: öğretmeni gelmeyen her ders bir karttır; en uygun aday "… girsin" düğmesiyle tek dokunuşla atanır,
+  "Başka seçenek" altında başka öğretmen, boş geçti ve etüt vardır. "Bugünün programı" sekmesi bir öğretmenin ya da sınıfın
+  o günkü derslerini saat sırasıyla gösterir.
+- Tahsilat ve yokluk girişi telefonda olduğu gibi kullanılır.
+Ders programı hazırlama, puantaj, yeni kayıt / sözleşme ve raporlar geniş tablolar içerir; bunlar için bilgisayar kullanın.
+
+SORUMLULUK
+----------
+Programın ürettiği sözleşme, senet, makbuz, ayrılış ve iade hesabı, teslim fişi, ders programı, puantaj ve ek ders hesabı, mizan ve defter dökümleri ile kişisel veri dökümleri; kullanan kurumun girdiği bilgi ve ayarlara göre hazırlanan TASLAKLARDIR. Metinlerin ve hesapların yürürlükteki mevzuata ve kurumun sözleşmelerine uygunluğunu kurum kendi hukukçusuna ve mali müşavirine onaylatır. Programdaki mevzuat atıfları (madde numarası, oran, süre, saat sınırı) bilgi amaçlıdır; güncel metinle teyit edilmelidir. Program resmî defter, bordro ya da e-belge sistemi değildir. Verilerin doğruluğu, yedeklenmesi ve kişisel verilerin korunması kullanan kurumun (veri sorumlusunun) sorumluluğundadır.
+
+EĞİTİM BÖLÜMÜ: DERS PROGRAMI, İKAME VE PUANTAJ (modül açıkken)
+---------------------------------------------------------------
+Kimler kullanır: "Müdür yardımcısı" rolü (yalnız bu bölümü görür; öğrenci, veli, tutar ve ücret görmez) ve Yönetici.
+Muhasebe ve İzleyici görür ama değiştiremez. Ek ders saat ücretini yalnız Muhasebe ve Yönetici görür.
+
+1. Ders programı > Tanımlar: öğretmenler (maaş karşılığı + ücretli saat: öğretmen 20+20, yönetici 6+6, ders ücretli 0+20),
+   dersler, sınıflar, paylaşılan derslikler, zil saatleri. Öğretmenin tam adı yalnız bu bölümde tutulur; kimlik no yazılmaz.
+   Ayrılan öğretmen silinmez, çıkış tarihi yazılır.
+2. Kısıtlamalar: öğretmenin / sınıfın ders konulamayacak saatleri, günlük en çok saat, zümre ortak saati.
+3. Ders atamaları: ders + öğretmen + sınıf(lar) + haftalık saat + blok düzeni (2+2+1). Aynı anda yapılacak dersler
+   (seviye grupları) aynı "eşzamanlı grup kodu" ile bağlanır.
+4. Planlama: taslak açın > Kontrol Et > Otomatik Planla. Program çakışmasız yerleştirir; yerleşmeyen kart kalırsa süreyi
+   artırın ya da "Elle düzeltme"den taşıyın (program yalnız çakışmasız yerleri listeler). Kilitlediğiniz kart yeniden
+   planlamada yerinde kalır. Bitince Pazartesi başlangıçlı yayınlayın.
+   Kesin kurallar her zaman sağlanır (çakışma olmaz, kapalı saate ders konmaz, blok bölünmez, günlük sınır aşılmaz).
+   "Boşluk olmasın, dersler dengeli dağılsın" gibi istekler olabildiğince sağlanır.
+5. Yıl içinde değişiklik: "Programlar ve çıktılar"da yayındaki programın kopyasını taslak açın, düzenleyin, yeni tarihle
+   yayınlayın. Eski haftaların puantajı eski programa göre kalır.
+6. Günlük takip ve ikame: gelmeyen öğretmenin yokluğunu girin (günlük ya da saatlik; yalnız TÜRÜ yazılır, teşhis yazılmaz).
+   Boş kalan derse program aday önerir: o saatte boş ve okulda olan, sınıfı tanıyan, aynı branştan, bu ay az ikameye
+   giren öğretmen üstte. Seçip kaydedin; günlük ikame çizelgesini (imza sütunlu) yazdırın.
+7. Puantaj: saatler programdan, yokluktan ve ikameden kendiliğinden gelir. Haftalık ek ders = o hafta girilen saat − maaş
+   karşılığı saat. Ay sınırındaki (kırık) haftanın ek dersi, girilen saat oranında iki aya bölünür. Excel ve imza
+   sütunlu yazdırma vardır. Kurallar (hangi izin türünde ders düşülür, ikameye ek ders yazılır mı) Yönetici tarafından
+   "Puantaj ve ders saatleri > Kurallar"dan değiştirilir. Varsayılan: raporlu ve ücretsiz izinde düşülür; ikameye ek ders yazılır.
+8. Kadro ve bordro karşılaştırması: branş bazında ders yükü / kapasite; beyannamedeki ek ödeme ile programın hesabı.
+Saat sınırları (20+20, 6+6, 40) Özel Öğretim Kurumları Yönetmeliği'nden alınmıştır; güncel metinle teyit edin.
+
+ÜRÜN SATIŞI VE STOK (okul kıyafeti, kırtasiye, kitap vb.; modül açıkken)
+-------------------------------------------------------------------------
+Akış: önce teslim, sonra tahsilat.
+1. Stok > Ürün kartları: her beden ayrı satır; satış fiyatı KDV dahil; KDV boşsa %10 (Stok > Ayarlar'dan değişir).
+2. Stok > Sayım ve açılış: eldeki ürünleri bir kez sayıp birim maliyetiyle girin (açılış stoğu).
+3. Stok > Faturadan giriş: yüklenen alış faturasının satırlarını ürünle eşleştirip stoğa alın. Program eşleşmeyi
+   hatırlar; aynı satıcının aynı adlı satırı sonraki faturada tek tıkla alınır.
+4. Ürün satışı > Teslim ("Destek hizmetleri" rolü): öğrenciyi seçin, adetleri yazın, "Teslim et". Stok düşer, velinin
+   hesabına borç yazılır, teslim fişi çıkar. Fiyat bu ekranda değiştirilemez; stok yetmezse teslim yapılamaz.
+5. Ürün satışı > Ödeme bekleyenler (Muhasebe): veli gelince satırı seçip "Tahsil et ve kapat". 1 gün ödenmeyen teslim ana sayfada uyarı verir.
+6. İade / beden değişimi: Teslimler ve iade'den iade alın (ürün stoğa döner), yenisini Teslim'den verin. Ödenmiş
+   satışta parayı Muhasebe "geri öde" ile öder. Yanlış teslimi Muhasebe iptal eder.
+7. Kesilecek faturalar: program fatura kesmez; teslim tarihli listeyi e-Arşiv sisteminize girip fatura numarasını
+   işlersiniz.
+Maliyet yöntemi (ağırlıklı ortalama ya da FIFO) Stok > Ayarlar'dan seçilir; dönem başında seçip değiştirmemeniz önerilir.
+Hesap kodları (153, 600, 621, 391, 610, 197, 397) öneridir; mali müşavirinizle teyit edin.

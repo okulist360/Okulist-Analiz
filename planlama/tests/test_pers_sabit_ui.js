@@ -22,15 +22,25 @@ setTimeout(() => {
   ok(h2.textContent === 'Ad soyad' && h1.textContent === '#', 'ilk iki sütun: # (S. No) ve Ad soyad');
   ok([h1, h2, r1, r2, tot].every((e) => cs(e, 'position') === 'sticky'), 'başlık, satır ve toplam satırında iki sütun da sticky');
   ok(cs(r1, 'left') === '0px' || cs(r1, 'left') === '0', 'birinci sütun left 0: ' + cs(r1, 'left'));
-  const bitisik = (n) => ['width', 'min-width', 'max-width'].every((p) => cs(r1, p) === n && cs(h1, p) === n) && cs(r2, 'left') === n && cs(h2, 'left') === n && cs(tot, 'left') === n;
-  ok(bitisik('56px'), `ikinci sütunun left değeri birinci sütunun genişliğine eşit: left ${cs(r2, 'left')} = genişlik ${cs(r1, 'width')}`);
-  ok(cs(t, '--pc1') === '56px', 'varsayılan --pc1 56px');
+  // ikinci sütunun yeri ekranda ölçülür (sbtSabitle → --c2); jsdom yerleşim yapmaz, ölçüler burada verilir ve işlev gerçekten çalıştırılır
+  const olc = (g) => {
+    w.document.querySelectorAll('#tblpers thead th').forEach((h) => {
+      const en = h === h1 || h.parentElement.children[0] === h ? g : 100;
+      Object.defineProperty(h, 'offsetWidth', { value: en, configurable: true }); h.getBoundingClientRect = () => ({ width: en, height: 20, left: 0, top: 0, right: en, bottom: 20 });
+    });
+    t.tHead.getBoundingClientRect = () => ({ width: 1000, height: 40, left: 0, top: 0, right: 1000, bottom: 40 });
+    w.__tw = t.closest('.sbt'); ev('sbtSabitle(__tw)');
+  };
+  const yer = (e) => cs(e, 'left').replace('var(--c2)', cs(t, '--c2'));
+  const bitisik = (n) => ['width', 'min-width', 'max-width'].every((p) => cs(r1, p) === n && cs(h1, p) === n) && cs(t, '--c2') === n && [r2, h2, tot].every((e) => yer(e) === n);
+  olc(84);
+  ok(bitisik('84px'), `ikinci sütunun left değeri birinci sütunun genişliğine eşit: left ${yer(r2)} = genişlik ${cs(r1, 'width')}`);
+  ok(cs(t, '--pc1') === '84px', 'varsayılan --pc1 84px');
   ok(+cs(h2, 'z-index') > +cs(r2, 'z-index') && +cs(h2, 'z-index') > 2, `sabit başlık hücresi dikey kaydırmada üstte (z ${cs(h2, 'z-index')} > ${cs(r2, 'z-index')}; başlık satırı 2)`);
   ok(cs(r2, 'background-color') !== '' && cs(r2, 'background-color') !== 'transparent' && cs(r2, 'background-color') !== 'rgba(0, 0, 0, 0)', 'sabit hücre opak: ' + cs(r2, 'background-color'));
   // ekranda gerçek genişlik: birinci sütun 50 px ölçülürse ikinci sütun 50 px'ten başlar
-  h1.getBoundingClientRect = () => ({ width: 50, height: 20, left: 0, top: 0, right: 50, bottom: 20 });
-  ev('RENDER.personel()');
-  ok(cs(t, '--pc1') === '50px' && bitisik('50px'), `ölçülen genişlik yazılır; ikinci sütun yine bitişik: left ${cs(r2, 'left')} = genişlik ${cs(r1, 'width')}`);
+  olc(50); ev('RENDER.personel()'); ev('sbtSabitle(__tw)');
+  ok(cs(t, '--pc1') === '50px' && bitisik('50px'), `ölçülen genişlik yazılır; ikinci sütun yine bitişik: left ${yer(r2)} = genişlik ${cs(r1, 'width')}`);
   // satır uyarı renkleri sabit hücrelerde de görünür (!important)
   const tr = r2.parentElement; tr.classList.add('sev-uyari');
   ok(cs(r2, 'background-color') === cs(tr.children[5], 'background-color'), 'sarı uyarı satırında sabit hücre de sarı: ' + cs(r2, 'background-color'));

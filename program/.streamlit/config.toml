@@ -2,14 +2,22 @@
 headless = true
 port = 8765
 address = "localhost"
-maxUploadSize = 500        # MB; güvenlik incelemesi 24.11.2026 (önce 2000: tek yükleme sunucu belleğini doldurabiliyordu)
-# Güvenlik incelemesi (26.11.2026): yalnız bu adlarla bağlanılır – açılan bir web sitesi tarayıcı üzerinden (DNS rebinding) programa
+maxUploadSize = 500        # MB; 24.11.2026 (önce 2000: tek yükleme sunucu belleğini doldurabiliyordu)
+enableStaticServing = true
+# 26.11.2026: yalnız bu adlarla bağlanılır – açılan bir web sitesi tarayıcı üzerinden (DNS rebinding) programa
 # ulaşamasın. Ağ kipinde (Sunucu_Baslat) bilgisayarın adı ve ağ adresleri pencere.py'de eklenir.
 allowedHosts = ["localhost", "127.0.0.1"]
 
-# Mimari incelemesi (24.11.2026): dosya izleme kapalı – program çalışırken güncelleme kopyalanırsa açık oturumlar yarı eski yarı
+# 24.11.2026: dosya izleme kapalı – program çalışırken güncelleme kopyalanırsa açık oturumlar yarı eski yarı
 # yeni kodla çalışmasın; yeni sürüm program yeniden başlatılınca devreye girer.
 fileWatcherType = "none"
+
+# İlk açılış hızı (V.1.2): Streamlit'in “magic” ön işlemi (tek başına duran ifadeyi ekrana yazma) app.py'de hiç kullanılmıyor, ama açılışta
+# bütün dosyayı tarıyordu (1,2 sn). acilis_hizi_testler.py app.py'de böyle bir ifade olmadığını denetler.
+[runner]
+magicEnabled = false
+# Çok kullanıcı (24.12.2026): her tıklamadan sonraki tam bellek temizliği kapalı; program kendisi aralıklı yapar (arayuz.bellek_temizligi).
+postScriptGC = false
 
 [browser]
 gatherUsageStats = false

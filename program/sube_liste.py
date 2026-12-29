@@ -31,7 +31,7 @@ EN_COK_SATIR = 20000
 BASLIK_ARAMA = 20            # başlık ilk satırda değilse ilk bu kadar satırda aranır (muhasebe programı dökümlerinde üstte başlık satırları)
 AD_ORANI = 0.5               # listedeki firma adının anlamlı kelimelerinin YARIDAN FAZLASI faturadaki unvanda geçmeli (“Hayali Temizlik” ≠ “Hayali Kırtasiye”)
 ONERI_EN_AZ = 2              # firma kuralı önerisi için firmanın listede en az bu kadar faturası olmalı
-# yalnız şirket türü ekleri yok sayılır; sektör kelimeleri (gıda, inşaat, turizm, hizmetleri…) firmayı ayırır (bağımsız sınama 09.12.2026:
+# yalnız şirket türü ekleri yok sayılır; sektör kelimeleri (gıda, inşaat, turizm, hizmetleri…) firmayı ayırır (09.12.2026:
 # “Kurmaca Gıda” “KURMACA KIRTASİYE …” ile tutuyordu)
 _ONEMSIZ = {"ltd", "sti", "ltdsti", "as", "a", "s", "ve", "tic", "san", "limited", "sirketi", "sirket", "anonim", "ticaret", "sanayi"}
 
@@ -177,6 +177,10 @@ def cozumle(con, vkn, sube, tablo, satir_no=None):
                 sonuc["sorun"].append((satir_no[i], fno, firma or unvan, f"“{birim}” şubesinin listesinde de yazılı; o liste yanlışsa "
                                                                           f"önce “{birim}” listesini geri alın"))
             continue
+        if birim != sube and vt.kapali_ayin_faturalari(con, [u], sube):
+            acilmaz = vt.hic_kapatilmamis(min(vt.kapali_ayin_faturalari(con, [u], sube).values()))
+            sonuc["sorun"].append((satir_no[i], fno, firma or unvan, "faturanın ayı kapalı; şubesi değişmez" + ("" if acilmaz else " (önce Yönetici ayın kilidini açar)")))
+            continue
         sonuc["yazilacak"].append((u, fno, unvan, birim, kaynak))
         if birim != sube and kaynak in (vt.KAYNAK_METIN, vt.KAYNAK_FIRMA, vt.KAYNAK_GECMIS, vt.KAYNAK_TEK):
             sonuc["celisen"].append((fno, unvan, birim, kaynak))
@@ -219,7 +223,7 @@ def listeler(con, vkn):
 
 
 def liste_geri_al(con, vkn, sube):
-    """Bir şubenin listesinden verilmiş şubeleri geri alır (bağımsız sınama 09.12.2026: yanlış şube seçilerek yüklenen liste düzeltilemiyordu):
+    """Bir şubenin listesinden verilmiş şubeleri geri alır (09.12.2026: yanlış şube seçilerek yüklenen liste düzeltilemiyordu):
     o faturalar “şubesi belirsiz” yapılır ve kurum “Şubelere ayır”daki gibi yeniden ayrılır (metin, firma kuralı, firmanın geçmişi; dosyalar
     yeniden okunmaz, saklı kurum metni kullanılır). Firma kuralları ve elle atamalar değişmez. Dönen: (geri alınan, sonra hâlâ belirsiz)."""
     vt = sb._vt()
@@ -230,6 +234,7 @@ def liste_geri_al(con, vkn, sube):
                                     [vkn, vt.KAYNAK_LISTE, sube])]
     if not uu:
         return 0, 0
+    vt.kapali_ay_denetle(con, uu, "şube listesini geri alma", birim=belirsiz)
     if con.in_transaction:
         con.commit()
     con.execute("BEGIN IMMEDIATE")
@@ -284,6 +289,8 @@ def firma_kurallarini_yaz(con, vkn, secilen):
                         [vkn, s, sube])
             for (u,) in con.execute("SELECT uuid FROM faturalar WHERE alici_vkn = ? AND satici_vkn = ? AND birim_kaynak IN (?, ?)",
                                     [vkn, s, vt.KAYNAK_BELIRSIZ, vt.KAYNAK_GECMIS]).fetchall():
+                if vt.kapali_ayin_faturalari(con, [u], sube):
+                    continue                            # kapalı ayın faturası bugünkü şubesinde kalır
                 con.execute("UPDATE faturalar SET birim = ?, birim_kaynak = ? WHERE uuid = ?", [sube, vt.KAYNAK_FIRMA, u])
                 con.execute("UPDATE satirlar SET birim = ? WHERE fatura_uuid = ?", [sube, u])
                 ek += 1
@@ -302,6 +309,8 @@ def sablon():
 
     import pandas as pd
     tampon = io.BytesIO()
-    pd.DataFrame([["ABC2025000000123", "Örnek Kırtasiye Ltd. Şti.", ""], ["XYZ2025000004567", "Örnek Temizlik A.Ş.", "1234567890"]],
-                 columns=list(SUTUNLAR)).to_excel(tampon, index=False, sheet_name="Şube listesi")
+    with pd.ExcelWriter(tampon, engine="openpyxl") as yazici:
+        pd.DataFrame([["ABC2025000000123", "Örnek Kırtasiye Ltd. Şti.", ""], ["XYZ2025000004567", "Örnek Temizlik A.Ş.", "1234567890"]],
+                     columns=list(SUTUNLAR)).to_excel(yazici, index=False, sheet_name="Şube listesi")
+        yazici.book.properties.creator = "Okulist"
     return tampon.getvalue()

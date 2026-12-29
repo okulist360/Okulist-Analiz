@@ -1,4 +1,4 @@
-"""Yayın öncesi inceleme (28.11.2026) – fatura yükleme sağlamlığı testleri: bozuk / şifreli / yarım ZIP, geçersiz fatura tarihi,
+"""28.11.2026 – fatura yükleme sağlamlığı testleri: bozuk / şifreli / yarım ZIP, geçersiz fatura tarihi,
 yarıda kesilmiş XML, ekteki hayali fatura, tutar denetimi, kalemsiz fatura, artı-eksi kalem dağıtımı, tevkifat tutarı,
 yüklemede internete çıkılmaması. Geçici veri klasöründe, hayali (bilgisayarda üretilmiş) faturalarla çalışır.
 Çalıştırma (program klasöründen): .venv\\Scripts\\python.exe saglamlik_testler.py"""

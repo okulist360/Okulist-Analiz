@@ -1,6 +1,6 @@
 // V.1.1.7 – B1: aynı çalışma iki sekmede: başka sekme yazdıysa üstüne yazılmaz, kullanıcıya sorulur; tek sekmede davranış aynı.
-// B3: “280.000 TL”, “₺190.000”, boşluklu rakam; yapıştırma sonunda alınan / alınamayan hücre sayısı; alınamayan hücre yenilemede de belli.
-// B2: Nakit Akışı / Sonuç / Özet yatay sayfada; giriş ekranlarında üstteki Yazdır görünmez. Veriler HAYALİDİR.
+// “280.000 TL”, “₺190.000”, boşluklu rakam; yapıştırma sonunda alınan / alınamayan hücre sayısı; alınamayan hücre yenilemede de belli.
+// Nakit Akışı / Sonuç / Özet yatay sayfada; giriş ekranlarında üstteki Yazdır görünmez. Veriler HAYALİDİR.
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'Kayit_Ucreti_Planlama.html'), 'utf8');

@@ -193,7 +193,7 @@ def _donustur(sablon, fatura):
 
 def _sablonu_uygula(sablon, fatura):
     """Şablon faturayla dışarıdan gelir; sonsuz döngüye giren şablon programı (herkesin oturumunu) kilitlemesin diye ayrı süreçte ve süre
-    sınırıyla uygulanır (S6). Ayrı süreç yalnız bu dosyayı çalıştırır, veritabanına dokunmaz."""
+    sınırıyla uygulanır . Ayrı süreç yalnız bu dosyayı çalıştırır, veritabanına dokunmaz."""
     sablon = sablon if isinstance(sablon, bytes) else str(sablon).encode("utf-8")
     try:
         s = subprocess.run([sys.executable, "-E", "-s", str(Path(__file__).resolve()), "--donustur"], timeout=SABLON_SURESI, capture_output=True,
@@ -344,7 +344,7 @@ def sade_gorunum(con, uuid):
     if b is None:
         return "<p>Fatura bulunamadı.</p>"
     no, tarih, firma, vkn, alici, tip, senaryo, para, kh, kdv, kd, od = b
-    tip, senaryo, para = _TIPLER.get(tip, tip), _SENARYOLAR.get(senaryo, senaryo), _PARALAR.get(para, para)          # R-57: ham kod yerine okunur ad
+    tip, senaryo, para = _TIPLER.get(tip, tip), _SENARYOLAR.get(senaryo, senaryo), _PARALAR.get(para, para)          # ham kod yerine okunur ad
     tarih = f"{tarih[8:10]}.{tarih[5:7]}.{tarih[:4]}" if tarih and re.match(r"\d{4}-\d\d-\d\d", tarih) else tarih
     e = lambda x: html.escape(str(x if x is not None else ""))
     s = lambda v: "" if v is None else f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")

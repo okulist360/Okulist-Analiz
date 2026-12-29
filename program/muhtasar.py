@@ -25,6 +25,8 @@ from pathlib import Path
 import pandas as pd
 import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalarına gerek kalmasın)
 
+import veritabani as vt
+
 GRUPLAR = ["Eğitim", "İdari", "Destek"]
 ON_VERI, KESIN = "on", "kesin"
 DURUM_ADI = {ON_VERI: "Ön veri (taslak)", KESIN: "Kesin (verilen beyanname)"}
@@ -118,7 +120,7 @@ def _sayi_coz(metin):
 
 
 def _f(e, yol):
-    """Sayı alanı; alan yok / boşsa 0. Okunamayan tutar SESSİZCE 0 sayılmaz (inceleme 28.11.2026: virgüllü tutarlar 0 okunuyor,
+    """Sayı alanı; alan yok / boşsa 0. Okunamayan tutar SESSİZCE 0 sayılmaz (28.11.2026: virgüllü tutarlar 0 okunuyor,
     personel gideri eksik çıkıyordu): dosya reddedilir."""
     v = e.findtext(yol)
     if v is None or not v.strip():
@@ -283,7 +285,7 @@ def oneri_tablosu():
 
 def dosya_etiketi(yil, ay):
     """Beyannamenin kayıtta görünen adı. Yüklenen dosyanın ADI SAKLANMAZ: mali müşavirin verdiği ad TC kimlik no ya da kişi adı
-    içerebilir (inceleme 28.11.2026). Yalnız dönem + beyanname türü yazılır."""
+    içerebilir (28.11.2026). Yalnız dönem + beyanname türü yazılır."""
     return f"{int(yil):04d}-{int(ay):02d} MUHSGK"
 
 
@@ -364,7 +366,7 @@ def denetle(b):
     sonuc.append(("Gelir vergisi kesintisi (011 + 012)", gv, sum(c["gv_kesinti"] for c in b["calisanlar"])))
     sonuc.append(("Damga vergisi", b["damga"], sum(c["dv_kesinti"] for c in b["calisanlar"])))
     sonuc = [(a, x, y, abs(x - y) < 0.05) for a, x, y in sonuc]
-    # Kaba sağlama (inceleme 28.11.2026): çalışan kayıtlarındaki ücret + ek ödeme (prime esas kazanç) beyannamenin brüt ücretini
+    # Kaba sağlama (28.11.2026): çalışan kayıtlarındaki ücret + ek ödeme (prime esas kazanç) beyannamenin brüt ücretini
     # (011 + 012) aşamaz; SGK'dan istisna ödemeler ve tavan nedeniyle bir miktar altında kalabilir. Çok farklıysa tutarlar yanlış
     # okunmuş ya da dosya eksik olabilir.
     brut = sum(m["gayrisafi"] for m in b["matrah"] if m["kod"] in ("011", "012"))
@@ -447,9 +449,16 @@ def sgk_tavan_katlari(con):
 
 def sgk_tavan_yaz(con, katlar):
     """{yıl: kat} – mevzuattakiyle aynı (ya da boş) kat saklanmaz. Commit etmez."""
+    once = {y: sgk_tavan_kati(y) for y in map(int, katlar)} | sgk_tavan_katlari(con)
     con.execute("DELETE FROM ayar WHERE anahtar LIKE ?", [SGK_TAVAN_AYAR + "%"])
     con.executemany("INSERT INTO ayar (anahtar, deger) VALUES (?, ?)",
                     [(f"{SGK_TAVAN_AYAR}{int(y)}", str(float(k))) for y, k in katlar.items() if k and float(k) > 0 and float(k) != sgk_tavan_kati(y)])
+    sonra = sgk_tavan_katlari(con)
+    import veritabani as vt
+    yaz = lambda v: f"{v:g}".replace(".", ",") + " kat"          # noqa: E731
+    for y in sorted(once):
+        if once[y] != sonra.get(y, sgk_tavan_kati(y)):
+            vt.gunluk(con, "SGK tavanı", str(y), yaz(once[y]), yaz(sonra.get(y, sgk_tavan_kati(y))), commit=False)
 
 
 def eksik_parametre_yillari(con):
@@ -545,13 +554,21 @@ def kisi_sube_yaz(con, secimler):
     """secimler: {anahtar: şube | None}. None / boş ya da işyerinin şubesiyle aynı seçim atamayı kaldırır (kişi işyerinin şubesini
     izler); farklı şube saklanır ve sonraki her beyannamede aynı kişiye kendiliğinden uygulanır. Listede olmayan kişilere dokunulmaz.
     Dönen: değişen çalışan satırı sayısı."""
-    varsayilan = {r["anahtar"]: r["varsayilan"] for r in kisi_listesi(con).to_dict("records")}
+    kisiler = {r["anahtar"]: r for r in kisi_listesi(con).to_dict("records")}
+    varsayilan = {a: r["varsayilan"] for a, r in kisiler.items()}
+    once = kisi_sube_esleme(con)
     for anahtar, birim in secimler.items():
         birim = (birim or "").strip() if isinstance(birim, str) else None
         if not birim or birim == varsayilan.get(anahtar):
             con.execute("DELETE FROM kisi_sube WHERE anahtar = ?", [anahtar])
         else:
             con.execute("INSERT OR REPLACE INTO kisi_sube (anahtar, birim) VALUES (?, ?)", [anahtar, birim])
+    sonra = kisi_sube_esleme(con)
+    import veritabani as vt
+    for anahtar in secimler:            # günlükte kısaltılmış ad (programda saklanan hâli)
+        if once.get(anahtar) != sonra.get(anahtar):
+            isyeri = varsayilan.get(anahtar) or "işyerinin şubesi"
+            vt.gunluk(con, "Personelin şubesi", (kisiler.get(anahtar) or {}).get("ad") or "kişi", once.get(anahtar) or isyeri, sonra.get(anahtar) or isyeri, commit=False)
     return birimleri_uygula(con)
 
 
@@ -710,9 +727,12 @@ def ice_aktar(con, b, durum, isyeri_birim, kira_birimi=None):
         raise BeyannameHatasi(f"{b['ay']:02d}/{b['yil']} için kesin beyanname zaten yüklü; ön veri onun yerine geçemez.")
     onceki_toplam = None
     if onceki:
+        _kapali_denetle(con, onceki[0], "yeniden yüklenmez", isyeri_birim.values(), kira_birimi)
         onceki_toplam = float(con.execute("SELECT SUM(ucret + ikramiye) FROM muhtasar_calisan WHERE muhtasar_id = ?",
                                           [onceki[0]]).fetchone()[0] or 0.0)
-        sil(con, onceki[0], commit=False)
+        _sil_islem(con, onceki[0], commit=False)          # yerine yazma: silme olarak değil, aşağıdaki satırla günlüğe girer
+        vt.gunluk(con, "Beyannamenin yerine yenisi yüklendi", f"{b['ay']:02d}/{b['yil']} · " + ", ".join(sorted(set(isyeri_birim.values()))),
+                  DURUM_ADI[onceki[1]], DURUM_ADI[durum], commit=False)          # V.1.2: tutar ve kişi bilgisi yazılmaz
     for i, birim in isyeri_birim.items():
         con.execute("INSERT OR REPLACE INTO isyeri_sube (isyeri, birim) VALUES (?, ?)", [i, birim])
     ozet = {"matrah": b["matrah"], "damga": b["damga"], "kisi_sayisi": b["kisi_sayisi"], "isyerleri": b["isyerleri"]}
@@ -730,7 +750,24 @@ def ice_aktar(con, b, durum, isyeri_birim, kira_birimi=None):
     con.executemany("INSERT INTO muhtasar_odeme (muhtasar_id, kod, gayrisafi, kesinti, tarih) VALUES (?, ?, ?, ?, ?)",
                     [[mid, o["kod"], o["gayrisafi"], o["kesinti"], o["tarih"]] for o in b["odemeler"]])
     con.commit()
+    a = f"{int(b['yil']):04d}-{int(b['ay']):02d}"
+    kb = vt.kapali_butce()
+    if kb and vt.ay_kapali(set(isyeri_birim.values()), a):          # ay kapandıktan sonra ilk kez yüklendi: personel gideri bundan sonra oynamaz
+        kb.personel_tamamla(con, a)
     return {"id": mid, "onceki": onceki_toplam, "yerine": bool(onceki)}
+
+
+def _kapali_denetle(con, muhtasar_id, ne, *yeni):
+    """Kapalı ayın yüklü beyannamesi değişmez (V.1.2): bağlı şubelerden birinde beyannamenin ayı kapalıysa BeyannameHatasi. Ay kapandıktan sonra
+    İLK kez yüklenen beyanname alınır. Ay kapanışı olmayan üründe (düzey 0–2) serbesttir."""
+    yil, ay, kira = con.execute("SELECT yil, ay, kira_birimi FROM muhtasar WHERE id = ?", [muhtasar_id]).fetchone()
+    birimler = {kira, *(b for b, in con.execute("SELECT DISTINCT birim FROM muhtasar_calisan WHERE muhtasar_id = ?", [muhtasar_id]))}
+    for y in yeni:
+        birimler |= {y} if y is None or isinstance(y, str) else set(y)
+    a = f"{int(yil):04d}-{int(ay):02d}"
+    if vt.ay_kapali(birimler - {None}, a):
+        raise BeyannameHatasi(f"{a[5:7]}/{a[:4]} ayı kapalı: bu ayın beyannamesi {ne}, kapanmış ayın kira ve personel gideri değişirdi."
+                              + ("" if vt.hic_kapatilmamis(a) else " Önce ayı açın (Yönetici, ay kapanışından)."))
 
 
 def sil(con, muhtasar_id, commit=True):
@@ -867,6 +904,21 @@ def _beyan_aylari(con, birim):
     return sonuc
 
 
+def _kurum_beyan_aylari(con, birim, kardesler):
+    """Birimin bağlı olduğu kurumun beyannamesi yüklü ayları {ay: durum}; birimde çalışan kalmamış olsa da – kurum, şirketin öbür bütçe birimlerinden
+    ya da beyannamedeki işyerinin şubesinden bilinir."""
+    sonuc = {}
+    for b in kardesler:
+        for a, d in _beyan_aylari(con, b).items():
+            sonuc[a] = KESIN if d == KESIN and sonuc.get(a, KESIN) == KESIN else ON_VERI
+    for yil, ay, durum in con.execute(
+            "SELECT yil, ay, durum FROM muhtasar WHERE vkn IN (SELECT DISTINCT m.vkn FROM muhtasar m JOIN muhtasar_calisan c ON c.muhtasar_id = m.id "
+            "JOIN isyeri_sube i ON i.isyeri = c.isyeri WHERE i.birim = ?)", [birim]):
+        a = f"{int(yil):04d}-{int(ay):02d}"
+        sonuc[a] = KESIN if durum == KESIN and sonuc.get(a, KESIN) == KESIN else ON_VERI
+    return sonuc
+
+
 def kira_odemeleri(con, birimler=None):
     """041 (ve kira sınıfındaki) ödemeler: [ay, birim, gayrisafi, kesinti, tarih] – ödenen kişinin bilgisi yok."""
     kodlar = odeme_kodlari(con)
@@ -900,31 +952,105 @@ def ek_gider_sil(con, ek_id):
     con.commit()
 
 
-def aylik_maliyet(con, birim, aylar, plan_aylik=None):
+# İşlem günlüğü (V.1.2): personel gerçekleşenini değiştiren elle işlemler – kim, ne zaman, önceki → yeni, tutar. Ödemenin serbest açıklaması
+# günlüğe yazılmaz (kişi adı içerebilir; günlük silinmez).
+def _ek_yazi(con, ek_id):
+    r = con.execute("SELECT birim, ay, tutar FROM personel_ek WHERE id = ?", [ek_id]).fetchone()
+    return (None, None) if not r else (f"{r[0]} · {r[1][5:7]}/{r[1][:4]}", f"{tl2(r[2])} TL")
+
+
+def _beyanname_yazi(con, muhtasar_id):
+    r = con.execute("SELECT unvan, ay, yil, durum FROM muhtasar WHERE id = ?", [muhtasar_id]).fetchone()
+    if not r:
+        return None, None
+    n, t = con.execute("SELECT COUNT(*), COALESCE(SUM(COALESCE(ucret, 0) + COALESCE(ikramiye, 0)), 0) FROM muhtasar_calisan WHERE muhtasar_id = ?", [muhtasar_id]).fetchone()
+    return f"{r[0]} · {int(r[1]):02d}/{r[2]}", f"{DURUM_ADI.get(r[3], r[3])} · {n} kişi · ücret + ikramiye {tl2(t)} TL"
+
+
+def tl2(v):
+    return f"{float(v or 0):,.2f}".replace(",", "|").replace(".", ",").replace("|", ".")
+
+
+_sil_islem = sil
+
+
+def sil(con, muhtasar_id, commit=True):
+    """Beyannameyi siler; işlem günlüğüne yazılır. Kapalı ayın beyannamesi silinmez (BeyannameHatasi)."""
+    _kapali_denetle(con, muhtasar_id, "silinmez")
+    hedef, onceki = _beyanname_yazi(con, muhtasar_id)
+    _sil_islem(con, muhtasar_id, commit)
+    if hedef:
+        vt.gunluk(con, "Beyanname silindi", hedef, onceki, None, commit=commit)
+
+
+ek_gider_ekle = vt.gunluklu(ek_gider_ekle, "Beyannamede görünmeyen ödeme eklendi", lambda con, birim, ay, tutar, aciklama: (
+    f"{birim} · {ay[5:7]}/{ay[:4]}", None, f"{tl2(tutar)} TL"))
+ek_gider_sil = vt.gunluklu(ek_gider_sil, "Beyannamede görünmeyen ödeme silindi", lambda con, ek_id: (*_ek_yazi(con, ek_id), None))
+
+
+def _sube_paylari(con, birim, ek, kardes_donmus):
+    """{hizmet ayı: birimin beyannamelerden gelen maliyeti (TL, 2 hane)}. Yuvarlanan, kurumun (vergi numarasının) ay toplamıdır; kalan kuruş en büyük paylı
+    şubeye verilir – kişi başka şubeye taşınınca kurum toplamı değişmez. kardes_donmus: {birim: {kapalı ay: [tutar, kişi, kaynak]}},
+    birimin kendisi dahil: kapalı ayın saklı toplamı yalnız yuvarlamayla farklıysa (şubeler ayrı yuvarlanmışsa) toplam odur."""
+    df = _satir_maliyetleri(con)
+    if df.empty:
+        return {}
+    vkn = dict(con.execute("SELECT id, vkn FROM muhtasar"))
+    df = df.assign(_v=df["muhtasar_id"].map(vkn))
+    df = df[df["_v"].isin(set(df.loc[df["birim"] == birim, "_v"]))]
+    if df.empty:
+        return {}
+    sonuc = {}
+    tek = df["_v"].nunique() == 1
+    for (_, ay), p in df.groupby(["_v", "hizmet"]):
+        ham = p.groupby("birim")["maliyet"].sum()
+        pay = {b: round(float(t), 2) for b, t in ham.items()}
+        toplam = round(float(p["maliyet"].sum()), 2)
+        sakli = [(b, x[ay][0] or 0) for b, x in kardes_donmus.items() if ay in x]
+        if tek and sakli and set(pay) <= set(kardes_donmus):
+            t = round(sum(t for _, t in sakli) - sum(float(ek.loc[(ek["birim"] == b) & (ek["ay"] == ay), "tutar"].sum()) for b, _ in sakli), 2) if not ek.empty else round(sum(t for _, t in sakli), 2)
+            if abs(t - toplam) <= 0.005 * max(len(kardes_donmus), 2) + 1e-6:
+                toplam = t
+        en_buyuk = max(sorted(pay), key=lambda b: float(ham[b]))
+        pay[en_buyuk] = round(pay[en_buyuk] + toplam - sum(pay.values()), 2)
+        sonuc[ay] = round(sonuc.get(ay, 0.0) + pay.get(birim, 0.0), 2)
+    return sonuc
+
+
+def aylik_maliyet(con, birim, aylar, plan_aylik=None, donmus=None, kardes_donmus=None, ayri_yuvarla=False):
     """Bir kurumun ayları için personel maliyeti: [{ay, tutar, kisi, kaynak (kesin / on / tahmini / yok)}].
 
     Beyannamesi olmayan ay, beyannamesi olan son aydan tahmin edilir: son ayın DÜZENLİ maliyeti × (plan[ay] ÷ plan[son ay])
     – plandaki Ocak / Temmuz artışları böylece yansır; plan yoksa son ay aynen. Son yüklenen aydan önceki boş aylar 'yok'.
-    Elle girilen ek ödemeler (personel_ek) gerçekleşene eklenir.
+    Elle girilen ek ödemeler (personel_ek) gerçekleşene eklenir; şubenin bütün çalışanı başka şubeye taşınmışsa da, kurumun beyannamesi yüklü ayda
+    o şubede kalır (V.1.2, AJ3) – kurum toplamı değişmez.
 
     Gözden geçirme 06.12.2026:
     - Bir ay yalnız KENDİ beyannamesi yüklüyse gerçekleşmiş sayılır. Sonraki beyannamede geriye dönük bildirilen tek satır (fark, ek
       ödeme) beyannamesi yüklenmemiş ayı “kesin” ve neredeyse maliyetsiz gösteriyordu; o satır, ayın beyannamesi yüklenince aya eklenir.
     - Tahmin tabanı düzenli maliyettir: tazminat (kıdem / ihbar) ve o ay işten ayrılan kişi (kurumdaki bütün satırlarında çıkış tarihi
       olan; aynı ay çıkıp yeniden giren – emeklilik geçişi – ayrılmış sayılmaz) sonraki aylara taşınmaz.
-    - Kişi sayısı tekildir (iki grupta / iki satırda kaydı olan kişi bir kez)."""
+    - Kişi sayısı tekildir (iki grupta / iki satırda kaydı olan kişi bir kez).
+    Kapalı ay (V.1.2): tutar ve kişi sayısı ay kapanırken yazılandır (donmus: {ay: [tutar, kişi, kaynak]}; None: kapali_butce'den). Sonradan
+    değişen kişi – şube ataması, oran, ek ödeme ya da geriye dönük satırın farkı beyannamesi yüklü ilk açık aya eklenir ("duzeltme": [(ay, TL)])."""
     df = _satir_maliyetleri(con, [birim])
     ek = ek_giderler(con, [birim])
     beyan = _beyan_aylari(con, birim)
-    sonuc, son = [], None
+    kb = vt.kapali_butce()
+    if donmus is None:
+        donmus = kb.personel(birim) if kb else {}
+    if kardes_donmus is None:
+        kardes_donmus = {b: kb.personel(b) for b in kb.kardes_birimler(birim)} if kb and donmus else {}
+    pay = {} if ayri_yuvarla else _sube_paylari(con, birim, ek_giderler(con), {birim: donmus, **kardes_donmus})
+    sonuc, son, kurum_beyan = [], None, None
     for i, ay in enumerate(aylar):
         ek_t = float(ek.loc[ek["ay"] == ay, "tutar"].sum()) if not ek.empty else 0.0
         if ay in beyan:
             d = df[df["hizmet"] == ay] if not df.empty else df
             kendi = d[d["kendi_ayi"]] if not d.empty else d
             durum = KESIN if beyan[ay] == KESIN and (d.empty or (d["durum"] == KESIN).all()) else ON_VERI
-            tutar = float(d["maliyet"].sum()) if not d.empty else 0.0
-            sonuc.append({"ay": ay, "tutar": tutar + ek_t, "kisi": int(kendi["kisi_anahtar"].nunique()) if not kendi.empty else 0,
+            tutar = pay.get(ay, float(d["maliyet"].sum())) if not d.empty else 0.0
+            sonuc.append({"ay": ay, "tutar": round(tutar + ek_t, 2), "kisi": int(kendi["kisi_anahtar"].nunique()) if not kendi.empty else 0,
                           "kaynak": durum})
             if not kendi.empty:
                 ayrilan = kendi.groupby("kisi_anahtar")["cikis"].transform(lambda s: s.notna().all())
@@ -933,7 +1059,30 @@ def aylik_maliyet(con, birim, aylar, plan_aylik=None):
             else:
                 son = (i, 0.0, 0)
         else:
-            sonuc.append({"ay": ay, "tutar": None, "kisi": None, "kaynak": "yok"})
+            if ek_t and kurum_beyan is None:          # önceki sürümde kapatılmış ay (ayri_yuvarla) o sürümün kuralıyla kalır
+                kurum_beyan = {} if ayri_yuvarla else _kurum_beyan_aylari(con, birim, kardes_donmus or (kb.kardes_birimler(birim) if kb else ()))
+            if ek_t and ay in kurum_beyan:
+                sonuc.append({"ay": ay, "tutar": round(ek_t, 2), "kisi": 0, "kaynak": kurum_beyan[ay]})
+            else:
+                sonuc.append({"ay": ay, "tutar": None, "kisi": None, "kaynak": "yok"})
+    # beyanname kurumun bütün şubeleri içindir: bütün kişileri başka şubeye taşınmış şubenin farkı da öbür şubeninkiyle aynı aya yazılır (kurum toplamı değişmez)
+    for b in kardes_donmus:
+        for a, d in _beyan_aylari(con, b).items():
+            beyan.setdefault(a, d)
+    farklar = []
+    for a, (tutar, _, _) in sorted(donmus.items()):
+        canli = round((pay.get(a, float(df.loc[df["hizmet"] == a, "maliyet"].sum())) if not df.empty and a in beyan else 0.0) + (
+            float(ek.loc[ek["ay"] == a, "tutar"].sum()) if not ek.empty else 0.0), 2)
+        if abs(canli - (tutar or 0)) >= 0.005:
+            farklar.append((a, round(canli - (tutar or 0), 2)))
+    hedef = min((a for a in beyan if a > max(donmus)), default=None) if farklar else None
+    for x in sonuc:
+        if x["ay"] in donmus:
+            x["tutar"], x["kisi"], x["kaynak"] = donmus[x["ay"]]
+        elif x["ay"] == hedef:
+            x.update(tutar=round((x["tutar"] or 0.0) + sum(f for _, f in farklar), 2), duzeltme=farklar)
+            if x["kaynak"] == "yok":          # bu şubede o ay çalışanı görünmüyor: yalnız düzeltme
+                x.update(kisi=0, kaynak=beyan[hedef])
     if son is not None:
         si, st, sk = son
         for i in range(si + 1, len(aylar)):

@@ -103,7 +103,7 @@ const F = {
   ok(row('740.03').H === Math.round(row('740.03').G * (1 + (4 / 12) * 0.2286 + (8 / 12) * 0.4)), 'yeni enflasyon bütçe yılının Eylül–Aralık payına yansır');
   ok(a.errors.length === 0, 'işlemlerde hata yok ' + JSON.stringify(a.errors.slice(0, 3)));
   const c = await ac();
-  // örnek veriden sonra aktarım (kullanıcı hata bildirimi 17.12.2026): örnek verinin tutarları satırı elle yapmaz; kurumun kendi yazdığı tutar korunur
+  // örnek veriden sonra aktarım (17.12.2026): örnek verinin tutarları satırı elle yapmaz; kurumun kendi yazdığı tutar korunur
   c.ev(`ACT.sample(); S.ig.find((r) => r.tip === 'veri' && String(r.kod) === '740.03').c = 123456; touch(); faturaDosyasi(${JSON.stringify(F)}); go('ig');`);
   const ci = c.ev(`S.ig.findIndex((r) => r.tip === 'veri' && String(r.kod) === '740.03')`);
   ok(c.ev(`R.ig.rows[${ci}].kaynak`) === 'elle' && c.ev(`$('td[data-bk="${ci}"]').textContent`) === 'Ayrıntılı girişte elle yazıldı', 'önceden elle girilmiş satır korunur ve tabloda belirtilir');

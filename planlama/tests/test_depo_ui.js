@@ -93,7 +93,7 @@ const FV = (kurum, n) => ({ tur: 'fatura-okuyucu/kayit-ucreti', surum: 2, kimlik
   ok(r2.J('S.meta.okul') === 'Kuzey Kampüsü (yeni ad)' && r2.J('S.personel[0].ad') === 'Hayali Öğretmen' && !r2.ev(`$('#depoNotu')`),
     '“geri al” ile adı değiştirilmiş çalışma kendi kurumuna döner; bir daha ayrılmaz');
 
-  console.log('F) zararlı yedek dosyası (sabotaj incelemesi 26.11.2026)');
+  console.log('F) zararlı yedek dosyası (26.11.2026)');
   const z = await ac(html);
   z.ev(`loadObj(JSON.parse('{"meta":{"okul":"Z"},"params":{},"ogr":[],"personel":[],"__proto__":{"g":"\\\\"><img src=x onerror=window.SALDIRI=1>","enflasyon":9}}'))`);
   ok(z.ev('({}).g') === undefined && z.ev('({}).enflasyon') === undefined && !z.ev('window.SALDIRI') && z.J('S.params.enflasyon') === 0.27,

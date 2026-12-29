@@ -6,6 +6,7 @@ None = herkes, "analiz_kipi" = gider analizi / bütçe sayfaları), kelimeler (a
 Yanıt bulunamayan sorular (modül açıkken) kayıt veri tabanına yazılır; Yönetici görür ve içeriği buna göre geliştirir.
 """
 import re
+import unicodedata
 from pathlib import Path
 
 _TR = str.maketrans("ıİşŞğĞüÜöÖçÇâÂîÎûÛ", "iisSgGuUoOcCaAiIuU")
@@ -22,11 +23,26 @@ VERI_DOSYALARI = {"meslek_kodlari": Path(__file__).resolve().parent / "sablon" /
 
 # Okulist Analiz (düzey 0) karşılıkları (15.12.2026): düzey 0 kullanıcısı ücretli bölüm, sunucu ya da ağ sözü görmez. Düzey ≥ 1'de
 # metinler aynen. (eski, yeni) çiftleri yanıtın tek bir dize satırındaki parçadır.
-DUZEY0 = ()
+DUZEY0 = (
+    ("(örn. “▸ KAYIT · 2”)", "(örn. “▸ BÜTÇE VE ANALİZ · 6”)"),
+    ("sürerse hangi sayfada olduğunu yöneticinize bildirin.", "sürerse hangi sayfada olduğunu not edip programı size veren kişiye bildirin."),
+    ("(kayıt modülü açıksa onaylı sözleşme, değilse son girilen kayıt sayısı)", "(son girilen kayıt sayısı)"),
+    ("Ay kapanışında program hatırlatır; yönetici istediğinde", "Yönetici istediğinde"),
+    ("rapor açılmaz. Kayıt modülü açıkken sayfayı yalnız Yönetici kullanır.", "rapor açılmaz."),
+    (" (sunucu bilgisayarda giriş yapmadan da olur; başka bilgisayardan giriş gerekir)", ""),
+)
+# Düzey 1–2 (Okulist Kayıt / Kampüs) karşılıkları: muhasebe bölümü (mizan, ay kapanışı, gider belgeleri) menüde yoktur
+DUZEY12 = (
+    ("Ay kapanışında program hatırlatır; yönetici istediğinde", "Yönetici istediğinde"),
+    ("Hiç ay kapatılmışsa ya da Luca / e-fatura aktarımı ", "Kapatılmış ay varsa, fatura listesi verilmişse ya da aktarım "),
+    (" Kapatılmış aya tarihli fatura, ay kapandıktan sonra yüklendiyse stoğa cari ve mizandaki işlem günüyle (ilk açık gün) "
+     "girer; ay kapanmadan önce yüklenmişse kapalı ayda kalır, stoğa alınmaz.", ""),
+)
 # Düzey 0'da hiç gösterilmeyen sorular (kullanıcı adıyla giriş, roller, telefon / sunucu, ücretli tabloların içe aktarımı)
 # Yalnız düzey 0'da gösterilenler (üst düzeylerde kullanıcı hesabı ve kayıt yedeği vardır; yanıtları ayrıdır)
 DUZEY0_SORULARI = ("Okulist Analiz'in giriş şifresini unuttum", "Okulist Analiz'de yedek")
-DUZEY1_SORULARI = ()
+DUZEY1_SORULARI = ("Programa nasıl giriş yapılır", "Şifremi unuttum", "Telefondan nasıl kullanılır", "Excel ya da CSV dosyasından toplu veri",
+                  "Aynı anda kaç kişi kullanabilir", "Başka bilgisayardan nasıl girilir")
 
 
 def _e(soru, yanit, sayfa=None, izin=None, kelimeler="", veri=None, sira=None):
@@ -34,7 +50,7 @@ def _e(soru, yanit, sayfa=None, izin=None, kelimeler="", veri=None, sira=None):
               "sira": len(Y) if sira is None else sira})
 _e("Menüde aradığım sayfayı bulamıyorum; sık kullandığım sayfayı nasıl öne alırım?",
    "Menü bölümleri açılır-kapanır: bulunduğunuz sayfanın bölümü açık gelir, diğerleri kapalıdır; kapalı bölümün başlığında kaç sayfa içerdiği yazar "
-   "(örn. “▸ BÜTÇE VE ANALİZ · 6”). Başlığa basınca bölüm açılır. Sık kullandığınız sayfadayken menünün altındaki **☆ Bu sayfayı sık kullanılanlara ekle** "
+   "(örn. “▸ KAYIT · 2”). Başlığa basınca bölüm açılır. Sık kullandığınız sayfadayken menünün altındaki **☆ Bu sayfayı sık kullanılanlara ekle** "
    "düğmesine basın; sayfa menünün en üstündeki **Sık kullanılanlar** bölümüne sabitlenir (en çok 6 sayfa, yalnız sizin hesabınızda). "
    "Çıkarmak için aynı yerde **★ Sık kullanılanlardan çıkar**. Bir sayfayı adıyla bulmak için bu Yardım sayfasında sorabilirsiniz.",
    kelimeler="menu sayfa bulamiyorum kayboldu sik kullanilan favori sabitle bolum kapali acilir", sira=3)
@@ -74,23 +90,35 @@ _e("Okulist Analiz'de yedek nasıl alınır, nasıl geri yüklenir?",
    "aynı yerdeki **Yedekten geri yükle**'yi açın. Faturalar bu yedeğe girmez, XML dosyalarından yeniden okunur; XML dosyalarını da ayrıca saklayın.",
    "ayarlar", "analiz_kipi", "yedek yedekleme geri yukleme kopya usb kayboldu | yedek", sira=9.5)
 _e("Tablonun üstündeki indirme (CSV) düğmesi neden yok, tabloyu nasıl indiririm?",
-   "Tabloların sağ üstünde arama ve tam ekran düğmeleri vardır; “CSV olarak indir” düğmesi güvenlik nedeniyle kaldırıldı (bir hücredeki “=…” ile "
+   "Tabloların sağ üstünde arama ve tam ekran düğmeleri vardır; CSV indirme düğmesi güvenlik nedeniyle kaldırıldı (bir hücredeki “=…” ile "
    "başlayan yazı Excel'de formül olarak açılabiliyordu). Tabloyu indirmek için sayfadaki **Excel olarak indir** düğmesini kullanın; o dosyada "
    "böyle yazılar düz metin olarak yazılır.", kelimeler="csv indir download tablo excel dugme kayboldu | excel indir | excele aktar | excel olarak indir", sira=8)
 _e("Program İngilizce uyarı veriyor ya da tabloda “None” yazıyor",
-   "Tablolarda boş hücre boş görünmelidir. İngilizce bir yazı ya da “None” görürseniz sayfayı yenileyin (F5); sürerse hangi sayfada olduğunu not edip programı size veren kişiye bildirin.",
+   "Tablolarda boş hücre boş görünmelidir. İngilizce bir yazı ya da “None” görürseniz sayfayı yenileyin (F5); sürerse hangi sayfada olduğunu yöneticinize bildirin.",
    kelimeler="ingilizce none please fill hata yazi", sira=10)
 
 # ---------------------------------------------------------------- gider analizi / bütçe
 _e("Fatura nasıl yüklenir?",
    "Veri ve ayarlar › **Fatura yükle**: e-Fatura XML, UBL (.ubl – bazı entegratörlerin verdiği aynı içerik) ya da ZIP dosyalarının bulunduğu klasörü seçin. Program faturaları okur, gruplar ve analizleri hazırlar. "
    "Aynı fatura ikinci kez yüklenirse yinelenmez.", "yukle", "analiz_kipi", "xml ubl zip efatura yukleme klasor | fatura yukleme | xml yukleme | faturalari yukle", sira=11)
+_e("Kira ve diğer sözleşmelerin bitiş / artış tarihini nasıl takip ederim?",
+   "Bütçe ve analiz › **Sözleşme ve kira takvimi**: sözleşmenin adını, türünü, başlangıç – bitişini, yenileme / artış tarihini, artış kuralını ve bugünkü "
+   "bedelini (KDV hariç) girin. Bitişe ya da artışa 60 gün kala (süre sayfanın altından değişir) Ana sayfa'da uyarı çıkar; tarihi geçen kayıt “süresi doldu” "
+   "ya da “artış tarihi geçti” olur. Artış oranını siz yazarsınız; program beklenen yeni bedeli ve hesap dönemine düşen ek gideri hesaplar – yalnız bilgidir, "
+   "bütçe planını değiştirmez. Sözleşme yenilenince **Yenilendi** ile yeni dönemi ve bedeli girin; eskisi Geçmiş'te kalır. Faturasız (stopajlı) kirada bedeli brüt yazın.",
+   "sozlesmetakvimi", "analiz_kipi", "kira kontrat sozlesme bitis artis yenileme zam tufe bakim sigorta takvim hatirlat | kira artisi | kira sozlesmesi | sozlesme takvimi", sira=12.5)
+_e("Programı kendi verimi yüklemeden deneyebilir miyim (örnek okul)?",
+   "Evet. **Örnek okulla gez** düğmesi hayali bir okulun faturalarıyla analiz ve bütçe sayfalarını açar. Düğme, henüz fatura yüklenmemişken Ana sayfa'da, "
+   "her zaman da bu Yardım sayfasının üstündedir. Örnek veri ayrı bir yerde durur: kendi verinize, yedeğinize karışmaz. Her sayfanın üstünde “Örnek veri” "
+   "şeridi görünür; şeritteki **Örnekten çık** düğmesi kendi verinize döndürür ve örneği siler. Örnekteyken fatura yükleme, Ayarlar ve Şube raporu kapalıdır; "
+   "indirilen dosyaların adında ÖRNEK yazar. Tarayıcı sayfası yenilenirse (F5) örnekten çıkılmış olur.",
+   None, "analiz_kipi", "ornek okul deneme demo hayali veri gez tanima | ornek okulla gez | ornek okul | ornek veri | ornekten cik", sira=11.5)
 _e("Bir faturanın grubu ya da şubesi yanlış; nasıl düzeltilir?",
    "Bütçe ve analiz › **Kalemler** ya da **Faturalar** sayfasında satırı bulun, grubunu / şubesini değiştirin. Kalıcı kural için Veri ve ayarlar › **Gruplar**'da firma ya da kalem "
    "kuralı tanımlayın; sonraki faturalar kendiliğinden doğru gruba düşer.", "gruplar", "analiz_kipi", "grup sube yanlis kural gruplama degistir", sira=12)
 _e("Başa baş öğrenci sayısı ve öğrenci olasılıkları nerede?",
    "Bütçe ve analiz › **Bütçe – Gerçekleşen › Özet ve kayıt takibi**'nde, kayıt takibinin altında: planlamadaki Düşük / Beklenen / Yüksek öğrenci "
-   "sayısı ve kârı, yanında bugünkü kesin kayıt (son girilen kayıt sayısı) ve o kayıtla kâr. "
+   "sayısı ve kârı, yanında bugünkü kesin kayıt (kayıt modülü açıksa onaylı sözleşme, değilse son girilen kayıt sayısı) ve o kayıtla kâr. "
    "Altındaki satır başa başa kaç öğrenci kaldığını ya da başa başın kaç öğrenci üstünde olduğunuzu yazar. Bugünkü kâr, Beklenen kârına "
    "kayıt farkı × öğrenci başı katkı eklenerek bulunur (katkı planın Beklenen ile Düşük olasılığı arasındaki farktan). Plan dosyası "
    "olasılık taşımıyorsa (eski planlama sürümü) bölüm görünmez; planı planlamadan yeniden indirip yükleyin.",
@@ -98,7 +126,7 @@ _e("Başa baş öğrenci sayısı ve öğrenci olasılıkları nerede?",
 _e("Şube raporu nasıl gönderilir? Şubeler paneli gelen raporları nasıl açar?",
    "**Şubede:** **Veri ve ayarlar › Şube raporu › Rapor gönder**'de bu bilgisayarın **kurulum numarası** yazar; numarayı Şubeler panelini "
    "kullanan yöneticiye bir kez bildirin. Sonra **Raporu üret** ve **Rapor dosyasını indir**. Dosya (.mrkz, birkaç KB) bu numarayla şifrelidir; "
-   "e-posta ya da kurumunuzun kullandığı yolla gönderin. Yönetici istediğinde istediğiniz an yeniden "
+   "e-posta ya da kurumunuzun kullandığı yolla gönderin. Ay kapanışında program hatırlatır; yönetici istediğinde istediğiniz an yeniden "
    "üretebilirsiniz. Dosyaya yalnız toplamlar ve sayılar girer: gider gruplarının aylık toplamları, kurum sayıları, bütçe özeti, öğrenci "
    "sayısı ve tahsilat durumu (bakiyesi biten öğrenci sayısı ve ödeme dilimleri), nakit durumu ve tahmini, göreve göre personel sayısı ve "
    "ortalama ücret. Fatura içeriği, firma adı, öğrenci / veli / personel adı ve taksit ayrıntısı girmez.\n\n"
@@ -106,10 +134,10 @@ _e("Şube raporu nasıl gönderilir? Şubeler paneli gelen raporları nasıl aç
    "kurulum numarasını yazın. Gelen dosyaları **Gelen rapor dosyaları**'na sürükleyip **Raporları aç**'a basın: her dosya kendi şubesinin "
    "numarasıyla açılır, şubeler tek tabloda yan yana görünür; ayrıntı ve Excel aşağıdadır. Şubenin programı başka bir bilgisayara taşınırsa "
    "kurulum numarası da değişir: şubeden yeni numarayı alıp listedeki kaydı güncelleyin. Önceki sürümde kodla tanımlanan şubelerin kodlu "
-   "dosyaları açılmaya devam eder. Numara yanlışsa ya da dosya bozulmuşsa rapor açılmaz.",
+   "dosyaları açılmaya devam eder. Numara yanlışsa ya da dosya bozulmuşsa rapor açılmaz. Kayıt modülü açıkken sayfayı yalnız Yönetici kullanır.",
    "merkez", None, "sube rapor gonder yonetici panel kurulum numarasi sifre kurum ozet disari aktar yedek dosya", sira=18)
 _e("Şubeler nasıl ayrılır? Bir faturanın şubesi neden “Şubesi belirsiz”?",
-   "Bir vergi numarasıyla birden çok şube işletiyorsanız şubelerinizi **Veri ve ayarlar › Kurum bilgileri › Şubeler**’de bir kez tanımlayın: yalnız "
+   "Bir vergi numarasıyla birden çok şube işletiyorsanız şubelerinizi **Veri ve ayarlar › Kurum bilgileri › Şubeler**’de bir kez tanımlayın (sunucu bilgisayarda giriş yapmadan da olur; başka bilgisayardan giriş gerekir): yalnız "
    "**şube adları** yeter. İsterseniz şubenin adresini (il / ilçe / mahalle, listeden) ve faturalarda geçen birkaç kelimeyi (kampüs adı, "
    "sokak adı; virgülle) ekleyin. **Kaydet**’e, sonra **Şubelere ayır**’a basın. Program her faturanın kurumunuza ait metninde (not, kalem "
    "açıklaması, teslimat ve alıcı adresi; satış faturasında sizin adresiniz – öğrencinin / velinin bilgisi asla) bu bilgileri arar: tek bir "
@@ -150,7 +178,7 @@ _e("İade faturası hangi alış faturasına ait? Alış faturası iptal edilir 
 _e("Bütçe ile gerçekleşen nerede karşılaştırılır?",
    "Bütçe ve analiz › **Bütçe – Gerçekleşen**: aylık bütçe, gerçekleşen gider ve fark. Bütçe kalemleri Bütçe ve analiz › **Bütçe tablosu**'ndadır. Bütçeyi aşan kalem için "
    "ana sayfada ve gider belgesi kaydında uyarı çıkar.", "takip", "analiz_kipi", "butce gerceklesen asim sapma plan", sira=24)
-# ---- destek hattı denemesinden kalıcı yanıtlar (17.12.2026 kullanıcı yanıtları, 19.12.2026)
+# ---- ders planı, norm kadro ve maliyet soruları
 _e("İaşe giderinde yalnız malzeme mi var, yemekhane personeli de giriyor mu?",
    "**İaşe ve yemek giderleri (740.03)** yalnız yiyecek ve yemek malzemesi / hizmet alımıdır. Aşçı ve aşçı yardımcısı gibi yemekhane "
    "çalışanlarının ücreti iaşeye girmez; personel gideridir (Kayıt Ücreti planlamasında **Personel** sayfasında, programda "
@@ -173,12 +201,12 @@ _e("Varsayımlar'daki ileri seviye ayarlar (tikler) nerede, neyi değiştirir?",
    "haftası, bordro katsayıları gibi. Her yıl güncellenmesi gerekenler (enflasyon, asgari ücret) sayfanın üstündeki **Bu yıl "
    "güncellenecekler** kartındadır. Bir ayarı değiştirince sonuç sayfaları hemen yeniden hesaplanır.",
    "kayitucreti", "analiz_kipi", "varsayimlar ileri seviye ayar tik tum parametreler nadiren degisen gelismis norm kadro marj yuvarlama", sira=28)
-_e("Okulist Analiz'in yeni sürümünden nasıl haberim olur? Program internete bağlanıyor mu?",
-   "Okulist Analiz açılınca günde en çok bir kez, arka planda GitHub'daki son yayımlanmış sürüme **bakar** (yalnız okur; kurumunuzla, "
+_e("Okulist'in yeni sürümünden nasıl haberim olur? Program internete bağlanıyor mu?",
+   "Okulist Analiz, Kayıt ve Kampüs açılınca günde en çok bir kez, arka planda GitHub'daki son yayımlanmış sürüme **bakar** (yalnız okur; kurumunuzla, "
    "verinizle ya da bilgisayarınızla ilgili **hiçbir bilgi gönderilmez**; bağlantı yoksa sessizce geçer). Yeni sürüm varsa ana sayfada "
    "“Okulist V.x.y yayımlandı” kutusu çıkar: **Güncellemeyi indir** ile paketi indirin, **Ayarlar › Program güncelleme**'den kurun; "
    "verileriniz korunur. **Kapat** o sürümün kutusunu kaldırır. Denetimi istemiyorsanız Ayarlar › Program güncelleme'de **Yeni sürümü "
-   "açılışta denetle** tikini kaldırın. Ücretli ürünlerde (Kayıt, Kampüs, Tam) bu denetim yoktur; güncelleme size ayrıca ulaştırılır.",
+   "açılışta denetle** tikini kaldırın. Okulist Tam'da bu denetim yoktur; güncelleme size ayrıca ulaştırılır.",
    "ayarlar", "analiz_kipi", "yeni surum guncelleme haber github indir internet baglanti denetle acilista okulist analiz", sira=29)
 _e("Bu dönemin beklenen gideri nasıl hesaplanıyor? Enflasyon nereden geliyor?",
    "Bütçe ve analiz › **Bütçe tablosu** › Bu dönemin beklenen gideri'nde her hesap kodu için: **netleşen aylar** (faturası gelmiş aylar) + "
@@ -186,7 +214,8 @@ _e("Bu dönemin beklenen gideri nasıl hesaplanıyor? Enflasyon nereden geliyor?
    "beklenir. Oran, Ayarlar'daki kur bölümünden alınan son **(ÜFE + TÜFE) / 2** değeridir (on iki aylık ortalamalara göre); yeni giriş alanı "
    "yoktur. ÜFE / TÜFE hiç alınmadıysa program kalemin kendi değişimini kullanır ve ekranda bunu yazar. Tek seferlik olabilecek yeni kalem "
    "yıla çarpılmaz. Öğrenci sayısının etkisi ve gelecek yılın (bütçe yılı) tahmini burada yoktur; onlar Kayıt Ücreti planlamasında hesaplanır. "
-   "Bütçe – Gerçekleşen'in dönem sonu tahmini de aynı hesaptan gelir.",
+   "Bütçe – Gerçekleşen'in dönem sonu tahmini de aynı hesaptan gelir. Planın faturadan gelmeyen tahmini kalemleri (tahsil edilemeyen alacak, "
+   "yıl içi ayrılış) orada ayrı bölümdedir: farka girmez, dönem sonunda plan tutarıyla sayılır.",
    "butce", "analiz_kipi", "beklenen gider tahmin enflasyon ufe tufe donem sonu kalan aylar artis hesap", sira=30)
 _e("Bu dönem yeni çıkan bir gider neden yıla çarpılmadı? “Tek seferlik olabilir” ne demek?",
    "Bütçe ve analiz › **Bütçe tablosu** › Bu dönemin beklenen gideri'nde, geçen dönemde hiç gideri olmayan kalem şöyle hesaplanır:\n"
@@ -219,12 +248,26 @@ _e("Beyannamedeki meslek kodundan personelin görevi / branşı nasıl kendiliğ
 _e("Kayıt Ücreti Planlama'da emekli çalışan nasıl işaretlenir?",
    "Planlamada **Personel** sayfasında satırın sonundaki **Emekli mi?** sütununda “Emekli” seçin. Oranlar Varsayımlar › Personel ve bordro'dadır "
    "(emekli işçi payı %7,5, işveren payı %24,75; değiştirilebilir).", None, "analiz_kipi", "emekli sgdp sgk oran planlama bordro", sira=35)
+_e("Önceki sürüme nasıl dönülür?",
+   "**Ayarlar › Program güncelleme** sayfasındaki **Önceki sürüme dön** bölümünü kullanın; program kapatılıp açılınca önceki sürümle başlar. Bölüm yalnız güncelleme "
+   "veri yapısını değiştirmediyse açıktır; değiştirdiyse nedeni orada yazar ve verilerinizin güncellemeden önceki kopyası `veri\\surum_yedekleri` klasöründe durur. "
+   "Geri dönerken verileriniz silinmez.",
+   "ayarlar", None, "eski surume donmek geri don guncellemeyi geri al onceki surum | eski surume don | onceki surume don", sira=54.91)
+_e("İşlem günlüğü nerede?",
+   "Fatura analizi ve bütçedeki elle işlemler (grup, şube, red, bütçe hesap kodu, beyanname silme ve yerine yükleme) **Ayarlar › İşlem günlüğü** sekmesindedir: kim, ne zaman, önceki ve sonraki "
+   "değer. Ekranda son 1.000 satır görünür; tamamı **Excel olarak indir** ile alınır. Günlük silinemez.",
+   "ayarlar", "analiz_kipi", "gunluk kayit log kim yapti ne zaman degisti iz denetim | islem gunlugu | kim degistirdi", sira=55.91)
+_e("Yüklediğim faturaların hepsini nasıl silerim?",
+   "**Veri ve ayarlar › Fatura yükle** sayfasının altındaki **Tüm faturaları sil** bölümünden. Kutuyu işaretleyip **Bütün faturaları sil**'e basın; alış ve satış faturalarının "
+   "hepsi silinir, XML dosyalarınıza, kurum bilgilerine, grup atamalarına ve ayarlara dokunulmaz. İşlem günlüğe yazılır. Kapatılmış ay varken silinmez. "
+   "Tek bir fatura silinmez: **Faturalar** sayfasında satıra tıklayıp “Reddedilen / iptal” olarak işaretleyin; analizlerden çıkar.",
+   "yukle", "analiz_kipi", "fatura sil silme temizle hepsi butun tum faturalar kaldir | faturalari sil | butun faturalari sil | fatura silme", sira=56.91)
 _e("Program nasıl güncellenir, verilerim korunur mu?",
-   "Size gönderilen, kurulu ürününüzün güncelleme dosyasını (**Okulist_<Ürün>_Guncelleme_V<sürüm>.zip**) **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
+   "Güncelleme dosyasını indirin: Okulist Analiz, Kayıt ve Kampüs aynı dosyayla güncellenir (**Okulist_Analiz_Guncelleme_V<sürüm>.zip**; indirme adresi okulist360.github.io/Okulist-Analiz), Okulist Tam'ın dosyası size ayrıca iletilir. Dosyayı **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
    "hazırla**'ya basın, sonra programı kapatıp yeniden açın. Açılırken önce bütün verilerin kopyası alınır, sonra yeni sürüm "
    "kurulur; bir sorun olursa program eski sürümle açılır. Veriler (veri klasörü) güncelleme paketinde yoktur, değişmez. "
-   "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**. Üst ürüne geçerken o ürünün paketi aynı "
-   "yolla kurulur (bölüm dosyaları eklenir, bölümler modül anahtarıyla açılır); kurulu üründen alt ürünün paketi kurulmaz.",
+   "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**. Kayıt ve Kampüs bölümleri aynı pakettedir, "
+   "modül anahtarıyla açılır; Muhasebe bölümleri için Okulist Tam paketi aynı yolla kurulur. Okulist Tam kuruluyken Muhasebe'yi içermeyen paket ancak modül anahtarınız Okulist Kayıt ya da Kampüs anahtarıysa kurulur: Muhasebe ekranları kalkar, girilmiş bilgiler silinmez.",
    "ayarlar", None, "urun ekleme ust urun guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum | guncelleme yapma | guncelleme yukle", sira=55)
 _e("Okulist Analiz'den üst pakete nasıl geçerim? Yönetici hesabı nerede?",
    "Ana sayfadaki **Üst pakete geç** bağlantısı Ayarlar › Şifre ve yedek › **Okulist modülleri** bölümünü açar. Kurulum numaranızı bildirip aldığınız modül anahtarını "
@@ -262,15 +305,15 @@ _e("Kayıt Ücreti Planlama'da Varsayımlar sayfasındaki değerler nereden geli
    "kayit ucreti planlama varsayimlar parametre deger nereden geliyor kaynak varsayilan tahmin enflasyon asgari ucret ufe tufe", sira=60)
 _e("Kayıt Ücreti Planlama'da işletme gideri tahmini nasıl hesaplanır?",
    "**Bu yıl tahmini** = netleşen aylar + geçen yılın kalan ayları × aylık enflasyon × (1 + öğrenciye göre değişen pay × öğrenci artışı). "
-   "**Bütçe yılı tahmini** = bu yılın her ayı × aylık enflasyon × (1 + değişen pay × bütçe yılı öğrenci artışı). Aylık enflasyon Varsayımlar'daki "
+   "**Bütçe yılı tahmini** = bu yılın her ayı × aylık enflasyon × (1 + değişen pay × bütçe yılı öğrenci artışı). Öğrenci artışı, bütçe yılının toplam öğrencisini bu yılın toplamıyla (mezun olacaklar dahil) karşılaştırır; mezun olacak sayısı **Öğrenci** sayfasındadır. Aylık enflasyon Varsayımlar'daki "
    "yıllık oranlardan çıkar (kayan 12 ay); kalemin aylık dağılımı faturalardan gelir. Kalemin kendi büyüme oranı kullanılmaz; gerçek değişimi "
-   "beklenenden 25 puandan çok sapan kalem Kontroller'de “tek seferlik alım ya da miktar değişimi olabilir” diye işaretlenir. Kaleme özel oran "
+   "beklenenden 25 puandan çok sapan kalem **Sonuç (ayrıntı)** › Kontroller'de “tek seferlik alım ya da miktar değişimi olabilir” diye işaretlenir. Kaleme özel oran "
    "ve bütçe kararı her zaman önce gelir. Kayıtlı eski çalışmalar açılınca kendiliğinden bu yönteme geçer.", "kayitucreti", "analiz_kipi",
    "kayit ucreti isletme gideri tahmin enflasyon ogrenci endeks degisen pay aylik kayan buyume sapma tek seferlik", sira=61)
 _e("Kayıt Ücreti Planlama'da personelin mevcut net maaşına hangi maaş yazılır?",
    "Bütçe yılının Ocak zammından **önceki Aralık maaşı** yazılır; zammı program ekler. Zamlı maaş yazılırsa zam iki kez hesaplanır. Bu yüzden Ocak "
    "zamlı personelde asgari ücretin zamlı tutarı yazılmışsa ya da net maaş Ocak veya sonrasının beyannamesinden geldiyse Personel satırında ve "
-   "Kontroller'de uyarı çıkar; tutar kendiliğinden değişmez. Yazılan gerçekten Aralık maaşıysa satırdaki **Doğru** düğmesi uyarıyı kapatır. **Yıl devri** de personeli Aralık maaşıyla taşır. Adı boş satır maliyete girmez, norm kadroda "
+   "**Sonuç (ayrıntı)** › Kontroller'de uyarı çıkar; tutar kendiliğinden değişmez. Yazılan gerçekten Aralık maaşıysa satırdaki **Doğru** düğmesi uyarıyı kapatır. **Yıl devri** de personeli Aralık maaşıyla taşır. Adı boş satır maliyete girmez, norm kadroda "
    "mevcut sayılmaz: kişi belli değilse “Öğretmen 1” gibi bir ad yazın.", "kayitucreti", "analiz_kipi",
    "kayit ucreti personel mevcut net maas aralik ocak zam iki kez zamli beyanname yil devri adi bos satir", sira=61.3)
 _e("Kayıt Ücreti Planlama'da kadro açığının birim maliyeti nereden gelir?",
@@ -279,12 +322,12 @@ _e("Kayıt Ücreti Planlama'da kadro açığının birim maliyeti nereden gelir?
    "kullanıldığı **Birim maliyet kaynağı** sütununda yazar). Elle değer boşsa program hesaplar: gruptaki kadrolu personelin ortalaması. Boş birim ve "
    "grup ortalaması asgari ücretlinin yıllık işveren maliyetinin altında kalırsa bu tutar kullanılır. **Önceden kaydedilmiş çalışmada** bu hesap siz "
    "**Hesaplanan birimleri uygula** diyene kadar geçerli değildir: birimler olduğu gibi kalır, boş birim 0 sayılır; Başlangıç ve Norm Kadro'da "
-   "değişecek görevler ve etkisi yazar. Birim boş ya da çok küçükse Kontroller'de uyarı çıkar.", "kayitucreti", "analiz_kipi",
+   "değişecek görevler ve etkisi yazar. Birim boş ya da çok küçükse **Sonuç (ayrıntı)** › Kontroller'de uyarı çıkar.", "kayitucreti", "analiz_kipi",
    "kayit ucreti norm kadro acik birim maliyet elle varsayilan asgari ucret taban ogretmen", sira=61.6)
 _e("Kayıt Ücreti Planlama'da Varsayımlar neleri etkiler?",
    "**Enflasyon tahminleri** işletme giderlerini ve kirayı büyütür: yıllık oranlar aylık bileşik artışa çevrilir, her ayın artışı geçen "
    "yılın aynı ayına göre aradaki 12 ayın düştüğü yılların oranlarıyla bulunur (yaz okulu fiyatında da kullanılır). **Asgari ücret** Ocak artışını belirler; personel sınıfının **ek puanı** bunun üstüne eklenerek yeni "
-   "net maaşlar, bordro ve personel gideri hesaplanır; asgari ücretin altındaki maaş Kontroller'de hata verir. **Ek ders ve takviye saat "
+   "net maaşlar, bordro ve personel gideri hesaplanır; asgari ücretin altındaki maaş **Sonuç (ayrıntı)** › Kontroller'de hata verir. **Ek ders ve takviye saat "
    "ücretleri** ek ders ve takviye maliyetini belirler. **(ÜFE + TÜFE) / 2 ve MEB katsayıları** artış sınırını (MEB tavanı) belirler: Fiyat "
    "Politikası'nda eğitim ve etüt ücreti bunu aşamaz. **Hedef kâr marjları** maliyetin üstüne eklenerek gerekli ücreti verir; **fiyat "
    "yuvarlama** ücretleri yuvarlar. **Kayıt dönemleri ve erken kayıt indirimi**, kardeş / personel indirimleri ve KDV net geliri belirler. "
@@ -319,17 +362,22 @@ _e("Demirbaş sınırını aşan alım sabit kıymet mi, gider mi olacak – kar
    "buraya düşer; ana sayfada da “N alım demirbaş sınırını aşıyor – karar bekliyor” yazar. Satırları seçip karar verin: **Sabit kıymet** "
    "(Demirbaş'ta 25x, Tamir Bakım'da 253, Bilişim'de 260), **Gider** (Demirbaş'ta 740.14, diğerlerinde kendi gider "
    "hesabı) ya da **Özel maliyet** (kiralık binadaki tadilat, 264; kira süresini Süre kutusuna yazın, boşsa 5 yıl). **Bu kalemi hep böyle** "
-   "işaretlenirse aynı adlı sonraki alımlar da bu kararla gelir. Karar verilene dek programın önerisi geçerlidir; fatura yüklemesi durmaz. "
+   "işaretlenirse aynı adlı sonraki alımlar da bu kararla gelir; **Bu firmanın bu kalemi hep gider** yalnız o firmanın o kalemi içindir "
+   "(her ay gelen lisans yenileme gibi) ve **Hep gider yazılan firma kalemleri** listesinden silinir. Karar verilene dek programın önerisi geçerlidir; fatura yüklemesi durmaz. "
    "Karar bütçe – gerçekleşen, fiş dökümü / Luca ve sabit kıymet / amortisman listesine aynı yansır; **Verilen kararlar**'dan geri alınabilir. "
-   "Süreler VUK faydalı ömür listesinden gelir (aşağıdaki soruya bakın).",
-   "sabit", "analiz_kipi", "sabit kiymet demirbas onay karar gider ozel maliyet 264 260 haklar tadilat kira suresi amortisman hep boyle", sira=68)
+   "Süreler VUK faydalı ömür listesinden gelir (aşağıdaki soruya bakın).\n\n"
+   "Sınırın yılı, hesap döneminin başladığı yıldır (Mart 2027 alımında 2026 sınırı); Ayarlar › Kurallar'dan takvim yılı da seçilebilir. Program "
+   "güncellenmeden önce yüklenmiş faturalarda, seçim yapmadıysanız takvim yılı uygulanır. Mali müşavirinizle teyit edin.",
+   "sabit", "analiz_kipi", "sabit kiymet demirbas onay karar gider ozel maliyet 264 260 haklar tadilat kira suresi amortisman hep boyle hep gider lisans yenileme her ay", sira=68)
 _e("Sabit kıymetin amortisman süresi nereden geliyor? Listede olmayan bir şey aldıysam?",
    "Süreler **VUK faydalı ömür listesinden** gelir (Gelir İdaresi'nin amortisman oranları tablosu: 333 Sıra No'lu VUK Genel Tebliği ve onu "
    "değiştiren tebliğler; program okulların kullandığı kalemleri listenin sıra numarası ve süresiyle içinde taşır, internete bağlanmaz). "
    "**Onay bekleyenler**'de program ürün adından kalemi önerir (örneğin klima 3.9.5 – 15 yıl, bilgisayar 4.1 – 4 yıl, mobilya 3.1 – 5 yıl); "
    "emin değilse kutu boş gelir, **VUK listesi kalemi**'nden siz seçersiniz. Listede ayrıca sayılmayan demirbaş **Diğer demirbaşlar** (5 yıl) olur. "
    "**Özel maliyet**te (264) kira süresi yazılırsa o süre, yazılmazsa listedeki 5 yıl; **haklar**da (260) sözleşme süresi, süresizse 15 yıl. "
-   "**Süre** kutusuna yazdığınız süre her zaman önce gelir ve sonradan ezilmez.",
+   "**Süre** kutusuna yazdığınız süre her zaman önce gelir ve sonradan ezilmez.\n\n"
+   "**Binek araçta** ilk dönemde yalnız kalan aylar kadar amortisman ayrılır, artan kısım ikinci döneme eklenir: 600.000 TL araç, 5 yıl, ilk dönem "
+   "3 ay ise 30.000; 210.000; sonra her yıl 120.000 TL. Mali müşavirinizle teyit edin.",
    "sabit", "analiz_kipi", "amortisman suresi faydali omur vuk listesi kalem sira no 333 teblig klima bilgisayar mobilya ozel maliyet haklar kira", sira=69)
 _e("Son açtığım öğrenciye ya da cariye hızlıca nasıl dönerim?",
    "Sol menüde arama kutusunun altındaki **Son açılanlar** bölümünü açın: son açtığınız 10 öğrenci kartı, sözleşme ve cari ekstresi listelenir; birine "
@@ -342,7 +390,8 @@ _e("Tutar kutusuna işlem yazabilir miyim (1500+250 gibi)?",
 
 
 def norm(metin):
-    return re.sub(r"[^a-z0-9 ]", " ", str(metin or "").translate(_TR).lower())
+    """Türkçe harf ve büyük / küçük harf katlaması (ks.arama ile aynı kural: ı-i, ş-s, ğ-g, ç-c, ö-o, ü-u; birleşik yazılmamış harfler de)."""
+    return re.sub(r"[^a-z0-9 ]", " ", unicodedata.normalize("NFC", str(metin or "")).translate(_TR).lower())
 
 
 def kelimeler(metin):
@@ -389,8 +438,32 @@ _e("Kayıt Ücreti Planlama'da tadilat ve lisans gibi yatırımlar (260 / 264) n
    "3.000.000 TL ÷ 6, bütçe yılında planlanan 600.000 TL kalan 5 yıla bölünür → 620.000 TL. Kira süresi belli değilse 5 yıl. Vergi kuralı "
    "esas alınmıştır (VUK 327); muhasebe kaydını mali müşavirinizle teyit edin.",
    None, "analiz_kipi", "tadilat yatirim lisans yazilim hak ozel maliyet 260 264 amortisman kira suresi hesaba kat planlama", sira=177.1)
+_e("Kayıt Ücreti Planlama'da burs nasıl hesaplanır?",
+   "Burs oranı **liste fiyatı üzerinden toplam indirimdir**: burslu öğrenciye erken kayıt ve kayıt yenileme (sadakat) indirimi ayrıca uygulanmaz, hangisi büyükse o uygulanır. Liste 400.000 TL, erken kayıt %35, burs %40 ise ücret 240.000 TL'dir. Kardeş ve peşin indirimi kalan tutara uygulanır; personel çocuğu indirimi önceki gibidir. Daha önce kaydedilmiş çalışma kendiliğinden değişmez: **Başlangıç** sayfası etkisini yazar, **Uygula** ya da **Bu çalışmadaki kalsın** seçilir.",
+   None, "analiz_kipi", "burs burslu ogrenci indirim liste fiyati toplam indirim erken kayit sadakat planlama", sira=181)
+_e("Kayıt Ücreti Planlama'da hazırlık ödeneği nasıl girilir?",
+   "**Varsayımlar** sayfasına bu yıl kişi başı ödediğiniz **net** tutarı yazın (emekli olmayan çalışanın eline geçen). Program brütü bulur, bütçe yılının artışını ve işveren SGK payını ekler. Gelir vergisi istisnası resmî olarak açıklanan **brüt** tutarla sınırlıdır: o tutarı ayrı kutuya yazarsanız aşan kısım çalışanın dilimine göre vergilenir; kutu boşsa ödeneğin bütünü istisna sayılır. Kadrolu eğitim personeline kendiliğinden yazılır; **Personel** sayfasındaki **Hazırlık ödeneği** sütunundan kişi bazında açılır ya da kapatılır. Eylül'de tek sefer ya da Eylül–Aralık dört taksit seçilir. Kutu boşsa gidere girmez. Resmî tutarı mali müşavirinizden teyit edin.",
+   None, "analiz_kipi", "hazirlik odenegi egitim ogretim yili ogretmen eylul odenek brut net planlama", sira=182)
+_e("Kayıt Ücreti Planlama neden kâr / zarar göstermiyor?",
+   "Zorunlu bir bilgi (öğrenci, personel, ücret, asgari ücret, enflasyon, KDV ve SGK işveren oranı) boşsa, bir kutuda sınır dışı, eksi ya da kesirli değer varsa ya da yazılan okunamıyorsa hesap tamamlanamaz: Özet, Pano, Yönetim Özeti, Senaryolar ve Nakit Akışı kâr ve nakit yerine nedeni ve gidilecek sayfayı gösterir, plan dosyası da üretilmez. Kırmızı kutuyu düzeltince sonuç gelir. Faturadan ya da mizandan gelen iade fazlası (eksi) geçerlidir; elle eksi gider yazılmaz.",
+   None, "analiz_kipi", "kar zarar gorunmuyor eksik veri hesap tamamlanamiyor kirmizi kutu sinir disi planlama ozet", sira=183.91)
+_e("Kayıt Ücreti Planlama'da bina kirası net mi brüt mü yazılır?",
+   "İkisi de olur. Tutar yazıldığı gibi (brüt) gidere girer. Net yazdıysanız satırın yanındaki **Bu tutar** kutusundan **Net (ele geçen) – stopaj eklensin** seçin: 80.000 TL net, %20 stopajla 100.000 TL giderdir (oranı mali müşavirinizden teyit edin). Nakit akışında net tutar o ay, stopaj izleyen ay ödenir. Mal sahibi şirketse brüt seçilir. Faturadan ve mizandan gelen kira değiştirilmez.",
+   None, "analiz_kipi", "bina kirasi net brut stopaj mal sahibi kira gideri planlama", sira=183)
+_e("Kayıt Ücreti Planlama'da ödenmeyen taksit, POS komisyonu ve ayrılan öğrenci nasıl hesaba katılır?",
+   "**Varsayımlar** sayfasındaki **Tahsilat kaybı, POS komisyonu ve yıl içi ayrılış** kartına oranları yazın. Tahsil edilemeyen pay ve POS komisyonu ayrı gider satırı olur; ayrılışta ortalama ayrılış ayından sonraki ücret alınmaz, öğrenciyle değişen giderler de azalır. Hepsi nakit akışına yansır. Fiyat maliyetten belirleniyorsa ücrete de girer. Kutular boşsa sonuç değişmez. Dava ya da icra yoluna gidilmemiş alacak kanunen kabul edilmeyen gider sayılır: gider görünür, kurumlar vergisi tahminini düşürmez.",
+   None, "analiz_kipi", "tahsil edilemeyen alacak odenmeyen taksit pos komisyonu kredi karti yil ici ayrilis iade ogrenci kaybi planlama", sira=184)
+_e("Kayıt Ücreti Planlama'da yıl ortasında başlayan ya da kısmi süreli çalışan personel nasıl yazılır?",
+   "**Personel** tablosunun sonundaki **Başladığı ay** ve **Çalışma oranı** sütunlarını doldurun. Net maaşı **tam çalışmanın karşılığı** olarak yazın: %50 çalışan için maaşın yarısı hesaplanır. Başladığı aydan önce maliyet yazılmaz. Norm kadroda kişi, çalıştığı ay ve oran kadar sayılır. İki sütun boşsa kişi bütün yıl ve tam zamanlıdır.",
+   None, "analiz_kipi", "kismi sureli yil ortasinda baslayan personel calisma orani baslangic ayi planlama | yarım zamanlı personel | yarım gün çalışan", sira=185)
+_e("Kayıt Ücreti Planlama'da erken kayıtta alınan para nakit akışında nerede görünür?",
+   "**Nakit Akışı** sayfasının başındaki **Eylül öncesi tahsilat** tablosunda ay ay görünür. **Varsayımlar** sayfasından 1 Eylül nakit mevcuduna eklenmesini seçebilirsiniz. Nakit mevcudu kutusuna bu parayı içeren bir tutar yazdıysanız eklemeyin; aynı para iki kez sayılır, program bunu uyarır.",
+   None, "analiz_kipi", "nakit akisi eylul oncesi tahsilat erken kayit pesinat 1 eylul nakit mevcudu planlama", sira=186)
+_e("Kayıt Ücreti Planlama'da personel satırları nasıl sıralanır?",
+   "**Personel** tablosunda başlığın altındaki **⇅** düğmesine basın: personel sınıfı, görev, grup, ad ya da net maaşa göre dizilir; ikinci tıklama ters çevirir. Tek satırı satır numarasının yanındaki **↑ ↓** ile taşıyın. Süzgeç açıkken yalnız görünen satırlar yer değiştirir. Sıra kaydedilir, hesap sonucu değişmez.",
+   None, "analiz_kipi", "personel sirala siralama satir tasi yukari asagi alfabetik maasa gore planlama", sira=187)
 
-# Ücretli bölümlerin yanıtları ayrı dosyada (V.1.1.5, sınama T3-13): Okulist Analiz kurulumunda / açık kopyada yoktur; burada yalnız
+# Ücretli bölümlerin yanıtları ayrı dosyada (V.1.1.5): Okulist Analiz kurulumunda / açık kopyada yoktur; burada yalnız
 # Analiz'de de görünen yanıtlar durur (düzey 0'da gösterilenlerin tamamı). Dosya varsa yanıtlar eklenir ve ortak sıraya dizilir.
 try:
     import bolumler as _bolumler
@@ -422,11 +495,11 @@ def gorunur(y, izin_var, modul_acik, duzey=None):
 
 
 def duzeye_gore(y, duzey):
-    """Yanıtın bu düzeyde gösterilecek hâli: düzey 0'da DUZEY0 çiftleri uygulanmış kopya, öbür düzeylerde yanıtın kendisi."""
-    if duzey != 0:
+    """Yanıtın bu düzeyde gösterilecek hâli: düzey 0'da DUZEY0, düzey 1–2'de DUZEY12 çiftleri uygulanmış kopya; Tam'da yanıtın kendisi."""
+    if duzey not in (0, 1, 2):
         return y
     s, t = y["soru"], y["yanit"]
-    for o, n in DUZEY0:
+    for o, n in DUZEY0 if duzey == 0 else DUZEY12:
         s, t = s.replace(o, n), t.replace(o, n)
     return dict(y, soru=s, yanit=t) if (s, t) != (y["soru"], y["yanit"]) else y
 
@@ -451,7 +524,7 @@ def ara(soru, izin_var=lambda ad: True, modul_acik=True, en_cok=4, duzey=None):
                 puan += 2
             elif any(uyar(s) for s in y["_c"]):
                 puan += 1
-        # günlük dille soruluş: kalıbın bütün kelimeleri soruda geçiyorsa yanıt öne çıkar (V.1.2, B12)
+        # günlük dille soruluş: kalıbın bütün kelimeleri soruda geçiyorsa yanıt öne çıkar (V.1.2)
         gunluk = max((len(a) for a in y["_g"] if all(any(_esles(k, s) or len(s) >= 3 and k.startswith(s) for k in q) for s in a)), default=0)
         if puan >= 3 or (puan >= 2 and len(q) == 1) or gunluk:
             sonuc.append((puan / (1 + 0.05 * len(y["_s"])) + 3 * gunluk, duzeye_gore(y, duzey)))

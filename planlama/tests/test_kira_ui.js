@@ -82,10 +82,10 @@ setTimeout(() => {
   ev(`loadObj(clone(S)); go('baslangic');`);
   ok(!q('#kiraMsg'), 'yeniden yüklenince not çıkmaz');
   ev(`delete S.personel[${i}].belge; S.personel[${i}].mevcutNet = ${yok.y[i][1]}; touch();`);
-  // 6) ekran: dört sütun tablonun sonunda; girişler S'ye yazar
+  // 6) ekran: dört sütun, V.1.2'nin altı sütunundan (başladığı ay, çalışma oranı, hazırlık ödeneği) önce; girişler S'ye yazar
   ev(`S.personel[${i}].kira = null; S.personel[${i}].kiraAy = null; S.personel[${i}].kiraBrut = null; go('personel');`);
   const ths = [...w.document.querySelectorAll('#tblpers thead tr:first-child th')].map((t) => t.textContent);
-  ok(ths.slice(-4).join(' | ') === 'Aylık kira (mevcut, kurum öder) | Kira artış ayı | Kira brüte dahil mi? | 2027 kira (12 ay)', 'son dört sütun: ' + ths.slice(-4).join(' | '));
+  ok(ths.slice(-10, -6).join(' | ') === 'Aylık kira (mevcut, kurum öder) | Kira artış ayı | Kira brüte dahil mi? | 2027 kira (12 ay)', 'kira sütunları: ' + ths.slice(-10, -6).join(' | '));
   const tr = w.document.querySelectorAll('#tblpers tbody tr')[i];
   ok(tr.children.length === ths.length && q('#tblpers tr.tot').children.length === ths.length, 'satır ve toplam satırında sütun sayısı başlıkla aynı');
   const kin = q(`[data-path="personel.${i}.kira"]`), ain = q(`[data-path="personel.${i}.kiraAy"]`), bin = q(`[data-path="personel.${i}.kiraBrut"]`);
@@ -93,7 +93,7 @@ setTimeout(() => {
   ain.value = 'Eylül'; fire(ain, 'change'); bin.value = 'Brüte dahil değil'; fire(bin, 'change');
   ok(ev(`S.personel[${i}].kira`) === 10000 && ev(`S.personel[${i}].kiraAy`) === 'Eylül' && ev(`S.personel[${i}].kiraBrut`) === 'Brüte dahil değil', 'ekrandan girilen kira, ay ve seçim kaydedilir');
   ok(ev(`R.pers[${i}].kiraBY`) === 153564 && ev('R.personelToplam.kira') === 153564, 'bütçe yılı kira ve toplam satırı 153.564');
-  // çalışma türü boş: kira gidere girmez, sütun ve toplam da 0 (inceleme 09.12.2026)
+  // çalışma türü boş: kira gidere girmez, sütun ve toplam da 0 (09.12.2026)
   const tur0 = ev(`S.personel[${i}].tur`);
   ev(`S.personel[${i}].tur = null; touch();`);
   ok(ev(`R.pers[${i}].kiraBY`) === 0 && ev('R.personelToplam.kira') === 0 && ev(`R.pers[${i}].uyari`).indexOf('Çalışma türü seçilmedi') >= 0, 'çalışma türü boş: kira sütunu ve toplam 0, uyarı var');

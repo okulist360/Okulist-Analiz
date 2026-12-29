@@ -137,7 +137,7 @@ def ana_ozet(con, f, bugun):
              ay_bas, son, _gecen_yil(ay_bas), _gecen_yil(son)] + d + [_gecen_yil(yil_bas)]).fetchone()
         sonuc.update(yil=yil_t or 0.0, yil_gecen=yil_g, ay=(ay_t or 0.0) if ay_var else 0.0,
                      ay_gecen=ay_g if ay_var else None)
-    # Kullanılabilirlik turu 1.4 (21.12.2026): kartın TUTARI Harcama analizinin aynı dönem toplamıyla aynı tanımdır (ozet_sayilar:
+    # (21.12.2026): kartın TUTARI Harcama analizinin aynı dönem toplamıyla aynı tanımdır (ozet_sayilar:
     # dönemin bütün faturaları, bugünden sonraki tarihli olanlar dahil). Geçen dönemle karşılaştırma eskisi gibi aynı günlere göre
     # ('yil_karsilastirma' / 'yil_gecen'): ileri tarihli fatura yoksa iki rakam aynıdır.
     sonuc["yil_karsilastirma"] = sonuc["yil"]

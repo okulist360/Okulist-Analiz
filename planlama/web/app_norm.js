@@ -7,16 +7,17 @@
 // saattir ve Türk = belgedeki − Native (silik sayı).
 let ING_MSG = false;
 const ingSayi = (v) => v !== null && v !== undefined && v !== '' && isFinite(Number(v));
-const ingToplamYol = (j) => ((PLAN_LIB_DATA.sinir && PLAN_LIB_DATA.sinir[String(j)]) || []).some((x) => x[0] === 6) ? `norm.plan.duz.${j}.6` : `norm.plan.ozel.${j}.6`;
-function ingNative(j) { const v = S.norm.native && S.norm.native.saat ? E.N(S.norm.native.saat[j]) : 0; return v > 0 ? v : 0; }
+// j: sınıf (0–8) ya da Anasınıfı yaş sütunu ('y0', 'y1', 'y2' – app_ozel.js)
+const ingToplamYol = (j) => kolYol(((PLAN_LIB_DATA.sinir && PLAN_LIB_DATA.sinir[String(kolSinif(j))]) || []).some((x) => x[0] === 6) ? 'duz' : 'ozel', j) + '.6';
+function ingNative(j) { const a = yasNo(j); if (a >= 0) { if (!E.blank(S.norm.yas.native[a])) return Math.max(0, E.N(S.norm.yas.native[a])); j = 0; } const v = S.norm.native && S.norm.native.saat ? E.N(S.norm.native.saat[j]) : 0; return v > 0 ? v : 0; }
 function ingTurkDeger(j) {        // Türk öğretmen saati; toplam yazılmamışsa null (belgedeki saat)
   const t = gp(S, ingToplamYol(j));
   if (!ingSayi(t)) return null;
   return fix(Number(t) - Math.min(ingNative(j), Number(t)), 8);
 }
-function ingTurkInp(j) {
+function ingTurkInp(j, c) {
   const ok = okunamadi('turk.' + j);
-  return `<input class="in turkin${ok !== null ? ` bad" title="${esc(OK_BASLIK(ok))}` : ''}" data-turk="${j}" data-t="num" data-g="pd" data-r="6" data-c="${j}" data-phf="norm.cizelge.6.saat.${j}" inputmode="decimal" autocomplete="off" value="${esc(ok !== null ? ok : dispBlur(ingTurkDeger(j), 'num'))}">`;
+  return `<input class="in turkin${ok !== null ? ` bad" title="${esc(OK_BASLIK(ok))}` : ''}" data-turk="${j}" data-t="num" data-g="pd" data-r="6" data-c="${c === undefined ? j : c}" data-phf="${kolPlan(j) ? kolPlan(j) + '.saat.6' : `norm.cizelge.6.saat.${j}`}" inputmode="decimal" autocomplete="off" value="${esc(ok !== null ? ok : dispBlur(ingTurkDeger(j), 'num'))}">`;
 }
 // kayıtlı çalışmada Native saati varsa Başlangıç'ta bir kez not (normalize ikiSatir işaretini yazar)
 function ingGecisVar(x) {
@@ -29,9 +30,9 @@ function ingMsgHtml() {
 function ingRender() {
   const okR = R.plan && R.norm && R.norm.cizelge;
   $$('input.turkin').forEach((el) => {
-    const j = Number(el.dataset.turk);
+    const j = el.dataset.turk;
     if (el !== document.activeElement && !el.classList.contains('bad')) { const v = dispBlur(ingTurkDeger(j), 'num'); if (el.value !== v) el.value = v; }
-    const f = okR && R.plan.fark[j] ? R.plan.fark[j].find((x) => x.r === 6) : null;
+    const f = (okR && ((kolSonuc(j) || {}).fark || []).find((x) => x.r === 6)) || null;
     el.classList.toggle('ortakFark', !!f);
     if (!el.classList.contains('bad')) el.title = f ? `İngilizce toplamı ${F(f.deger, 'd1').replace(/,0$/, '')} saat; belgedeki ortak saat: ${f.belge} – Eğitim Birimi ortak saatlerinden farklı` : 'Türk öğretmenin saati; İngilizce toplamı = Türk + Native';
   });
@@ -40,7 +41,7 @@ function ingRender() {
 }
 // Türk öğretmen hücresi: toplam = Türk + Native olarak ders planına yazılır; boş = belgedeki saat
 function ingTurkYaz(el) {        // yazılan Türk saatini ders planına toplam olarak yazar; yazılan yolu döndürür (geçersizse null)
-  const j = Number(el.dataset.turk), v = parseNum(el.value, false);
+  const j = el.dataset.turk, v = parseNum(el.value, false);
   if (v === undefined || (v !== null && (v < 0 || v > 40))) { okunamadiYaz('turk.' + j, el.value); el.classList.add('bad'); el.title = 'Geçerli bir saat girin (0–40)'; return null; }
   el.classList.remove('bad'); okunamadiYaz('turk.' + j, null);
   const yol = ingToplamYol(j);
@@ -53,21 +54,21 @@ document.addEventListener('input', (e) => {
 });
 // Native değişince Türk öğretmenin yazılmış saati korunur (yakalama evresi: genel işleyici Native'i yazmadan önce çalışır)
 document.addEventListener('input', (e) => {
-  const el = e.target, m = el && el.dataset && el.dataset.path && el.dataset.path.match(/^norm\.native\.saat\.(\d+)$/);
+  const el = e.target, m = el && el.dataset && el.dataset.path && el.dataset.path.match(/^norm\.(native\.saat|yas\.native)\.(\d+)$/);
   if (!m) return;
-  const j = Number(m[1]), turk = ingTurkDeger(j);
+  const j = (m[1] === 'yas.native' ? 'y' : '') + m[2], turk = ingTurkDeger(j);
   if (turk === null) return;
   const yeni = parseNum(el.value, false);
   if (yeni === undefined) return;
-  sp(S, ingToplamYol(j), fix(turk + Math.max(0, yeni === null ? 0 : yeni), 8));
+  sp(S, ingToplamYol(j), fix(turk + Math.max(0, yeni !== null ? yeni : yasNo(j) >= 0 ? E.N(S.norm.native.saat[0]) : 0), 8));      // yaş kutusu boşsa Anasınıfının Native saati
 }, true);
 document.addEventListener('focusin', (e) => {
   const el = e.target; if (!el || !el.dataset || el.dataset.turk === undefined) return;
-  if (okunamadi('turk.' + el.dataset.turk) === null) el.value = dispIn(ingTurkDeger(Number(el.dataset.turk)), 'num'); setTimeout(() => { try { el.select(); } catch (x) { /* yok */ } }, 0);
+  if (okunamadi('turk.' + el.dataset.turk) === null) el.value = dispIn(ingTurkDeger(el.dataset.turk), 'num'); setTimeout(() => { try { el.select(); } catch (x) { /* yok */ } }, 0);
 });
 document.addEventListener('focusout', (e) => {
   const el = e.target; if (!el || !el.dataset || el.dataset.turk === undefined || el.classList.contains('bad')) return;
-  el.value = dispBlur(ingTurkDeger(Number(el.dataset.turk)), 'num');
+  el.value = dispBlur(ingTurkDeger(el.dataset.turk), 'num');
 });
 
 // ================================================================ Norm Kadro: dışarı al / içeri al (eğitim birimiyle çalışma)
@@ -77,7 +78,7 @@ document.addEventListener('focusout', (e) => {
 // (bilgi). PERSONEL ADI, ÜCRET, BİRİM MALİYET YOK. Eğitim birimi dosyayı boş bir planlama dosyasında içeri alır (“norm kadro çalışması”),
 // aynı ekranlarda çalışır ve dışarı alıp geri gönderir. Ana çalışmaya alınınca yalnız bu norm alanları değişir (öğrenci, personel, ücret
 // değişmez; birim maliyet görev adıyla korunur); önce “ne değişecek” özeti + onay, sonra “Geri al”. Bozuk dosya hiçbir şeyi yazmaz.
-const NK_TUR = 'norm_kadro_calismasi', NK_SURUM = 1;
+const NK_TUR = 'norm_kadro_calismasi', NK_SURUM = 2;       // 2: Anasınıfı yaş grupları (yalnız ayrım açıkken yazılır; kapalıyken dosya sürüm 1'dir)
 const NK_GOREV_ALAN = ['ad', 'grup', 'yontem', 'olcut', 'dagitim', 'kalem', 'kapatma'];
 const NK_OKUTAN = ['okutan1', 'okutan2', 'okutan3', 'okutan3E'];
 let NORM_GERI = null;
@@ -85,14 +86,16 @@ const nkCalisma = () => (S && S.ui && S.ui.normCalisma && typeof S.ui.normCalism
 const nkOkul = () => (nkCalisma() ? nkCalisma().okul : S.meta.okul) || '';
 function normDisariVeri() {
   return {
-    tur: NK_TUR, surum: NK_SURUM, okul: nkOkul(), butceYili: E.N(S.meta.butceYili), tarih: new Date().toISOString(),
+    tur: NK_TUR, surum: yasAcik() ? 2 : 1, okul: nkOkul(), butceYili: E.N(S.meta.butceYili), tarih: new Date().toISOString(),
     aciklama: 'Kayıt Ücreti Planlama – norm kadro çalışması: ders planı, okutan atamaları ve görev tanımları. Personel adı, ücret ve birim maliyet içermez.',
     plan: clone(S.norm.plan),
     cizelge: S.norm.cizelge.map((c) => ({ ders: c.ders === undefined ? null : c.ders, okutan1: c.okutan1 || null, okutan2: c.okutan2 || null, okutan3: c.okutan3 || null, okutan3E: c.okutan3E || null, saat: (c.saat || []).slice(0, 9) })),
     native: { okutan1: S.norm.native.okutan1 || null, okutan2: S.norm.native.okutan2 || null, okutan3: S.norm.native.okutan3 || null, okutan3E: S.norm.native.okutan3E || null, saat: S.norm.native.saat.slice(0, 9) },
     gorevler: S.norm.gorevler.map((g) => { const x = {}; NK_GOREV_ALAN.forEach((k) => { x[k] = g[k] === undefined ? null : g[k]; }); return x; }),
     cinsiyetAyri: E.N(S.params.cinsiyetAyri) === 1 ? 1 : 0,
+    atolyeOkutan: S.params.atolyeOkutan, kulupGrup: E.blank(S.params.kulupGrup) ? null : E.N(S.params.kulupGrup),
     ogr: S.ogr.map((o, j) => ({ ad: o.ad, kademe: o.kademe, ogrenci: R.og[j].R, sube: R.og[j].sube, kiz: E.blank(o.kiz) ? null : E.N(o.kiz), kizSube: E.blank(o.kizSube) ? null : E.N(o.kizSube) })),
+    ...yasDosyaVeri(),
   };
 }
 // dosya denetimi: her alanın türü ve aralığı; ilk hatada anlaşılır ileti (hiçbir şey yazılmaz)
@@ -125,6 +128,9 @@ function normDosyaDenetle(o) {
     if (!duzNesne(c) || !NK_OKUTAN.every((k) => c[k] === undefined || metinMi(c[k])) || !metinMi(c.ders === undefined ? null : c.ders)) H('Okutan atamalarında geçersiz bilgi var.');
     if (c.saat !== undefined && (!Array.isArray(c.saat) || c.saat.length > 9 || !c.saat.every((v) => v === null || (sayiMi(v) && v >= 0 && v <= 40)))) H('Ders saatlerinde geçersiz bilgi var.');
   });
+  if (o.atolyeOkutan !== undefined && ['ogretmen', 'ekders'].indexOf(o.atolyeOkutan) < 0) H('Atölye / kulüp saatlerini kimin okutacağı okunamadı.');
+  if (o.kulupGrup !== undefined && o.kulupGrup !== null && !(sayiMi(o.kulupGrup) && o.kulupGrup >= 1 && o.kulupGrup <= 60)) H('Atölye / kulüp grup büyüklüğü okunamadı.');
+  yasDosyaDenetle(o.yas, H);
   const n = o.native;
   if (!duzNesne(n) || !Array.isArray(n.saat) || n.saat.length !== 9 || !n.saat.every((v) => v === null || (sayiMi(v) && v >= 0 && v <= 40)) || !NK_OKUTAN.every((k) => n[k] === undefined || metinMi(n[k]))) H('İngilizce Native saatleri okunamadı.');
   const GR = ['Eğitim', 'İdari', 'Destek'], YO = ['Ders saati', 'Şube', 'Öğrenci', 'Sabit'], DG = E.DAG_LIST.concat(['Branş saatleri', 'Ortaokul erkek', 'Ortaokul erkek dışı']), KL = ['Eğitim', 'Takviye Ders', 'Yemek', 'Kitap-Kırtasiye'], KP = ['Yeni kadro', 'Ek ders'];
@@ -155,6 +161,8 @@ function normDosyaYaz(s, o) {
     return y;
   });
   s.norm.native = { okutan1: o.native.okutan1 || null, okutan2: o.native.okutan2 || null, okutan3: o.native.okutan3 || null, okutan3E: o.native.okutan3E || null, saat: o.native.saat.map((v) => (v === null ? 0 : v)), ikiSatir: 1 };
+  ['atolyeOkutan', 'kulupGrup'].forEach((k) => { if (o[k] !== undefined) s.params[k] = o[k]; });      // önceki dosyada bu alanlar yoktur: seçim olduğu gibi kalır
+  yasDosyaYaz(s, o);
   return s;
 }
 // boş planlama dosyasında eğitim biriminin çalışması: varsayılanlar + dosyadaki öğrenci / şube sayıları (salt okunur) + norm alanları
@@ -182,6 +190,9 @@ function normFarkOzeti(s0, r0, s1, r1) {
   if (pl.length) sat.push(`• Ders planı (${pl.length} değişiklik): ${kisa(pl, 6)}`);
   const nt = []; for (let j = 0; j < 9; j++) if (E.N(s0.norm.native.saat[j]) !== E.N(s1.norm.native.saat[j])) nt.push(`${ad(j)} ${sa(E.N(s0.norm.native.saat[j]))} → ${sa(E.N(s1.norm.native.saat[j]))}`);
   if (nt.length) sat.push(`• İngilizce – Native öğretmen saati: ${kisa(nt, 6)}`);
+  sat.push(...yasFarkOzeti(s0, r0, s1, r1));
+  if (s0.params.atolyeOkutan !== s1.params.atolyeOkutan) sat.push(`• Atölye / kulüp: ${s1.params.atolyeOkutan === 'ekders' ? 'mevcut öğretmenler, ek dersle' : 'atölye öğretmeni'}`);
+  if ((s0.params.kulupGrup || null) !== (s1.params.kulupGrup || null)) sat.push(`• Atölye / kulüpte grup büyüklüğü: ${s0.params.kulupGrup || 'boş'} → ${s1.params.kulupGrup || 'boş'}`);
   let ok = 0; const czN = Math.max(s0.norm.cizelge.length, s1.norm.cizelge.length);
   for (let i = 0; i < czN; i++) NK_OKUTAN.forEach((k) => { if (((s0.norm.cizelge[i] || {})[k] || null) !== ((s1.norm.cizelge[i] || {})[k] || null)) ok++; });
   NK_OKUTAN.forEach((k) => { if ((s0.norm.native[k] || null) !== (s1.norm.native[k] || null)) ok++; });
@@ -325,6 +336,12 @@ RENDER.ogrenci = function () {
 
 // ================================================================ Açıklamalar: kısa özet + açılır “Ayrıntılar” (karar 11.12.2026
 // seçimi “Kısa özet + açılır ayrıntı”). Yazdırırken kapalı ayrıntılar açık basılır, sonra eski hâline döner.
+// Yazdır düğmeleri ve tarayıcının kendi yazdırması (Ctrl+P) aynı çıktıyı verir (V.1.2): Ctrl+P'de sınıf, açık sayfanın düğmesinden bulunur
+const YAZDIR_SINIF = { veli: 'print-lp', ozet: 'print-oz', pano: 'print-pano', yonetim: 'print-yon', fiyat: 'print-ul' };
+let YAZDIR_KENDI = false;
+function yazdir(sinif) { document.body.className = sinif; window.print(); setTimeout(() => { document.body.className = ''; }, 300); }
+window.addEventListener('beforeprint', () => { if (/print-/.test(document.body.className)) return; const v = ($('.view.act') || {}).id || ''; YAZDIR_KENDI = true; document.body.className = YAZDIR_SINIF[v.replace(/^v-/, '')] || 'print-cur'; });
+window.addEventListener('afterprint', () => { if (YAZDIR_KENDI) { YAZDIR_KENDI = false; document.body.className = ''; } });
 window.addEventListener('beforeprint', () => { $$('details.ayr').forEach((d) => { if (!d.open) { d.open = true; d.dataset.yazdir = '1'; } }); });
 window.addEventListener('afterprint', () => { $$('details.ayr[data-yazdir]').forEach((d) => { d.open = false; d.removeAttribute('data-yazdir'); }); });
 
@@ -431,7 +448,7 @@ function ikKilitAc(o) {            // init sonunda: parola sorulur; doğru parol
       recalc(); buildAll(); go('personel'); touch();
     });
 }
-// V.1.1.7 (C1): İK dosyası iki sekmede açıksa son yazan öbürünü ezmesin (app_core.js depoUyari ile aynı kural, şifreli kayıt anahtarında)
+// V.1.1.7: İK dosyası iki sekmede açıksa son yazan öbürünü ezmesin (app_core.js depoUyari ile aynı kural, şifreli kayıt anahtarında)
 let IK_DEPO_SON = null;
 const ikDepoHam = () => { try { return IK_BILGI ? localStorage.getItem(ikDepoAnahtari(IK_BILGI)) : null; } catch (x) { return null; } };
 const ikBaskaSekme = () => { const h = ikDepoHam(); return h !== null && h !== IK_DEPO_SON; };
@@ -460,7 +477,7 @@ function ikTaban(personel) {       // dosya oluşturulurken personel (adı dolu 
 const IK_PARAM_KALIR = ['enflasyon', 'enflasyon2', 'tefeTufe', 'asgOcak0', 'asgOcak1', 'asgOcak2', 'maasEk', 'maasEkSinif', 'artisKurali',
   'sgkIsci', 'sgkIsveren', 'sgkIsverenUcretli', 'sgkIsciEmekli', 'sgkIsverenEmekli', 'damga', 'sgkTavanKat', 'gvOran', 'gvLimit1',
   'ekUcret', 'ekUcretYeni', 'ekUcretSonraki', 'ekArtis', 'ekKats', 'ekTakvim', 'ekDersMax', 'takUcret', 'takArtis', 'saatMax1', 'saatMax2',
-  'saatDuzeni', 'dersHaftasi', 'ayHafta', 'sinif', 'ucretli', 'ucretliZam', 'normAcikDahil', 'cinsiyetAyri', 'subeKap', 'subeBirles', 'subeKapat'];
+  'saatDuzeni', 'dersHaftasi', 'ayHafta', 'sinif', 'ucretli', 'ucretliZam', 'normAcikDahil', 'cinsiyetAyri', 'subeKap', 'subeBirles', 'subeKapat', 'atolyeOkutan', 'kulupGrup', 'atolyeKatsayi', 'gorevDisi'];
 function ikDosyaVerisi() {
   const d = clone(DEFAULTS), s = normalize(d), P = S.params;
   s.meta = clone(S.meta); s.personel = clone(S.personel); s.norm = clone(S.norm);
@@ -540,13 +557,14 @@ function ikFark(veri, secim) {     // aday çalışma + özet
     else {
       if (String(eski.ad).trim() !== String(ip.ad).trim()) adDuz.push([eski.ad, ip.ad]);
       if (IK_MAAS.some((k) => ikSay(eski[k]) !== ikSay(ip[k]))) maas.push([ip.ad, ikSay(eski.mevcutNet), ikSay(ip.mevcutNet)]);
-      if (t) IK_DERS.forEach((k) => { const a = ikSay(eski[k]), b = ikSay(ip[k]), o = ikSay(t[k]); if (a !== o && b !== o && a !== b) cak.push({ id: ip.id, ad: ip.ad, alan: k, ana: a, ik: b }); });
+      if (t) IK_DERS.concat(S.params.gorevDisi.map((g) => 'gorevSaat.' + g.id)).forEach((k) => { const gs = (x) => (k.indexOf('gorevSaat.') === 0 ? ikSay((x.gorevSaat || {})[k.slice(10)]) : ikSay(x[k])), a = gs(eski), b = gs(ip), o = gs(t); if (a !== o && b !== o && a !== b) cak.push({ id: ip.id, ad: ip.ad, alan: k, ana: a, ik: b }); });
     }
     const belge = mp.belge && eski && !E.blank(eski.ad) ? mp.belge : undefined;
     Object.keys(ip).forEach((k) => { if (k !== 'belge') mp[k] = clone(ip[k]); });
+    if (t && t.gorevSaat && !ip.gorevSaat) delete mp.gorevSaat;      // İK bütün görev saatlerini boşaltmış
     if (belge) mp.belge = belge; else delete mp.belge;
     if (hedef >= 0) mp.id = eski.id; else if (ayri) mp.id = persYeniId();
-    cak.filter((c) => c.id === ip.id && secim && secim[c.id + '|' + c.alan] === 'ana').forEach((c) => { mp[c.alan] = c.ana; });
+    cak.filter((c) => c.id === ip.id && secim && secim[c.id + '|' + c.alan] === 'ana').forEach((c) => { sp(mp, c.alan, c.ana); });
   });
   S.personel.forEach((p, i) => {     // İK'nın listeden çıkardığı kişiler (dosya oluşturulduğunda vardı); sonradan ana çalışmada eklenen kişiye dokunulmaz
     if (p && p.id && !E.blank(p.ad) && T[p.id] && !ikIds.has(p.id) && !kullanilan.has(i)) { cik.push(p.ad); const b = clone(DEFAULTS.personel[0]); b.id = persYeniId(); yeni.personel[i] = b; }
@@ -569,7 +587,7 @@ function ikBekleyenHtml() {
   const tl = (v) => (v === null ? '—' : F(v, 'int'));
   const fark = f.y1 - f.y0;
   const cak = f.cak.length ? `<h3>Ders saati çakışması (${f.cak.length})</h3><p class="sub">Bu kişilerin ders saati dosya oluşturulduktan sonra ana çalışmada da (ör. norm kadro dosyasıyla) değişti ve İK başka bir değer gönderdi. Hangisi geçerli olsun?</p>
-<div class="tw"><table id="ikCakisma"><thead><tr><th>Kişi</th><th>Saat</th><th>Ana çalışma</th><th>İK dosyası</th><th>Geçerli olan</th></tr></thead><tbody>${f.cak.map((c) => { const ad = c.id + '|' + c.alan, ana = b.secim[ad] === 'ana'; return `<tr><td>${esc(c.ad)}</td><td>${esc(IK_DERS_AD[c.alan])}</td><td class="n">${tl(c.ana)}</td><td class="n">${tl(c.ik)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ik"${ana ? '' : ' checked'}> İK dosyası</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ana"${ana ? ' checked' : ''}> Ana çalışma</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
+<div class="tw"><table id="ikCakisma"><thead><tr><th>Kişi</th><th>Saat</th><th>Ana çalışma</th><th>İK dosyası</th><th>Geçerli olan</th></tr></thead><tbody>${f.cak.map((c) => { const ad = c.id + '|' + c.alan, ana = b.secim[ad] === 'ana'; return `<tr><td>${esc(c.ad)}</td><td>${esc(IK_DERS_AD[c.alan] || (S.params.gorevDisi.find((g) => 'gorevSaat.' + g.id === c.alan) || {}).ad || 'ders dışı görev')}</td><td class="n">${tl(c.ana)}</td><td class="n">${tl(c.ik)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ik"${ana ? '' : ' checked'}> İK dosyası</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ana"${ana ? ' checked' : ''}> Ana çalışma</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
   const adEs = f.adEs.length ? `<h3>Ana çalışmada aynı adlı kişi (${f.adEs.length})</h3><div class="msg w">⚠ Ana çalışmada aynı adlı kişi var; aynı kişiyse “Aynı kişi” seçin.</div>
 <div class="tw"><table id="ikAdEs"><thead><tr><th>Kişi</th><th>Seçim</th></tr></thead><tbody>${f.adEs.map((a) => { const ad = 'ad|' + a.id; return `<tr><td>${esc(a.ad)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayni"${a.ayni ? ' checked' : ''}> Aynı kişi (İK değerleri ana satıra yazılsın)</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayri"${a.ayni ? '' : ' checked'}> Ayrı kişi</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
   return `<div class="card noprint" id="ikIceriKart"><h2>Personeli içeri al – özet</h2>

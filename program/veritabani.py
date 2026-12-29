@@ -1,11 +1,14 @@
 """Yerel SQLite veri tabanı. Tüm veri 'veri/faturalar.db' dosyasında durur."""
 
 import collections
+import contextlib
 import csv
 import itertools
+import json
 import os
 import re
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -43,9 +46,39 @@ def saat_uyarisi(son_zamanlar, yayin=None, bugun=None):
     return None
 
 
+MESGUL_ILETISI = ("Başka bir işlem sürüyor (ör. süren bir yükleme ya da programın ikinci bir penceresi); bu işlem yapılmadı. "
+                  "Birkaç saniye sonra yeniden deneyin.")
+YUKLEME_MESGUL_ILETISI = ("Başka bir işlem sürüyor (ör. süren bir yükleme ya da programın ikinci bir penceresi); fatura yükleme başlamadı, hiçbir şey "
+                          "değişmedi. Birkaç saniye sonra yeniden deneyin.")
+YUKLEME_KILIT_DOSYASI = "yukleme.kilit"          # aynı anda yalnız bir süreç fatura yükler (işletim sistemi kilidi; süreç ölünce kendiliğinden kalkar)
+YUKLEME_KESILDI_ILETISI = ("Fatura yükleme sürerken başka bir işlem veri tabanını uzun süre tuttu; yükleme durdu. Okunan faturalar kayıtlı, kalanlar "
+                           "yüklenmedi. Birkaç saniye sonra aynı dosyaları yeniden okutun: kayıtlı olanlar atlanır, kalanlar tamamlanır.")
+
+
+class VeriMesgul(RuntimeError):
+    """Veri tabanını başka bir işlem tutuyor (26.12.2026); iletisi kullanıcıya olduğu gibi gösterilir."""
+
+
+def mesgul_mu(e):
+    """SQLite'ın hatası mı (pandas'ın sardığı hâli dahil)?"""
+    while e is not None:
+        m = str(e).lower()
+        if isinstance(e, sqlite3.OperationalError) and ("is locked" in m or "busy" in m) or "database is locked" in m:
+            return True
+        e = e.__cause__
+    return False
+
+
+def hata_metni(e):
+    """Ekrana yazılacak hata: bilinen SQLite hatası Türkçe, öbürleri kendi iletisiyle."""
+    return sqlite_hata_iletisi(e) or str(e)
+
+
 def sqlite_hata_iletisi(e):
     """SQLite'ın İngilizce işletim hatasından kullanıcıya gösterilecek Türkçe ileti (13.12.2026); tanınmazsa None."""
     m = str(e).lower()
+    if mesgul_mu(e):
+        return MESGUL_ILETISI
     if "full" in m:
         return "Sunucu bilgisayarın diski dolu; kayıt yapılmadı, hiçbir şey değişmedi. Diskte yer açıp yeniden deneyin."
     if "readonly" in m or "read-only" in m or "unable to open" in m:
@@ -57,6 +90,7 @@ def sqlite_hata_iletisi(e):
 VERI_KLASORU = Path(os.environ["FATURA_VERI_KLASORU"]) if os.environ.get("FATURA_VERI_KLASORU") else KLASOR / "veri"
 BASLANGIC = KLASOR / "baslangic"
 DB_YOLU = VERI_KLASORU / "faturalar.db"
+ORNEK_YOLU = lambda: None        # ornek_okul.py: “Örnek okulla gez” açık olan oturumda örnek veritabanının yolu, değilse None
 import goc  # noqa: E402
 import modul  # noqa: E402
 
@@ -64,14 +98,40 @@ import modul  # noqa: E402
 def _kayit_vt():
     """kayit.db'yi okuyan yardımcılar kayit_vt'dedir (15.12.2026: ücretli tablo adları analiz dosyalarında yok); kayıt bölümü
     yoksa (Okulist Analiz açık kopyası) None. kayit_vt veritabani'nı içe aktardığı için geç yüklenir."""
+    if ORNEK_YOLU():         # örnek okul: kayit.db'ye hiç bakılmaz
+        return None
     import bolumler
     return bolumler.yukle("kayit_vt")
+
+
+def kapali_butce():
+    """Kapanan ayların saklanan bütçe rakamları; Muhasebe bölümü ya da kayıt dosyası yoksa / örnek okulda None."""
+    if ORNEK_YOLU() or not (VERI_KLASORU / "kayit.db").exists():
+        return None
+    kv_ = _kayit_vt()
+    return kv_.kapali_butce() if kv_ else None
+
+
+def _gec_yuklenmis(gorulen, birim, ay, uuid, yuklenme, kapanis):
+    """Fatura, ayı kapandıktan sonra mı yüklendi? kapanis: _kapanis_bul'un verdiği (kapanış zamanı, kapatan ay). Kapanışta programda olan faturaların
+    listesinden (saat geri alınmış olsa da doğru); listesi olmayan kapanışta yüklenme zamanından. Hiç kapatılmamış ama sonraki Ağustos'u kapalı ayın
+    kendi listesi yoksa ve Ağustos'un listesi varsa o gün o ayda fiş yoktu: fatura geçtir (km._ay_listesi ile aynı ölçü; V.1.2, AL3)."""
+    zaman, kapatan = kapanis
+    liste = gorulen.get((birim, ay))
+    if liste is None and kapatan != ay and (birim, kapatan) in gorulen:
+        return True
+    return uuid not in liste if liste is not None else bool(yuklenme and str(yuklenme) > zaman)
+
+
+def _gorulenler():
+    kb = kapali_butce()
+    return kb.birim_gorulenleri() if kb else {}
 
 # Yapı yükseltmesi (istek 26.11.2026: güncellemede veri asla bozulmasın). Yapı 3'ten sonraki her değişiklik buraya
 # NUMARALI ADIM olarak eklenir: (yapı numarası, açıklama, işlev(con)). Adım veriyi korur (tablo silmez / yeniden kurmaz), tek
 # işlemde çalışır (goc.py). SEMA her zaman SON yapıyı anlatır: yeni veritabanı doğrudan son yapıyla kurulur.
 def dosya_anahtari(yol):
-    """Okunan dosyanın kaydı için yolun özeti (yazılımcı incelemesi 27.11.2026): satış faturası dosya adları öğrenci / veli adı
+    """Okunan dosyanın kaydı için yolun özeti (27.11.2026): satış faturası dosya adları öğrenci / veli adı
     içerebilir; yol açık saklanmaz."""
     import hashlib
     return "oz:" + hashlib.sha256(str(yol).encode("utf-8")).hexdigest()[:32]
@@ -90,9 +150,9 @@ def _goc_4_okunan_dosya_ozeti(con):
             con.execute("UPDATE okunan_dosyalar SET yol = ? WHERE yol = ?", [anahtar, yol])
 
 
-# ---------------------------------------------------------------- kişisel veri süzgeci (güvenlik incelemesi 28.11.2026)
+# ---------------------------------------------------------------- kişisel veri süzgeci (28.11.2026)
 KIMLIK_MASKESI = "•" * 11
-KIMLIK_YILDIZ = "***"          # kayıt / muhasebe hareket açıklaması (karar 07.12.2026, D4)
+KIMLIK_YILDIZ = "***"          # kayıt / muhasebe hareket açıklaması (karar 07.12.2026)
 _SAYI_KOSUSU = re.compile(r"\d+(?:[ .\-]\d+)*")          # rakam öbekleri; aralarında tek boşluk / nokta / tire olabilir
 _DENETIM_KARAKTERI = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
 # Öğrenci adı işaretleri: işaretten sonraki metin (ad) saklanmaz. "Öğrenci servisi", "öğrenci yemek bedeli" gibi kalem adları
@@ -193,7 +253,7 @@ def _goc_5_satir_metinleri(con):
 
 def _goc_6_muhtasar_dosya_ve_gorev(con):
     """(a) muhtasar.dosya: yüklenen beyanname dosyasının adı aynen saklanıyordu; ad TC kimlik no ya da kişi adı içerebilir
-    (inceleme 28.11.2026). Kayıtlı adlar güvenli etikete (dönem + MUHSGK) çevrilir; başka veri değişmez.
+    (28.11.2026). Kayıtlı adlar güvenli etikete (dönem + MUHSGK) çevrilir; başka veri değişmez.
     (b) meslek_gorev: meslek kodu → görev / branş eşlemesi için yeni tablo (meslek_grup'a dokunulmaz)."""
     if con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'muhtasar'").fetchone():
         con.execute("PRAGMA secure_delete = ON")      # eski ad veritabanı dosyasının boşalan yerinde de kalmasın (üzeri sıfırlanır)
@@ -290,7 +350,7 @@ def _goc_11_sabit_kalem(con):
 
 
 def _goc_12_kural_kapsami(con):
-    """“Bu kalemi hep böyle” kapsamı (V.1.1.4, sınama F-30): kural tablosuna yalnız boş bırakılabilir `bas_tarih` (kuralın konduğu
+    """“Bu kalemi hep böyle” kapsamı (V.1.1.4): kural tablosuna yalnız boş bırakılabilir `bas_tarih` (kuralın konduğu
     satırın fatura tarihi; kural yalnız SONRAKİ alımlara) ve `birim` (özel maliyette aynı şube) sütunları eklenir. Eski kurallarda ikisi
     de boş kalır: bugünkü gibi çalışırlar; hiçbir karar ya da kural değişmez, silinmez."""
     if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sabit_kural'").fetchone():
@@ -465,7 +525,7 @@ CREATE TABLE IF NOT EXISTS kapasite_kurallari (
 CREATE TABLE IF NOT EXISTS ikaz_durum (
     anahtar TEXT PRIMARY KEY, durum TEXT, aciklama TEXT, zaman TEXT);
 CREATE TABLE IF NOT EXISTS fatura_durum (
-    uuid TEXT PRIMARY KEY, durum TEXT NOT NULL, aciklama TEXT, zaman TEXT);
+    uuid TEXT PRIMARY KEY, durum TEXT NOT NULL, aciklama TEXT, zaman TEXT, dusum INTEGER);     -- dusum: kapali_ayda_reddedilenler
 -- Bir fatura satırına özel grup (aynı adlı öbür kalemler etkilenmez) ve analiz dışı bırakılan satırlar.
 -- Satır (fatura_uuid, sira) ile tanınır; faturalar yeniden yüklense de korunur.
 CREATE TABLE IF NOT EXISTS satir_grup (
@@ -473,10 +533,15 @@ CREATE TABLE IF NOT EXISTS satir_grup (
     PRIMARY KEY (fatura_uuid, sira));
 CREATE TABLE IF NOT EXISTS sabit_karar (fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, karar TEXT NOT NULL, sure INTEGER,
     kim TEXT, zaman TEXT, kalem TEXT, PRIMARY KEY (fatura_uuid, sira));
+CREATE TABLE IF NOT EXISTS sabit_firma_kural (vkn TEXT NOT NULL, anahtar TEXT NOT NULL, ad TEXT, bas_tarih TEXT, kim TEXT, zaman TEXT,
+    PRIMARY KEY (vkn, anahtar));
 CREATE TABLE IF NOT EXISTS sabit_kural (grup TEXT NOT NULL, anahtar TEXT NOT NULL, karar TEXT NOT NULL, sure INTEGER,
     kim TEXT, zaman TEXT, kalem TEXT, bas_tarih TEXT, birim TEXT, PRIMARY KEY (grup, anahtar));
 CREATE TABLE IF NOT EXISTS satir_haric (
     fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, aciklama TEXT, zaman TEXT, PRIMARY KEY (fatura_uuid, sira));
+-- Kapalı ayın ve deftere kaydedilmiş faturanın fişindeki hesap kodu (V.1.2; kayıt bölümü yazar, elle girilen bilgilerle yedeklenir)
+CREATE TABLE IF NOT EXISTS fis_kodu (
+    fatura_uuid TEXT NOT NULL, sira INTEGER NOT NULL, kod TEXT NOT NULL, zaman TEXT, PRIMARY KEY (fatura_uuid, sira));
 -- Kullanıcının kendi ikaz kuralları (tur: tutar, irsaliyeli, yuvarlak, firma, kalem)
 CREATE TABLE IF NOT EXISTS ikaz_kurallari (
     id INTEGER PRIMARY KEY AUTOINCREMENT, aktif INTEGER DEFAULT 1, tur TEXT NOT NULL, deger TEXT,
@@ -485,6 +550,12 @@ CREATE TABLE IF NOT EXISTS ikaz_kurallari (
 -- yedekten geri yüklemeyle değişmez.
 CREATE TABLE IF NOT EXISTS islem_gunlugu (
     id INTEGER PRIMARY KEY AUTOINCREMENT, zaman TEXT, kullanici TEXT, islem TEXT, hedef TEXT, onceki TEXT, yeni TEXT);
+-- Sözleşme ve kira takvimi (V.1.2; sozlesme_takvim.py): yenilenen dönem yeni satırdır (zincir), silme yoktur; bedel kuruş, KDV hariç
+CREATE TABLE IF NOT EXISTS kurum_sozlesmeleri (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, zincir INTEGER, onceki_id INTEGER, ad TEXT NOT NULL, tur TEXT NOT NULL, karsi_taraf TEXT, birim TEXT,
+    baslangic TEXT NOT NULL, bitis TEXT, artis_tarihi TEXT, artis_kurali TEXT NOT NULL DEFAULT 'yok', artis_orani REAL, artis_notu TEXT,
+    bedel INTEGER NOT NULL, bedel_donem TEXT NOT NULL DEFAULT 'aylik', grup TEXT, durum TEXT NOT NULL DEFAULT 'acik', gecerli_son TEXT,
+    kapanis_nedeni TEXT, olusturma TEXT, degisme TEXT);
 CREATE TABLE IF NOT EXISTS butce_esleme (
     grup TEXT NOT NULL, alt_grup TEXT NOT NULL, kod TEXT NOT NULL, PRIMARY KEY (grup, alt_grup));
 -- Kurumun kestiği satış faturaları (öğrenci faturaları). Gider tablolarından ayrıdır.
@@ -568,17 +639,20 @@ SATIR_ALANLARI = [
 
 
 def baglan():
+    ornek = ORNEK_YOLU()
     VERI_KLASORU.mkdir(exist_ok=True)
-    con = sqlite3.connect(DB_YOLU, timeout=15)       # ağ kipinde başkası yazarken 15 sn bekler (kayit.db ile aynı)
+    con = sqlite3.connect(ornek or DB_YOLU, timeout=15)       # ağ kipinde başkası yazarken 15 sn bekler (kayit.db ile aynı)
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA foreign_keys=ON")
     con.execute("PRAGMA busy_timeout=15000")
     # Türkçe harflerde büyük/küçük harf ve şapka duyarsız arama: ANAHTAR(mal_adi) LIKE '%akilli tahta%'
     # (SQLite'ın LIKE'ı yalnız İngilizce harflerde büyük/küçük harfe duyarsızdır.)
     con.create_function("ANAHTAR", 1, lambda s: g.anahtar(s) if s else "", deterministic=True)
+    if ornek:                        # örnek okul: ornek_okul.kur son yapıyla kurmuştur; yükseltme / açılış işleri gerçek veriye özgüdür
+        return con
     if _HAZIR and con.execute("PRAGMA user_version").fetchone()[0] == SURUM:
         return con
-    with _KURULUM_KILIDI:            # mimari incelemesi (24.11.2026): yükseltme / kurulum aynı anda iki iş parçacığında çalışmaz
+    with _KURULUM_KILIDI:            # 24.11.2026: yükseltme / kurulum aynı anda iki iş parçacığında çalışmaz
         return _kur(con)
 
 
@@ -586,13 +660,13 @@ def _kur(con):
     """baglan'ın yavaş yolu (kilit altında): yapı yükseltmesi ve program açılışındaki bir kerelik kurulum."""
     surum = con.execute("PRAGMA user_version").fetchone()[0]
     if surum > SURUM:
-        # yönetici incelemesi (22.11.2026): veri programdan yeniyse silinmez; program açılmaz (eski program yeni veriyi bozmasın)
+        # 22.11.2026: veri programdan yeniyse silinmez; program açılmaz (eski program yeni veriyi bozmasın)
         con.close()
         raise RuntimeError(f"Analiz veri tabanı programın daha yeni bir sürümüyle oluşturulmuş (yapı {surum}, program {SURUM}). "
                            "Veriyi korumak için açılmadı; programın güncel sürümünü kurun.")
     if surum != SURUM and surum and con.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='faturalar'").fetchone()[0]:
-        # yapı değişmeden önce kopya (faturalar yeniden okunacak). Mimari incelemesi (24.11.2026): kopya alınamazsa (disk dolu,
+        # yapı değişmeden önce kopya (faturalar yeniden okunacak). 24.11.2026: kopya alınamazsa (disk dolu,
         # izin) tablolar SİLİNMEZ, program açılmaz; kopya adı zaman damgalıdır (ikinci yükseltme öncekini ezmesin).
         from datetime import datetime as _dt
         # aynı yapı ve gün için tek kopya, son 3 kopya kalır (adım açılmazsa her denemede yeni kopya birikmesin – 28.11.2026)
@@ -650,9 +724,11 @@ def _kur(con):
         for _ad in ("faturalar", "satis_faturalar"):      # şube: adres örneği imzası ve kurum tarafı metin (28.11.2026): yalnız sütun ekler
             _sutun_ekle(con, _ad, "sube_imza", "TEXT")
             _sutun_ekle(con, _ad, "sube_metin", "TEXT")
+        _sutun_ekle(con, "fatura_durum", "dusum", "INTEGER")     # 1 = red, kapalı ayın bütçesinden sonraki ayda düşülür; boş = önceden konmuş işaret (V.1.2)
         _sutun_ekle(con, "satis_faturalar", "alici_kisi", "INTEGER")     # öğrenci sayısı (06.12.2026): yalnız sütun ekler, veri korunur
         con.executescript(SEMA)
         _baslangic_verileri(con)
+        __import__("demirbas").gecisleri_yaz(con)           # demirbaş sınırı ve binek araç kıst kuralının geçiş zamanı: bir kez (V.1.2)
         _kurallar_degistiyse_grupla(con)
         _yon_duzeltme_bir_kez(con)
         _HAZIR = True
@@ -782,7 +858,7 @@ SIFRE_AYARI = "giris_sifresi"
 
 
 def sifre_ozetini_kopyadan_sil(kopya):
-    """Yedek KOPYASINDAN giriş şifresinin özetini siler (güvenlik incelemesi 28.11.2026: özet yedeğe girmez).
+    """Yedek KOPYASINDAN giriş şifresinin özetini siler (28.11.2026: özet yedeğe girmez).
     kopya: yedek dosyasına açılmış sqlite bağlantısı – canlı veri tabanının bağlantısı ASLA verilmez. Kopya geri konursa program
     şifresiz açılır; şifre Ayarlar'dan yeniden konur."""
     try:
@@ -792,7 +868,7 @@ def sifre_ozetini_kopyadan_sil(kopya):
     except sqlite3.OperationalError:
         pass                                 # ayar tablosu yok: silinecek özet de yok
 SIFRE_EN_AZ = 6
-# Yaygın / tahmin edilir şifreler (önce kayit_vt'de; V.1.1.4, sınama T3-09: Okulist Analiz şifresinde de denetlenir – tek liste burada)
+# Yaygın / tahmin edilir şifreler (önce kayit_vt'de; V.1.1.4: Okulist Analiz şifresinde de denetlenir – tek liste burada)
 YAYGIN_SIFRELER = frozenset("""123456 1234567 12345678 123456789 1234567890 987654321 111111 1111111111 000000 0000000000 123123 123123123 112233 121212 654321 666666 777777 888888 999999 1q2w3e 1q2w3e4r 1q2w3e4r5t q1w2e3r4 qwerty qwertyui qwertyuiop asdfgh asdfghjkl zxcvbnm zxcvbn password password1 password123 passw0rd parola parola123 sifre sifre123 şifre şifre123 sifrem şifrem admin admin123 administrator yonetici yönetici root letmein welcome iloveyou abc123 abcdef qazwsx trustno1 dragon monkey football baseball superman batman master sunshine princess shadow michael jordan23 galatasaray fenerbahce besiktas trabzonspor istanbul ankara izmir turkiye türkiye turkey kocaeli okul okul123 ogrenci öğrenci ogretmen öğretmen muhasebe muhasebe123 kayit kayıt kayit123 deneme deneme123 test test123 test1234 changeme mustafa mehmet ahmet ali ayse ayşe fatma zeynep emine hatice elif yusuf murat ibrahim hasan huseyin hüseyin 1903 1905 1907 1923 19051905 19071907 19031903 asd123 asdasd asdasdasd qweqwe qweasd zxc123 aaaaaa password1! qwerty123 qwerty1234 123qwe 123abc 12qwaszx 1qaz2wsx zaq12wsx""".split()) | {
     # açık kopyanın sızıntı denetimi on haneli sayıyı / harf+rakam öbeğini numara / commit sanmasın diye parçalanarak yazılır
     "".join(map(str, range(10))), "".join(map(str, range(9, -1, -1))), "abcd" + "1234", "aa" + "123456", "a" + "123456",
@@ -848,7 +924,7 @@ DENEME_HAK, DENEME_PENCERE_DK, DENEME_KILIT_DK = 5, 15, 5          # Okulist Kay
 
 
 def sifre_dene(con, sifre, adres="yerel", an=None):
-    """Okulist Analiz'in şifre denemesi, deneme sınırıyla (G2-5): aynı adresten 15 dakikada 5 yanlış → 5 dakika bekler. Deneme, şifre
+    """Okulist Analiz'in şifre denemesi, deneme sınırıyla: aynı adresten 15 dakikada 5 yanlış → 5 dakika bekler. Deneme, şifre
     hesabından önce yazılır; aynı anda gelen denemeler sınırı aşamaz. Dönen: None (doğru) ya da ekrana yazılacak ileti."""
     import json
     from datetime import datetime, timedelta
@@ -948,8 +1024,20 @@ def veri_surumu(con):
     return int(ayar_oku(con, "veri_surumu", "0"))
 
 
+def rakam_imzasi(con):
+    """veri_surumu + kayıt dosyasının değişme izi: rakamı kayıt bölümünden de beslenen hesapların (Bütçe – Gerçekleşen) önbelleği buna bağlıdır."""
+    iz = []
+    for ad in ("kayit.db", "kayit.db-wal"):
+        try:
+            s = (VERI_KLASORU / ad).stat()
+            iz.append((s.st_mtime_ns, s.st_size))
+        except OSError:
+            iz.append(None)
+    return (veri_surumu(con), *iz)
+
+
 def veri_degisti(con):
-    # tek SQL cümlesiyle artar (inceleme 24.11.2026: oku-yaz arasında başka kullanıcı yazarsa sürüm bir kez artıyordu, önbellek eski kalıyordu)
+    # tek SQL cümlesiyle artar (24.11.2026: oku-yaz arasında başka kullanıcı yazarsa sürüm bir kez artıyordu, önbellek eski kalıyordu)
     con.execute("INSERT INTO ayar (anahtar, deger) VALUES ('veri_surumu', '1') "
                 "ON CONFLICT(anahtar) DO UPDATE SET deger = CAST(CAST(deger AS INTEGER) + 1 AS TEXT)")
     con.commit()
@@ -1079,7 +1167,10 @@ def kurum_adi_degistir(con, eski, yeni):
         return "Bu kurum şubelere ayrılıyor; şube adları Veri ve ayarlar › Kurum bilgileri › Şubeler sekmesinden değiştirilir."
     for vkn, in con.execute("SELECT DISTINCT alici_vkn FROM faturalar WHERE birim = ?", [eski]).fetchall():
         con.execute("INSERT OR REPLACE INTO kurum_adlari (vkn, ad) VALUES (?, ?)", [vkn, yeni])
+    fis_kodlarini_sabitle(con)
     birim_adini_tasi(con, eski, yeni)
+    con.commit()
+    sube_birimini_tasi([(eski, yeni)])
     veri_degisti(con)
     return None
 
@@ -1088,7 +1179,7 @@ def birim_adini_tasi(con, eski, yeni, vkn=None):
     """Bir kurum / şube adına bağlı bütün kayıtları yeni ada geçirir (commit etmez). vkn verilirse fatura tabloları yalnız o
     kurumun faturalarında değişir (aynı kısa adı taşıyan başka bir kurumun faturalarına dokunulmaz); ada bağlı öbür tablolar
     (kurum bilgileri, personel, bütçe planı…) her durumda yeni ada geçer."""
-    # yazılımcı incelemesi (27.11.2026): personel (muhtasar), kira, işyeri eşlemesi, ek personel gideri, kayıt takibi ve bütçe planları
+    # 27.11.2026: personel (muhtasar), kira, işyeri eşlemesi, ek personel gideri, kayıt takibi ve bütçe planları
     # da yeni ada geçer – önceden bunlar eski adda kalıp kurumun personel gideri ve planları kayboluyordu
     if vkn:
         con.execute("UPDATE satirlar SET birim = ? WHERE birim = ? AND fatura_uuid IN (SELECT uuid FROM faturalar WHERE alici_vkn = ?)",
@@ -1098,12 +1189,20 @@ def birim_adini_tasi(con, eski, yeni, vkn=None):
     for tablo, sutun in (("faturalar", "birim"), ("satirlar", "birim"), ("kurum_bilgileri", "birim"), ("satis_faturalar", "birim"),
                          ("muhtasar_calisan", "birim"), ("muhtasar", "kira_birimi"), ("isyeri_sube", "birim"), ("kisi_sube", "birim"),
                          ("personel_ek", "birim"),
-                         ("kayit_takip", "birim"), ("butce_planlari", "birim")):
+                         ("kayit_takip", "birim"), ("butce_planlari", "birim"), ("kurum_sozlesmeleri", "birim")):
         if vkn and tablo in ("faturalar", "satirlar", "satis_faturalar"):
             continue
         # kurum_bilgileri: yeni adda aynı yılın bilgisi zaten varsa o satır eski adda kalır (silinmez, birincil anahtar çakışmaz)
         con.execute(f"UPDATE {'OR IGNORE ' if tablo == 'kurum_bilgileri' else ''}{tablo} SET {sutun} = ? WHERE {sutun} = ?", [yeni, eski])
     con.execute("UPDATE ikaz_durum SET anahtar = REPLACE(anahtar, ?, ?)", [f"|{eski}|", f"|{yeni}|"])
+
+
+def sube_birimini_tasi(adlar, vkn=None):
+    """Kayıt bölümündeki şubelerin bütçe birimi (subeler.birim) de yeni ada geçer; yoksa kapalı ayın faturaları kilitsiz görünüyordu (V.1.2).
+    birim_adini_tasi'dan ve commit'ten HEMEN SONRA çağrılır (ayrı veri tabanı dosyası)."""
+    kv_ = _kayit_vt()
+    if kv_ and adlar:
+        kv_.sube_birimini_tasi(VERI_KLASORU / "kayit.db", adlar, vkn)
 
 
 # ------------------------------------------------------------------ yedekleme
@@ -1114,13 +1213,15 @@ YEDEK_TABLOLARI = ["kurum_bilgileri", "kalem_gruplari", "ek_gruplar", "ikaz_duru
                    "kurum_adlari", "sube_kurallari", "sube_serileri", "sube_firmalari", "kapasite_kurallari", "vuk_sinirlari",
                    "butce_esleme", "fatura_durum",
                    "butce_planlari", "kayit_takip", "isyeri_sube", "kisi_sube", "meslek_grup", "meslek_gorev", "odeme_kodlari", "isveren_oranlari", "yil_parametreleri",
-                   "personel_ek", "satir_grup", "satir_haric", "ikaz_kurallari", "fatura_kayit", "sabit_karar", "sabit_kural"]
+                   "personel_ek", "satir_grup", "satir_haric", "ikaz_kurallari", "fatura_kayit", "sabit_karar", "sabit_kural", "sabit_firma_kural", "kurum_sozlesmeleri",
+                   "fis_kodu"]
 YEDEK_SAKLAMA = 30  # gün
 # Yedeğe giren ayarlar (ayar tablosundaki anahtarlar)
 # Görünüm seçimleri (arka plan, yoğunluk; bkz. gorunum.py) de yedeğe girer ama "kuralları varsayılana
 # döndür" ile silinmez; eski bir yedekte yoksa geri yüklemede değiştirilmez.
 GORUNUM_AYARLARI = ["gorunum_arka_plan", "gorunum_yogunluk", "gorunum_saydamlik"]
-YEDEK_AYARLARI = ["lisans_kabul|0", "satis_kelimeleri", "irsaliye_ifadeleri", "fatura_klasoru", "demirbas_sinir_esasi", "hesap_donemi_bas_ay", "isveren_oran_surumu", "isveren_oran_teyit"] + GORUNUM_AYARLARI
+YEDEK_AYARLARI = ["lisans_kabul|0", "lisans_kabul|1", "lisans_kabul|2", "satis_kelimeleri", "irsaliye_ifadeleri", "fatura_klasoru", "demirbas_sinir_esasi", "hesap_donemi_bas_ay", "isveren_oran_surumu", "isveren_oran_teyit",
+                  "sozlesme_uyari_gun"] + GORUNUM_AYARLARI
 
 
 def kullanici_verisi(con):
@@ -1151,13 +1252,15 @@ def _yedek_bos(veri):
         t[ad]["satirlar"] for ad in ("kurum_bilgileri", "kalem_gruplari", "ek_gruplar",
                                      "ikaz_durum", "kurum_adlari", "sube_kurallari", "sube_serileri", "sube_firmalari", "butce_esleme",
                                      "fatura_durum", "butce_planlari",
-                                     "kayit_takip", "personel_ek", "meslek_grup", "meslek_gorev", "isyeri_sube", "kisi_sube") if ad in t))
+                                     "kayit_takip", "personel_ek", "meslek_grup", "meslek_gorev", "isyeri_sube", "kisi_sube", "kurum_sozlesmeleri") if ad in t))
 
 
 def yedekle(con):
     """Bugünün yedek dosyasını yazar. Elle girilmiş bilgi yoksa dosya yazmaz
     (boş bir veri tabanı eski yedeğin üzerine yazılmasın). Dönen: dosya yolu ya da None."""
     import json
+    if ayar_oku(con, "ornek_okul"):          # örnek okulun hayali verisi yedeğe girmez
+        return None
     veri = kullanici_verisi(con)
     if _yedek_bos(veri):
         return None
@@ -1181,7 +1284,7 @@ def yedekler():
 
 def yedek_adi(yol):
     """Yedek dosyasının ekranda görünen adı (tarih ve varsa açıklama): kullanici_verileri_2026-12-14_silme-oncesi-185748 →
-    "14.12.2026 · silme öncesi 18:57:48". Yalnız gösterim (dosya adı değişmez; video denetimi 14.12.2026)."""
+    "14.12.2026 · silme öncesi 18:57:48". Yalnız gösterim (dosya adı değişmez; 14.12.2026)."""
     ad = yol.stem.replace("kullanici_verileri_", "")
     m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:_(.*))?$", ad)
     if not m:
@@ -1211,6 +1314,8 @@ def girilenleri_sil(con, kurum=True, gruplar=True, ikazlar=True, kurallar=False)
         YEDEK_KLASORU.mkdir(parents=True, exist_ok=True)
         yedek = YEDEK_KLASORU / f"kullanici_verileri_{datetime.now():%Y-%m-%d}_silme-oncesi-{datetime.now():%H%M%S}.json"
         yedek.write_text(json.dumps(veri, ensure_ascii=False, indent=1), encoding="utf-8")
+    if gruplar or kurallar:
+        fis_kodlarini_sabitle(con)
     silinen = {}
     if kurum:
         silinen["Kurum bilgisi"] = con.execute("DELETE FROM kurum_bilgileri").rowcount
@@ -1223,7 +1328,14 @@ def girilenleri_sil(con, kurum=True, gruplar=True, ikazlar=True, kurallar=False)
         silinen["Bütçe hesap kodu eşlemesi"] = con.execute("DELETE FROM butce_esleme").rowcount
     if ikazlar:
         silinen["İkaz durumu / notu"] = con.execute("DELETE FROM ikaz_durum").rowcount
-        silinen["Reddedilen / iptal fatura işareti"] = con.execute("DELETE FROM fatura_durum").rowcount
+        n = 0
+        for (u,) in con.execute("SELECT uuid FROM fatura_durum").fetchall():      # kapalı ayın fişini değiştirecek işaret yerinde kalır (V.1.2)
+            try:
+                _durum_denetle(con, u, False)
+            except KapaliAy:
+                continue
+            n += con.execute("DELETE FROM fatura_durum WHERE uuid = ?", [u]).rowcount
+        silinen["Reddedilen / iptal fatura işareti"] = n
         durumlari_uygula(con)
     if kurallar:
         con.execute("DELETE FROM kapasite_kurallari")
@@ -1243,14 +1355,28 @@ def girilenleri_sil(con, kurum=True, gruplar=True, ikazlar=True, kurallar=False)
     return silinen, yedek
 
 
-def geri_yukle(con, veri):
+def geri_yukleme_uyarisi():
+    """Kapatılmış ay varken yedekten dönmeden önce gösterilen ve onaylanan uyarı; kapalı ay yoksa boş."""
+    kv_ = _kayit_vt()
+    aylar = kv_.kapali_ay_listesi(VERI_KLASORU / "kayit.db") if kv_ else []
+    return "" if not aylar else (
+        f"Kapatılmış {len(aylar)} ay var ({', '.join(a[5:7] + '/' + a[:4] for a in aylar[:6])}{' …' if len(aylar) > 6 else ''}). Kapalı aylar "
+        "yedekteki hâline döner: faturaların şubesi, kayıt ayı ve red / iptal işareti yedekteki gibi olur, kapalı ayların fişleri "
+        "Luca'ya verilenden farklı çıkabilir.")
+
+
+def geri_yukle(con, veri, kapali_onay=False):
     """Yedekteki elle girilmiş bilgileri geri yükler (mevcut olanların yerine geçer).
-    TEK işlemdir (sürüm öncesi inceleme 28.11.2026): herhangi bir adımda hata olursa (bozuk / eksik yedek dosyası dahil) yapılan
+    TEK işlemdir (28.11.2026): herhangi bir adımda hata olursa (bozuk / eksik yedek dosyası dahil) yapılan
     bütün değişiklikler geri alınır; mevcut bilgiler yarı silinmiş hâlde kalmaz. Hata çağırana aynen gider."""
     if veri.get("bicim") != 1 or "tablolar" not in veri:
         raise ValueError("Bu dosya bir Okulist Analiz yedeği değil.")
+    uyari = geri_yukleme_uyarisi()
+    if uyari and not kapali_onay:
+        raise KapaliAy(uyari + " Devam etmek için uyarıyı onaylayın.")
     if con.in_transaction:
         con.commit()                 # önceden bekleyen bir iş varsa o ayrı kaydedilir; geri alma yalnız bu yüklemeyi kapsar
+    fis_kodlarini_sabitle(con)
     con.execute("BEGIN IMMEDIATE")
     try:
         _geri_yukle(con, veri)
@@ -1258,6 +1384,7 @@ def geri_yukle(con, veri):
     except BaseException:
         con.rollback()
         raise
+    fis_kodlarini_sabitle(con)       # yedekten gelen, kilidi kalkmış faturanın kodu silinir
     veri_degisti(con)
 
 
@@ -1270,9 +1397,10 @@ def _geri_yukle(con, veri):
         mevcut = [c[1] for c in con.execute(f"PRAGMA table_info({ad})")]
         sutunlar = [s for s in icerik["sutunlar"] if s in mevcut]
         yerler = [icerik["sutunlar"].index(s) for s in sutunlar]
-        con.execute(f"DELETE FROM {ad}")
+        if ad != "fis_kodu":         # kapalı ayın saklı hesap kodu: bugünkü kalır, yedektekinden yalnız eksik olanlar tamamlanır
+            con.execute(f"DELETE FROM {ad}")
         con.executemany(
-            f"INSERT OR REPLACE INTO {ad} ({', '.join(sutunlar)}) "
+            f"INSERT OR {'IGNORE' if ad == 'fis_kodu' else 'REPLACE'} INTO {ad} ({', '.join(sutunlar)}) "
             f"VALUES ({', '.join('?' for _ in sutunlar)})",
             [[r[i] for i in yerler] for r in icerik["satirlar"]])
     con.execute("UPDATE saticilar SET elle_grup = NULL, elle_alt = NULL")
@@ -1352,18 +1480,25 @@ def firma_gecmisi(con, en_az_satir=5, oran=0.7):
 
 
 def disk_siniri(con):
-    """tarih → o tarihteki VUK md. 313 demirbaş sınırı (TL) ya da None. SSD / disk gruplaması için (g.disk_sinir_karari)."""
+    """(tarih, fatura uuid ya da None) → o tarihteki VUK md. 313 demirbaş sınırı (TL) ya da None. SSD / disk gruplaması için (g.disk_sinir_karari)."""
     import demirbas
     try:
         tablo = demirbas.sinirlar(con)
     except sqlite3.Error:
-        return lambda tarih: None
-    return lambda tarih: demirbas.tarih_siniri(tablo, tarih) if tarih else None
+        return lambda tarih, uuid=None: None
+    return lambda tarih, uuid=None: demirbas.tarih_siniri(tablo, tarih, uuid) if tarih else None
+
+
+KORUMA_KAPALI, KORUMA_KAYDEDILDI = "Bu ay kapalı", "Deftere kaydedildi"
+KORUMA_COZUMU = {
+    KORUMA_KAPALI: "Ay açılmadan bu satırın grubu değişmez. Düzeltme gerekiyorsa ilk açık ayın tarihiyle düzeltme fişi yapılır.",
+    KORUMA_KAYDEDILDI: "“Kaydedildi” işareti kaldırılmadan bu satırın grubu değişmez. Düzeltme gerekiyorsa ilk açık ayın tarihiyle düzeltme fişi yapılır.",
+}
 
 
 def korunan_faturalar(con):
-    """Gruplaması kendiliğinden değişmeyecek faturalar: “deftere kaydedildi” işaretli olanlar ve faturanın kendi ayı, kayıt ayı ya da
-    muhasebeye işlendiği ay kapalı olanlar (Ağustos'u kapanmış hesap döneminin bütün ayları dahil). Kapalı ay okunamazsa hepsi korunur."""
+    """Gruplaması değişmeyecek faturalar {uuid: neden}: “deftere kaydedildi” işaretli olanlar ve faturanın kendi ayı, kayıt ayı ya da
+    muhasebeye işlendiği ay kapalı olanlar (Ağustos'u kapanmış hesap döneminin bütün ayları dahil). Kapalı ay okunamazsa hata verir."""
     kv_ = _kayit_vt()
     kapali = kv_.kapali_birim_aylari(VERI_KLASORU / "kayit.db", hata_yut=False) if kv_ else {}
     islenen = kv_.fatura_hareket_aylari(VERI_KLASORU / "kayit.db") if kv_ else {}
@@ -1372,32 +1507,276 @@ def korunan_faturalar(con):
         if a[5:7] == "08":
             son_agustos[b] = max(a, son_agustos.get(b, ""))
     kapali_mi = lambda birim, ay: bool(ay) and ((birim, ay) in kapali or ay < son_agustos.get(birim, ""))
-    return {u for u, birim, tarih, kaydedildi, kayit_ay in con.execute(
-        "SELECT f.uuid, f.birim, f.tarih, k.kaydedildi, k.kayit_ay FROM faturalar f LEFT JOIN fatura_kayit k ON k.uuid = f.uuid")
-        if kaydedildi or any(kapali_mi(birim, str(a or "")[:7]) for a in (tarih, kayit_ay, *islenen.get(u, ())))}
+    sonuc = {}
+    for u, birim, tarih, kaydedildi, kayit_ay in con.execute(
+            "SELECT f.uuid, f.birim, f.tarih, k.kaydedildi, k.kayit_ay FROM faturalar f LEFT JOIN fatura_kayit k ON k.uuid = f.uuid"):
+        if any(kapali_mi(birim, str(a or "")[:7]) for a in (tarih, kayit_ay, *islenen.get(u, ()))):
+            sonuc[u] = KORUMA_KAPALI
+        elif kaydedildi:
+            sonuc[u] = KORUMA_KAYDEDILDI
+    if kapali:                       # kendi ayı açılmış olsa da eksisi kapalı ayda duran reddedilmiş fatura (V.1.2)
+        sonuc.update(dict.fromkeys(butce_ayi_kapali(con), KORUMA_KAPALI))
+    return sonuc
 
 
-def yeniden_grupla(con, bildir=True, yeni_id=None, kullanici=False):
-    """Satır gruplarını tamamlar; yalnızca değişenleri yazar. Kullanıcının elle ataması (kalem, firma, yalnız bu satır) ve kaldırdığı atama
-    her zaman uygulanır. Bunun dışında grubu olan satır yerinde kalır; kendiliğinden yalnız gruplanmamış satır gruplanır – o da kapalı
-    aya düşmüyorsa ve faturası deftere kaydedilmemişse (V.1.2 F1: kural sürümü değişince kapalı ayın mizanı ve verilmiş fiş değişiyordu).
+class KapaliAy(ValueError):
+    """Kapatılmış ayın fişini değiştirecek işlem yapılmaz (karar 24.12.2026: kapalı ay elle de değişmez)."""
+
+
+def kapali_fisler(con, uuidler=None, birim=None, kayit_ay=None, kapanis=None):
+    """Fişi (kapalı aya sonradan yüklenip ilk açık güne işlenende o günün, yoksa kayıt ayının, yoksa faturanın ayında) kapalı aya düşen
+    faturalar {uuid: 'YYYY-AA'}. birim / kayit_ay verilirse fatura o şubede / o kayıt ayında olsaydı diye bakılır (değişiklikten sonraki
+    hâl); kapanis: fis_kapanislari sonucu yerine geçer (bütçe bağı değişikliği). Kapalı ay okunamazsa hata verir.
+    Ay kapandıktan sonra yüklenmiş ve cariye henüz işlenmemiş fatura burada yoktur: kuru, şubesi, kayıt ayı ve red işareti değişebilir. Ay
+    hiç kapatılmamış ama sonraki Ağustos'u kapalıysa da aynıdır (kv.DonemKilidi ölçüsü; V.1.2, AL3)."""
+    kv_ = _kayit_vt()
+    kapali, acilan, tasinan = kapanis or (kv_.fis_kapanislari(VERI_KLASORU / "kayit.db") if kv_ else ({}, set(), {}))
+    if not kapali:
+        return {}
+    bul, gorulen = _kapanis_bul((kapali, acilan)), _gorulenler()
+    sorgu = ("SELECT f.uuid, f.birim, substr(f.tarih, 1, 7), f.yuklenme_zamani, COALESCE(k.kayit_ay, '') "
+             "FROM faturalar f LEFT JOIN fatura_kayit k ON k.uuid = f.uuid")
+    l = None if uuidler is None else list(uuidler)
+    parcalar = [None] if l is None else [l[i:i + 400] for i in range(0, len(l), 400)]
+    sonuc = {}
+    for p in parcalar:
+        for u, b, ay, yuklenme, k_ay in con.execute(sorgu + (f" WHERE f.uuid IN ({', '.join('?' for _ in p)})" if p else ""), p or []).fetchall():
+            b, k_ay = birim or b, k_ay if kayit_ay is None else kayit_ay
+            gunler = tasinan.get(u) or {""}                # cariye işlenmişse hareket ayları ('' = faturanın kendi ayında)
+            for t in gunler:
+                a = t or k_ay or ay or ""
+                z = bul(b, a)
+                if not z or (not t and not k_ay and u not in tasinan and _gec_yuklenmis(gorulen, b, a, u, yuklenme, z)):
+                    continue        # ayı açık ya da ay kapandıktan sonra yüklendi, henüz işlenmedi: fişi ilk açık günde çıkar
+                sonuc[u] = a
+    return sonuc
+
+
+def _kapanis_bul(kapanis):
+    """(şube birimi, ay) → (ayın kapanış zamanı, kapatan ay) ya da None. Kendisi kapatılmamış ayı, ondan sonraki ilk kapalı Ağustos kapatır; kilidi elle
+    açılmış ay açıktır (kayıt bölümündeki kv.DonemKilidi ile aynı ölçü)."""
+    kapali, acilan = kapanis[0], kapanis[1]
+    agustos = {}
+    for b, a in sorted(kapali):
+        if a[5:7] == "08":
+            agustos.setdefault(b, []).append(a)
+
+    def bul(birim, ay):
+        if (birim, ay) in kapali:
+            return kapali[(birim, ay)] or "0", ay
+        a = next((a for a in agustos.get(birim, ()) if a > ay), None) if ay and (birim, ay) not in acilan else None
+        return (kapali[(birim, a)] or "0", a) if a else None
+    return bul
+
+
+def ay_kapali(birimler, ay):
+    """Bu şubelerden (faturalar.birim) birinde ay ('YYYY-AA') kapalı mı?"""
+    bul = _kapanis_bul(_kapanis_oku())
+    return any(bul(b, ay) for b in birimler)
+
+
+def _kapanis_oku(kapanis=None):
+    kv_ = _kayit_vt()
+    return kapanis or (kv_.fis_kapanislari(VERI_KLASORU / "kayit.db") if kv_ else ({}, set(), {}))
+
+
+def butce_ayi_kapali(con, uuidler=None, birim=None, kapanis=None, gec=False):
+    """Kendi ayı (Bütçe – Gerçekleşen'de sayıldığı ay) kapalı olan ve o ay kapanmadan önce yüklenmiş faturalar {uuid: 'YYYY-AA'}: fişi sonraki
+    aya alınmış olsa da şubesi, kararı ve hesap kodu değişmez, yoksa kapanmış ayın bütçe rakamı değişirdi (V.1.2). Eksisi kapalı ayda
+    duran reddedilmiş fatura da buradadır (kendi ayının kilidi açılmış olsa bile; değer o zaman düşüldüğü aydır).
+    gec=True: bunun yerine ay kapandıktan SONRA yüklenmiş olanlar – bütçede ilk açık ayda sayılır, düzeltilebilir (ekrandaki not için)."""
+    kapanis = _kapanis_oku(kapanis)
+    if not kapanis[0]:
+        return {}
+    bul, sonuc, gorulen = _kapanis_bul(kapanis), {}, _gorulenler()
+    l = None if uuidler is None else list(uuidler)
+    for p in [None] if l is None else [l[i:i + 400] for i in range(0, len(l), 400)]:
+        for u, b, ay, yuklenme in con.execute("SELECT uuid, birim, substr(tarih, 1, 7), yuklenme_zamani FROM faturalar"
+                                              + (f" WHERE uuid IN ({', '.join('?' for _ in p)})" if p else ""), p or []).fetchall():
+            z = bul(birim or b, ay or "")
+            if z and _gec_yuklenmis(gorulen, birim or b, ay, u, yuklenme, z) == gec:
+                sonuc[u] = ay
+    if not gec:
+        for u, (b, _, dusulen) in _red_ciftleri(con, l, yeni_birim=birim).items():
+            if bul(b, dusulen):
+                sonuc.setdefault(u, dusulen)
+    return sonuc
+
+
+def kapali_ayin_faturalari(con, uuidler, birim=None):
+    """Kapanmış ayın fişine ya da bütçe rakamına giren faturalar {uuid: 'YYYY-AA'} – tutarı, şubesi, kararı ve bağı değişmez. birim verilirse
+    fatura o şubede olsaydı diye de bakılır. Faturayı değiştiren her yazma işlevi buradan (ya da kapali_ay_denetle / kapali_ay_koru'dan) geçer (V.1.2)."""
+    uuidler = list(uuidler)
+    if not uuidler:
+        return {}
+    kapanis = _kapanis_oku()
+    if not kapanis[0]:
+        return {}
+    sonuc = {}
+    for b in (None, birim) if birim else (None,):
+        sonuc = {**butce_ayi_kapali(con, uuidler, birim=b, kapanis=kapanis), **kapali_fisler(con, uuidler, birim=b, kapanis=kapanis), **sonuc}
+    return sonuc
+
+
+def _red_ciftleri(con, uuidler=None, birim=None, yeni_birim=None):
+    """Kapanan ayın kaydında duran, ay kapandıktan SONRA reddedilmiş faturalar {uuid: (şube birimi, kendi ayı, düşüldüğü ay)}:
+    fatura kapalı ayda kalır, eksisi açık aya yazılır; o ay da kapanırsa orada kalır. Kilidi açılıp yeniden kapatılan ayda işaret artık içeridedir, çift
+    kalkar. Önceki sürümde konmuş işarette çift yoktur: o ayların rakamı değişmesin (V.1.2). yeni_birim: fatura o şubede olsaydı."""
+    kb = kapali_butce()
+    istenen = None if uuidler is None else set(uuidler)
+    return {u: (yeni_birim or b, ay, a) for u, (b, ay, a) in (kb.reddedilenler(con, birim) if kb else {}).items() if istenen is None or u in istenen}
+
+
+def kapali_ayda_reddedilenler(con, birim=None):
+    """Kendi ayı kapandıktan SONRA reddedilmiş / iptal işaretlenmiş faturalar {uuid: (kendi ayı, düşüldüğü ay)}: kapanmış ayın bütçesinde kalır,
+    işaretin konduğu ayda (o ay da kapalıysa sonraki açık ayda) eksi yazılır (V.1.2; _red_ciftleri)."""
+    return {u: (ay, a) for u, (_, ay, a) in _red_ciftleri(con, birim=birim).items()}
+
+
+def hic_kapatilmamis(ay):
+    """Kendisi hiç kapatılmamış, sonraki Ağustos kapandığı için kapalı sayılan ay mı? Kilidi ayrıca açılamaz; iletilerde önerilmez (V.1.2, AL3)."""
+    kv_ = _kayit_vt()
+    return bool(kv_) and ay not in kv_.kapali_ay_listesi(VERI_KLASORU / "kayit.db")
+
+
+def kapali_ay_iletisi(ay, ne, neyi="fişi"):
+    return (f"Bu ay kapalı ({ay[5:7]}/{ay[:4]}): {ne} yapılmaz, kapanmış ayın {neyi} değişirdi. Düzeltme gerekiyorsa ilk açık ayın tarihiyle "
+            "düzeltme fişi yapılır" + (". (Ay hiç kapatılmadı; sonraki Ağustos kapandığı için kapalı sayılır.)" if hic_kapatilmamis(ay)
+                                       else " ya da Yönetici ayın kilidini açar."))
+
+
+def kapali_ay_denetle(con, uuidler, ne, **yeni):
+    """Kapalı aya dokunan bütün işlemlerin ortak denetimi: faturalardan birinin fişi bugün ya da değişiklikten sonra (yeni: birim=,
+    kayit_ay=) kapalı aya düşüyorsa KapaliAy."""
+    uuidler = list(uuidler)
+    bulunan, neyi = kapali_fisler(con, uuidler) or (kapali_fisler(con, uuidler, **yeni) if yeni else {}), "fişi"
+    if not bulunan and yeni.get("birim"):          # fişi sonraki aya alınmış olsa da bütçede kendi ayında sayılır
+        bulunan, neyi = butce_ayi_kapali(con, uuidler) or butce_ayi_kapali(con, uuidler, birim=yeni["birim"]), "bütçe rakamı"
+    if bulunan:
+        ek = ""
+        if len(uuidler) > 1:
+            nolar = [r[0] for u in list(bulunan)[:5] for r in con.execute("SELECT fatura_no FROM faturalar WHERE uuid = ?", [u])]
+            ek = f" Kapalı aydaki fatura sayısı {len(bulunan)}: {', '.join(str(n) for n in nolar)}{' …' if len(bulunan) > 5 else ''}."
+        raise KapaliAy(kapali_ay_iletisi(min(bulunan.values()), ne, neyi) + ek)
+
+
+@contextlib.contextmanager
+def kapali_ay_koru(con):
+    """Toplu şube değişikliğini sarar (şubelere ayırma, firma kuralı, şube listesi, geçmişten tamamlama, yedekten dönüş): fişi önce ya da
+    sonra kapalı aya düşen faturanın şubesi eski hâline döner, öbürleri değişir. Dönen listenin ilk elemanı korunan fatura sayısıdır."""
+    sonuc = [0]
+    kv_ = _kayit_vt()
+    kapanis = kv_.fis_kapanislari(VERI_KLASORU / "kayit.db") if kv_ else ({}, set(), {})
+    if not kapanis[0]:
+        yield sonuc
+        return
+    once = {u: (b, k) for u, b, k in con.execute("SELECT uuid, birim, birim_kaynak FROM faturalar")}
+    kilitli = {**kapali_fisler(con, kapanis=kapanis), **butce_ayi_kapali(con, kapanis=kapanis)}
+    yield sonuc
+    degisen = [u for u, b in con.execute("SELECT uuid, birim FROM faturalar").fetchall() if u in once and once[u][0] != b]
+    sonra = {**kapali_fisler(con, degisen, kapanis=kapanis), **butce_ayi_kapali(con, degisen, kapanis=kapanis)} if degisen else {}
+    acik = con.in_transaction
+    for u in degisen:
+        if u in kilitli or u in sonra:
+            con.execute("UPDATE faturalar SET birim = ?, birim_kaynak = ? WHERE uuid = ?", [*once[u], u])
+            con.execute("UPDATE satirlar SET birim = ? WHERE fatura_uuid = ?", [once[u][0], u])
+            sonuc[0] += 1
+    if sonuc[0] and not acik:
+        con.commit()
+
+
+def _durum_denetle(con, uuid, red):
+    """Red / iptal işareti konurken (red) ya da kaldırılırken kapalı ayın fişi değişecekse KapaliAy. Borç kaydı kapalı ayda olan faturada:
+    red her zaman konur (düzeltme ters kayıtla açık aya yazılır); işaret, fatura kapanan mizanın içindeyse ve ters kaydın ayı açıksa kalkar."""
+    kv_ = _kayit_vt()
+    c = kv_.fatura_cari_durumu(VERI_KLASORU / "kayit.db", uuid) if kv_ else None
+    if c is None:
+        kapali_ay_denetle(con, [uuid], "faturanın durumu değişikliği")
+        return None if red else _red_kaldirma_butcesi(con, uuid)
+    if red:
+        return
+    if c.get("yerinde"):          # fişi kapalı ayda kalır; red düzeltmesi açık ayda durur ve işaretle birlikte kalkar
+        return _red_kaldirma_butcesi(con, uuid)
+    g = lambda a: f"{a[5:7]}/{a[:4]}"
+    if c["ters_ay"] and c["ters_kapali"]:
+        raise KapaliAy(f"Bu fatura {g(c['ters_ay'])} ayında ters kayıtla kapatılmış ve o ay kapalı: işaret kaldırılırsa kapanmış ayın fişi değişirdi. "
+                       f"Önce Yönetici {g(c['ters_ay'])} ayının kilidini açar, sonra işaret kaldırılıp “Faturaları işle”ye basılır.")
+    kb = kapali_butce()
+    sonra = kb.red_sonra(c["sirket"], c["ay"], uuid) if kb and c["kapanis"] else None
+    if sonra is None:
+        sonra = str((con.execute("SELECT zaman FROM fatura_durum WHERE uuid = ?", [uuid]).fetchone() or ["9999"])[0] or "9999") >= c["kapanis"]
+    if c["kapanis"] and not (c["mizanda"] if c["ters_ay"] else sonra):
+        raise KapaliAy(kapali_ay_iletisi(c["ay"], "işaretin kaldırılması") + " Fatura ay kapanmadan önce reddedildiği için o ayın fişinde yoktur.")
+    _red_kaldirma_butcesi(con, uuid)
+
+
+def _red_kaldirma_butcesi(con, uuid):
+    """İşaret kapanıştan önce konduysa fatura kapanmış ayın bütçesinde sayılmıyor; sonra konduysa düşüldüğü ay da kapanmış olabilir: ikisinde de
+    işaretin kalkması kapanmış ayın bütçe rakamını değiştirirdi (V.1.2)."""
+    dusulen = kapali_ayda_reddedilenler(con).get(uuid)
+    birim = (con.execute("SELECT birim FROM faturalar WHERE uuid = ?", [uuid]).fetchone() or [None])[0]
+    kendi = None if dusulen else butce_ayi_kapali(con, [uuid]).get(uuid)
+    ay = kendi or (dusulen[1] if dusulen and _kapanis_bul(_kapanis_oku())(birim, dusulen[1]) else None)
+    if ay:
+        raise KapaliAy(kapali_ay_iletisi(ay, "işaretin kaldırılması", "bütçe rakamı"))
+
+
+def kapali_korunan_notu(n):
+    return f"{n} faturanın ayı kapalı olduğu için şubesi değişmedi" if n else ""
+
+
+def koruma_cozumu(con, fatura_uuid, neden):
+    """Korunan satırın yanında yazan açıklama; kilidi ayrıca açılamayan ayda açma sözü geçmez."""
+    ay = (con.execute("SELECT substr(tarih, 1, 7) FROM faturalar WHERE uuid = ?", [fatura_uuid]).fetchone() or [None])[0]
+    if neden == KORUMA_KAPALI and ay and hic_kapatilmamis(ay):
+        return KORUMA_COZUMU[neden].replace("Ay açılmadan bu satırın", "Bu satırın")
+    return KORUMA_COZUMU[neden]
+
+
+def koruma_nedeni(con, fatura_uuid):
+    """Faturanın satır grubu neden değişmez (kısa neden) ya da None."""
+    return korunan_faturalar(con).get(fatura_uuid)
+
+
+def korunan_satir_sayisi(con, mal_adlari=(), vknler=()):
+    """Bu addaki kalemlerin / bu firmaların kapalı ayda ya da deftere kaydedilmiş satır sayısı (toplu atamada atlananlar)."""
+    korunan, adlar, firmalar = korunan_faturalar(con), set(mal_adlari), set(vknler)
+    return sum(1 for u, m, v in con.execute("SELECT fatura_uuid, mal_adi, satici_vkn FROM satirlar") if u in korunan and (m in adlar or v in firmalar))
+
+
+def yeniden_grupla(con, bildir=True, yeni_id=None, kullanici=False, onceki_id=None):
+    """Satır gruplarını tamamlar; yalnızca değişenleri yazar. Kapalı aya düşen ya da deftere kaydedilmiş faturanın satırı hiçbir yolla
+    değişmez – elle atama, kaldırma, geri alma ve yeni kalem / firma kuralı dahil (V.1.2; elle yol: karar 24.12.2026).
+    Öbür faturalarda elle atama (kalem, firma, yalnız bu satır) ve kaldırılan atama uygulanır; bunun dışında grubu olan satır yerinde
+    kalır, kendiliğinden yalnız gruplanmamış satır gruplanır.
     kullanici=True: grup atamasını kullanıcı değiştirdi (atama, kaldırma, geri alma, atamaları silme, yedekten dönme). Kendi kuralıyla değil,
-    aynı faturadan ya da firmanın öbür kalemlerinden grup almış satır da yeniden hesaplanır (V.1.2 G1); korunan faturada yine yerinde kalır.
+    aynı faturadan ya da firmanın öbür kalemlerinden grup almış satır da yeniden hesaplanır (V.1.2); korunan faturada yine yerinde kalır.
     yeni_id: bu yüklemeden önceki son satır numarası; ondan sonra eklenen satırlar bütünüyle hesaplanır (firmanın bütün kalemleri görülünce).
+    onceki_id: yarım kalmış yüklemeyi tamamlarken bu yüklemenin başındaki son satır; ondan önceki satır (yarım yüklemeden) korunan faturadaysa ve
+    grubu varsa değişmez – arada ay kapanmış olabilir (V.1.2).
     bildir=False: commit etmez, veri sürümünü artırmaz (çağıranın işleminin parçası – ör. yedekten geri yükleme).
     Firma geçmişi (“firmanın diğer kalemleri”) kayıtlı gruplardan okunduğu için kural değişince ilk geçiş eski gruplara dayanır;
     değişiklik olduysa geçiş yinelenir ve sonuç durulur (01.12.2026 ölçümü: ikinci geçişte 72 satır, üçüncüde 0). Dönen: değişen satır."""
     try:
         korunan = korunan_faturalar(con)
     except sqlite3.Error:
+        if kullanici:               # kapalı aylar okunamıyor: atama yarım uygulanmasın, ekranda hata görünsün
+            if bildir:
+                con.rollback()
+            raise
         korunan = None
-    serbest = {i for i, u, gr, kaynak in con.execute("SELECT id, fatura_uuid, grup, grup_kaynak FROM satirlar")
-               if (yeni_id is not None and i > yeni_id) or kaynak in (g.KAYNAK_ELLE, g.KAYNAK_SATIR)
-               or ((gr in (None, "", g.GRUPSUZ) or (kullanici and kaynak in (g.KAYNAK_FATURA, g.KAYNAK_GECMIS)))
-                   and korunan is not None and u not in korunan)}
+    serbest, elle_olur = set(), set()           # elle_olur: kural uygulanabilen satırlar
+    for i, u, gr, kaynak in con.execute("SELECT id, fatura_uuid, grup, grup_kaynak FROM satirlar"):
+        if yeni_id is not None and i > yeni_id and not (onceki_id is not None and i <= onceki_id and gr not in (None, "", g.GRUPSUZ)
+                                                         and (korunan is None or u in korunan)):
+            serbest.add(i)
+        elif korunan is not None and u not in korunan:
+            elle_olur.add(i)
+            if gr in (None, "", g.GRUPSUZ) or kaynak in (g.KAYNAK_ELLE, g.KAYNAK_SATIR) or (kullanici and kaynak in (g.KAYNAK_FATURA, g.KAYNAK_GECMIS)):
+                serbest.add(i)
     toplam = set()
     for _ in range(4):
-        degisen = _yeniden_grupla_gecis(con, serbest)
+        degisen = _yeniden_grupla_gecis(con, serbest, elle_olur)
         if not degisen:
             break
         toplam |= degisen
@@ -1406,7 +1785,7 @@ def yeniden_grupla(con, bildir=True, yeni_id=None, kullanici=False):
     return len(toplam)
 
 
-def _yeniden_grupla_gecis(con, serbest):
+def _yeniden_grupla_gecis(con, serbest, elle_olur):
     bilgi = bilgi_yukle(con)
     unvanlar = dict(con.execute("SELECT vkn, unvan FROM saticilar"))
     degisen = []
@@ -1422,10 +1801,10 @@ def _yeniden_grupla_gecis(con, serbest):
         vkn = satirlar[0][2]
         sonuc = g.fatura_grupla([(r[3], r[4], r[5]) for r in satirlar], vkn,
                                 unvanlar.get(vkn), bilgi)
-        sonuc = [g.disk_sinir_karari(y, r[3], r[4], r[10], r[11], sinir(r[12])) for r, y in zip(satirlar, sonuc)]
+        sonuc = [g.disk_sinir_karari(y, r[3], r[4], r[10], r[11], sinir(r[12], r[0])) for r, y in zip(satirlar, sonuc)]
         for r, yeni in zip(satirlar, sonuc):
             yeni = ozel.get((r[0], r[9]), yeni)
-            if tuple(yeni) != (r[6], r[7], r[8]) and (r[1] in serbest or yeni[2] in (g.KAYNAK_ELLE, g.KAYNAK_SATIR)):
+            if tuple(yeni) != (r[6], r[7], r[8]) and (r[1] in serbest or (r[1] in elle_olur and yeni[2] in (g.KAYNAK_ELLE, g.KAYNAK_SATIR))):
                 degisen.append((*yeni, r[1]))
     con.executemany("UPDATE satirlar SET grup = ?, alt_grup = ?, grup_kaynak = ? WHERE id = ?",
                     degisen)
@@ -1459,14 +1838,17 @@ def _kurallar_degistiyse_grupla(con):
 
 # ----------------------------------------------------- satır düzeltme (bütçe tablosundan)
 def kalem_grubu_yaz(con, mal_adi, grup, alt_grup):
-    """Aynı adlı bütün kalemler bu gruba girer (Gruplar sayfasındaki kalem kuralıyla aynı)."""
+    """Aynı adlı bütün kalemler bu gruba girer (Gruplar sayfasındaki kalem kuralıyla aynı); korunan satırlar yerinde kalır."""
     con.execute("INSERT OR REPLACE INTO kalem_gruplari (mal_adi, grup, alt_grup) VALUES (?, ?, ?)",
                 [mal_adi, grup, alt_grup or ""])
     return yeniden_grupla(con, kullanici=True)
 
 
 def satir_grubu_yaz(con, fatura_uuid, sira, grup, alt_grup):
-    """Yalnız bu satır; grup None ise satıra özel grup kaldırılır."""
+    """Yalnız bu satır; grup None ise satıra özel grup kaldırılır. Kapalı aydaki ya da deftere kaydedilmiş satırda yapılmaz."""
+    neden = koruma_nedeni(con, fatura_uuid)
+    if neden:
+        raise ValueError(f"{neden}: {koruma_cozumu(con, fatura_uuid, neden)}")
     if grup:
         con.execute("INSERT OR REPLACE INTO satir_grup VALUES (?, ?, ?, ?, ?)",
                     [fatura_uuid, int(sira), grup, alt_grup or "", datetime.now().isoformat(timespec="seconds")])
@@ -1476,7 +1858,10 @@ def satir_grubu_yaz(con, fatura_uuid, sira, grup, alt_grup):
 
 
 def satir_haric_yaz(con, fatura_uuid, sira, haric, aciklama=None):
-    """Satırı analiz dışı bırakır (haric=True) ya da geri alır. Satır silinmez."""
+    """Satırı analiz dışı bırakır (haric=True) ya da geri alır. Satır silinmez. Kapalı aydaki ya da deftere kaydedilmiş satırda yapılmaz."""
+    neden = koruma_nedeni(con, fatura_uuid)
+    if neden:
+        raise ValueError(f"{neden}: {koruma_cozumu(con, fatura_uuid, neden)}")
     if haric:
         con.execute("INSERT OR REPLACE INTO satir_haric VALUES (?, ?, ?, ?)",
                     [fatura_uuid, int(sira), aciklama or None, datetime.now().isoformat(timespec="seconds")])
@@ -1486,6 +1871,15 @@ def satir_haric_yaz(con, fatura_uuid, sira, haric, aciklama=None):
     con.execute("UPDATE satirlar SET analiz = ? WHERE fatura_uuid = ? AND sira = ?",
                 [0 if (haric or gecersiz) else 1, fatura_uuid, int(sira)])
     veri_degisti(con)
+
+
+FATURA_HARIC_KAPALI = ("Bu faturanın ayı kapalı: analiz dışı bırakılmaz, geri de alınmaz; kapanmış ayın bütçe ve harcama rakamı değişirdi. Gerekiyorsa "
+                       "Yönetici ayın kilidini açar.")
+
+
+def fatura_haric_kapali_iletisi(con, uuid):
+    ay = (con.execute("SELECT substr(tarih, 1, 7) FROM faturalar WHERE uuid = ?", [uuid]).fetchone() or [None])[0]
+    return FATURA_HARIC_KAPALI.split(" Gerekiyorsa ")[0] if ay and hic_kapatilmamis(ay) else FATURA_HARIC_KAPALI
 
 
 FATURA_HARIC_EKI = " (bütün fatura)"     # bütün-fatura işleminin yazdığı satırın zamanına eklenir; geri alma yalnız bunları siler
@@ -1517,6 +1911,8 @@ def fatura_haric_yaz(con, uuid, haric, aciklama=None):
     Döner: işaretlemede yeni dışarı alınan, geri almada analize dönen satır sayısı."""
     if haric and not (aciklama or "").strip():
         raise ValueError("Bütçe / analiz dışı bırakmak için açıklama zorunlu.")
+    if koruma_nedeni(con, uuid) == KORUMA_KAPALI:            # kapalı ayın rakamı sessizce değişmez (V.1.2); yalnız “kaydedildi” işareti engellemez
+        raise KapaliAy(fatura_haric_kapali_iletisi(con, uuid))
     if haric:
         zaman = datetime.now().isoformat(timespec="seconds") + FATURA_HARIC_EKI
         n = con.execute("INSERT OR IGNORE INTO satir_haric SELECT fatura_uuid, sira, ?, ? FROM satirlar WHERE fatura_uuid = ?",
@@ -1547,7 +1943,7 @@ def kisa_kurum_adi(unvan):
     """Kurumun programdaki kısa adı: unvanın ilk üç kelimesi. Kuruma özel ad kodda tutulmaz; kullanıcı Kurum bilgileri ›
     “Kurumun adını değiştir” ile verir (kurum_adlari tablosu)."""
     kelimeler = (unvan or "Bilinmeyen kurum").split()
-    # V.1.1.4 (sınama T3-17): Türkçe harfsiz (ASCII) büyük harfle yazılmış unvanda “I” noktalı i'dir: “EGITIM” → “Egitim” (önce “Egıtım”).
+    # V.1.1.4: Türkçe harfsiz (ASCII) büyük harfle yazılmış unvanda “I” noktalı i'dir: “EGITIM” → “Egitim” (önce “Egıtım”).
     # Kayıtlı kurum adları değişmez (kurum_adlari / faturalar.birim önce gelir); yalnız yeni kurumun adı bu kuralla üretilir.
     if not any(h in (unvan or "") for h in "ÇĞİÖŞÜçğıöşü"):
         return " ".join(k[:1] + k[1:].lower() for k in kelimeler[:3])
@@ -1688,6 +2084,23 @@ def kesin_kurum_vknleri(con):
     return {str(v).strip() for v in kesin if str(v).strip()}
 
 
+def fis_kodlarini_sabitle(con):
+    """Hesap kodunu değiştiren bir ayar (eşleme, demirbaş sınırı, kurallar) değişmeden ÖNCE çağrılır: kilitli fişlerin hesap kodları bugünkü
+    hâliyle saklanır. Kayıt bölümü yoksa bir şey yapmaz."""
+    kv_ = _kayit_vt()
+    if kv_:
+        kv_.fis_kodlarini_sabitle(con)
+
+
+def fis_satir_kodlari(con, df):
+    """Fatura satırlarının (fatura_uuid, sira, tarih, grup, alt_grup, mal_adi, miktar, tutar) fişteki hesap kodları; kayıt bölümü yoksa None."""
+    kv_ = _kayit_vt()
+    try:
+        return kv_.fis_satir_kodlari(con, df) if kv_ else None
+    except sqlite3.Error:            # kayıt dosyası o an okunamıyor: bütçe ekranı bugünkü eşlemeyle yine açılır
+        return None
+
+
 def kayit_kapali_aylari():
     """Kayıt modülünde kapatılmış aylar {(bütçe birimi, 'YYYY-AA'): kapanış zamanı}; kayıt bölümü / dosyası yoksa boş (yalnız okur)."""
     kv_ = _kayit_vt()
@@ -1730,7 +2143,8 @@ def tahmini_kurumlar(ciftler, kesin):
 
 def _bagli_faturalar(con, uuidler):
     """Taşınması / çevrilmesi veri bağını koparacak faturalar: {uuid: neden}. Muhasebe hareketi (kayit.db hareketler), ürün / yemekhane
-    stoğu, elle şube ataması (elle / şube listesi), elle satır grubu, analiz dışı bırakılmış satır, reddedildi / iptal işareti."""
+    stoğu, elle şube ataması (elle / şube listesi), elle satır grubu, analiz dışı bırakılmış satır, reddedildi / iptal işareti, kapalı ayın
+    fişinde olması."""
     uuidler = set(uuidler)
     if not uuidler:
         return {}
@@ -1750,6 +2164,8 @@ def _bagli_faturalar(con, uuidler):
         for u, in con.execute(sorgu, arg):
             if u in uuidler:
                 neden.setdefault(u, ad)
+    for u, ay in kapali_ayin_faturalari(con, uuidler).items():          # V.1.2: taraflar çevrilince / satışa taşınınca kapanmış ayın fişi değişirdi
+        neden.setdefault(u, f"ayı kapalı ({ay[5:7]}/{ay[:4]})")
     return neden
 
 
@@ -1763,7 +2179,7 @@ def yon_duzelt(con, uygula=True):
          okunabilmesi için “okunan dosya” önbelleği boşaltılır – yeniden okunan fatura alışa yazılır, 2. adım satış kopyasını kaldırır.
       4. Satış tablosunda kurumun kestiği İADE (önceki sürümün ters_yondekileri_tasi'si alıştan buraya taşımıştı; alıcısı saklanmadığı
          için yerinde çevrilemez): 3. gibi sayılır ve önbellek boşaltılır – kurumun kendi kestiği dosyalar yeniden okununca alış iadesi
-         olur, 2. adım satış kopyasını kaldırır (bağımsız sınama bulgusu, 11.12.2026).
+         olur, 2. adım satış kopyasını kaldırır (11.12.2026).
     Bağlı kaydı olan fatura (_bagli_faturalar) taşınmaz / çevrilmez: nedeniyle listelenir. Satış kopyası ise bağlı olsa da kaldırılır: fatura
     aynı ETTN ile alışta durur, bağlı kayıtlar ETTN'ye bağlıdır; iki tabloda birden kalması çift kayıttır. Hiçbir fatura kaybolmaz.
     Dönen: {"iade_cevrilen", "satisa_tasinan", "satis_kopyasi", "satista_kalan", "satista_iade", "bagli": [(fatura_no, neden)], "kesin"}."""
@@ -1858,7 +2274,7 @@ class Kaydedici:
 
     def __init__(self, con, klasorden=False, ertele=False):
         """klasorden: dosyalar sunucudaki klasörden okunuyor (yalnız o zaman kayıtlı faturanın dosya yeri tamamlanır; yüklenen dosya
-        kayıtlı faturanın dosya yerini DEĞİŞTİREMEZ – güvenlik incelemesi 28.11.2026).
+        kayıtlı faturanın dosya yerini DEĞİŞTİREMEZ – 28.11.2026).
         ertele: yönü belirsiz fatura (alıcısı henüz bilinmeyen kurum) yazılmadan bekletilir; `bekleyenleri_yaz` yönüne karar verip yazar.
         Böylece kurumun bir şirkete kestiği satış faturası, kurum henüz bilinmiyorken alış tablosuna yazılmaz."""
         import satis
@@ -1933,7 +2349,7 @@ class Kaydedici:
 
     @staticmethod
     def iadeyi_cevir(fatura):
-        """Kurumun kestiği iade faturasını alış iadesi olarak işlemek için taraflar yer değiştirir (inceleme 24.11.2026): firma =
+        """Kurumun kestiği iade faturasını alış iadesi olarak işlemek için taraflar yer değiştirir (24.11.2026): firma =
         malın iade edildiği tedarikçi (alıcı), birim = faturayı kesen kurum (satıcı). Tutarlar zaten eksidir (IADE_TIPLERI)."""
         f = dict(fatura)
         f["satici_vkn"], f["alici_vkn"] = fatura.get("alici_vkn"), fatura.get("satici_vkn")
@@ -1962,7 +2378,7 @@ class Kaydedici:
         if self.kendi_iadesi_mi(fatura):
             fatura = self.iadeyi_cevir(fatura)
             self.kendi_iadesi += 1
-        # Kişisel veri (güvenlik incelemesi 28.11.2026): satır metinleri hangi tabloya giderse gitsin önce süzülür
+        # Kişisel veri (28.11.2026): satır metinleri hangi tabloya giderse gitsin önce süzülür
         # (kimlik numarası, öğrenci adı işareti). Satıcının vergi kimliği süzülmez (istisna).
         for s in fatura.get("satirlar") or []:
             for a in SATIR_METIN_ALANLARI:
@@ -1998,15 +2414,15 @@ class Kaydedici:
                 self.cakisan.append((fatura.get("dosya_adi"), fatura.get("fatura_no"), ", ".join(fark)))
                 return False
             # Zaten kayıtlı: eklenmez; yalnız sonradan eklenen bilgiler (dosyanın yeri, irsaliye, ÖİV, vade, tevkifat…) tamamlanır.
-            # Güvenlik incelemesi (28.11.2026): dosya yeri yalnız sunucudaki klasörden okurken tamamlanır; yüklenen (sürükle-bırak)
+            # 28.11.2026: dosya yeri yalnız sunucudaki klasörden okurken tamamlanır; yüklenen (sürükle-bırak)
             # dosyanın adı istemciden gelir, kayıtlı faturanın dosya yerini değiştiremez.
             yol = fatura.get("dosya_adi") if self.klasorden and tam_yol_mu(fatura.get("dosya_adi")) else eski[0]
-            # Sabotaj incelemesi (26.11.2026): aynı ETTN'li ikinci bir dosya dolu alanların üstüne yazamaz (vade, tevkifat, iade bağı…);
+            # 26.11.2026: aynı ETTN'li ikinci bir dosya dolu alanların üstüne yazamaz (vade, tevkifat, iade bağı…);
             # yalnız boş alanlar tamamlanır. Kayıt eski okuma sürümüyle okunmuşsa (yeni alanlar sonradan eklendiyse) hepsi yenilenir.
             eski_okuma = eski[1 + TAMAMLANAN_ALANLAR.index("okuma")] or 0
             yeni = [yol] + [fatura.get(a) if (eski_okuma < OKUMA_SURUMU or e is None) else e
                             for a, e in zip(TAMAMLANAN_ALANLAR, eski[1:])]
-            # Yazılımcı incelemesi (27.11.2026): kur yazmayan dövizli faturada ayrıştırıcı ÖİV ve tevkifatı belge para biriminde bırakır;
+            # 27.11.2026: kur yazmayan dövizli faturada ayrıştırıcı ÖİV ve tevkifatı belge para biriminde bırakır;
             # kayıtta kur zaten varsa (TCMB'den uygulanmış) yeniden okunan değer burada TL'ye çevrilir – yoksa 10 USD tevkifat "10 TL" olurdu.
             if (fatura.get("para_birimi") or "TRY") != "TRY" and fatura.get("kur") is None:
                 kayitli_kur = con.execute("SELECT kur FROM faturalar WHERE uuid = ?", [fatura["uuid"]]).fetchone()[0]
@@ -2016,6 +2432,11 @@ class Kaydedici:
                         e = eski[i]
                         if (eski_okuma < OKUMA_SURUMU or e is None) and yeni[i] is not None:
                             yeni[i] = round(yeni[i] * kayitli_kur, 2)
+            # V.1.2: fişe giren alanlar (ÖİV, tevkifat) ayı kapalı faturada sonradan doldurulmaz – kapanmış ayın fişi değişirdi
+            fis_alanlari = [1 + TAMAMLANAN_ALANLAR.index(a) for a in ("oiv", "tevkifat", "tevkifat_oran")]
+            if any(yeni[i] != eski[i] for i in fis_alanlari) and kapali_fisler(con, [fatura["uuid"]]):
+                for i in fis_alanlari:
+                    yeni[i] = eski[i]
             satici_bilgisi_yaz(con, fatura)          # yeniden okunan faturadan satıcının boş kart bilgileri tamamlanır
             self._imza_tamamla(con, "faturalar", "uuid", fatura, "alis")
             if tuple(yeni) != tuple(eski):
@@ -2038,6 +2459,7 @@ class Kaydedici:
                     self.kurum_vknleri.add(alici)
                     for b in [b for b in self.bekleyen if b.get("alici_vkn") == alici]:
                         self.bekleyen.remove(b)
+                        self.imzasiz += not b.get("imzali", True)          # bekletilirken sayaçtan düşülmüştü (V.1.2: 8 yerine 5 yazıyordu)
                         self.yazilan_bekleyenler.append(("alis", self._alis_yaz(b)))
                 return None
         return self._alis_yaz(fatura)
@@ -2098,11 +2520,16 @@ class Kaydedici:
         fatura["birim"], fatura["birim_kaynak"] = self.sube.bul(fatura)
         alanlar = ", ".join(FATURA_ALANLARI)
         yer = ", ".join("?" for _ in FATURA_ALANLARI)
-        con.execute(
-            f"INSERT INTO faturalar ({alanlar}, yuklenme_zamani) VALUES ({yer}, ?)",
-            [fatura.get(a) for a in FATURA_ALANLARI]
-            + [datetime.now().isoformat(timespec="seconds")],
-        )
+        try:
+            con.execute(
+                f"INSERT INTO faturalar ({alanlar}, yuklenme_zamani) VALUES ({yer}, ?)",
+                [fatura.get(a) for a in FATURA_ALANLARI]
+                + [datetime.now().isoformat(timespec="seconds")],
+            )
+        except sqlite3.IntegrityError:          # aynı fatura bu arada başka bir pencereden / süreçten yazıldı: mükerrer (V.1.2)
+            if not con.execute("SELECT 1 FROM faturalar WHERE uuid = ?", [fatura["uuid"]]).fetchone():
+                raise
+            return False
         # şube (28.11.2026): kurum tarafı kısa metin ve kurumun kendi adres örnekleri (alıcı / teslimat); satıcı tarafı yazılmaz
         self._imza_tamamla(con, "faturalar", "uuid", fatura, "alis")
         vkn = fatura["satici_vkn"]
@@ -2209,7 +2636,7 @@ class StokGirisiVar(ValueError):
 
 def stoga_alinmis_faturalar(uuidler=None):
     """Kayıt veri tabanında (kayit.db) stok girişi duran alış faturaları: {uuid}. Kayıt modülü hiç kullanılmamışsa (dosya ya da tablo
-    yoksa) boş küme. Yalnız okur. Yayın öncesi inceleme 28.11.2026: stoğa alınmış fatura geçersiz işaretlenince muhasebe fişinden
+    yoksa) boş küme. Yalnız okur. 28.11.2026: stoğa alınmış fatura geçersiz işaretlenince muhasebe fişinden
     çıkıyor ama stokta kalıyordu (stok ile 153 hesabı ayrışıyordu)."""
     kv_ = _kayit_vt()
     stokta = kv_.stoktaki_faturalar(VERI_KLASORU / "kayit.db") if kv_ else set()
@@ -2222,15 +2649,21 @@ def stok_engeli_iletisi(fatura_no):
 
 
 def fatura_durumu_yaz(con, uuid, durum, aciklama=None):
-    """durum: DURUMLAR'dan biri ya da None (geçerli fatura). Satırları stoğa alınmış fatura geçersiz işaretlenemez (StokGirisiVar)."""
+    """durum: DURUMLAR'dan biri ya da None (geçerli fatura). Satırları stoğa alınmış fatura geçersiz işaretlenemez (StokGirisiVar).
+    Kapalı ayın fişini değiştirecek işaret konmaz / kaldırılmaz (KapaliAy). Borç kaydı kapalı ayda duran fatura reddedilebilir: “Faturaları
+    işle” ilk açık güne ters kayıt yazar, kapalı ay değişmez."""
+    onceki = con.execute("SELECT 1 FROM fatura_durum WHERE uuid = ?", [uuid]).fetchone()
+    if bool(durum) != bool(onceki):
+        _durum_denetle(con, uuid, bool(durum))
     if durum:
         if durum not in DURUMLAR:
             raise ValueError(f"Tanımsız durum: {durum}")
         if stoga_alinmis_faturalar([uuid]):
             no = con.execute("SELECT fatura_no FROM faturalar WHERE uuid = ?", [uuid]).fetchone()
             raise StokGirisiVar(stok_engeli_iletisi(no[0] if no else uuid))
-        con.execute("INSERT OR REPLACE INTO fatura_durum VALUES (?, ?, ?, ?)",
-                    [uuid, durum, aciklama or None, datetime.now().isoformat(timespec="seconds")])
+        # işaretin türü ya da açıklaması değişince ilk konduğu zaman kalır (düşüldüğü ay ona bağlı, V.1.2)
+        con.execute("INSERT INTO fatura_durum (uuid, durum, aciklama, zaman, dusum) VALUES (?, ?, ?, ?, 1) ON CONFLICT(uuid) DO UPDATE SET durum = excluded.durum, "
+                    "aciklama = excluded.aciklama", [uuid, durum, aciklama or None, datetime.now().isoformat(timespec="seconds")])
     else:
         con.execute("DELETE FROM fatura_durum WHERE uuid = ?", [uuid])
     con.execute("UPDATE satirlar SET analiz = ? WHERE fatura_uuid = ?", [0 if durum else 1, uuid])
@@ -2241,13 +2674,22 @@ def fatura_durumu_yaz(con, uuid, durum, aciklama=None):
 
 
 def birim_degistir(con, uuid, birim):
+    kapali_ay_denetle(con, [uuid], "şube değişikliği", birim=birim)
     con.execute("UPDATE faturalar SET birim = ?, birim_kaynak = 'elle' WHERE uuid = ?", [birim, uuid])
     con.execute("UPDATE satirlar SET birim = ? WHERE fatura_uuid = ?", [birim, uuid])
     veri_degisti(con)
 
 
-def hepsini_sil(con):
-    """Faturaları siler. Elle yapılan grup atamaları, kurum bilgileri ve ayarlar korunur."""
+def hepsini_sil(con, kullanici=None):
+    """Faturaları siler. Elle yapılan grup atamaları, kurum bilgileri ve ayarlar korunur. Kapatılmış ay varken yapılmaz (KapaliAy); modüller açıkken
+    yalnız Yönetici yapar (V.1.2; kullanici: programın kullanıcısı – modül kapalıyken gerekmez)."""
+    kv_ = _kayit_vt()
+    if kv_ and kv_.acik_mi(con) and not kv_.izin(kullanici, "yonetim"):
+        raise ValueError("Bütün faturaları yalnız Yönetici siler.")
+    aylar = kv_.kapali_ay_listesi(VERI_KLASORU / "kayit.db") if kv_ else []
+    if aylar:
+        raise KapaliAy(f"Kapatılmış ay var ({aylar[0][5:7]}/{aylar[0][:4]}" + (f" ve {len(aylar) - 1} ay daha" if len(aylar) > 1 else "") + "): bütün "
+                       "faturaları silmek kapalı ayların fişlerini boşaltırdı. Önce Yönetici ayların kilidini açar.")
     con.execute("DELETE FROM satirlar")
     con.execute("DELETE FROM faturalar")
     con.execute("DELETE FROM saticilar WHERE elle_grup IS NULL OR elle_grup = ''")
@@ -2261,7 +2703,7 @@ def hepsini_sil(con):
 def yukleme_adi(ad):
     """Yüklenen (sürükle-bırak) dosyanın adı istemciden gelir ve güvenilmez: yalnız son bölümü (dosyanın adı) kullanılır.
     Ters ve düz bölü işaretinin ikisi de klasör ayracı sayılır, sürücü harfi atılır; böylece "//sunucu/pay/x.xml" gibi bir ad
-    sunucuda yol olarak kullanılamaz (güvenlik incelemesi 28.11.2026)."""
+    sunucuda yol olarak kullanılamaz (28.11.2026)."""
     parcalar = str(ad or "").split(" › ")
     ilk = parcalar[0].replace(chr(92), "/").rsplit("/", 1)[-1].rsplit(":", 1)[-1].strip() or "dosya"
     return " › ".join([ilk] + parcalar[1:])
@@ -2285,14 +2727,182 @@ def _tutarsiz_satiri(fatura, kaynak_adi):
             fatura["uyumsuz"])
 
 
-def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False):
+_YUKLEME_KILIDI = __import__("threading").Lock()        # aynı anda tek fatura yüklemesi: art arda basılan düğme / ikinci pencere ilkini bölmez
+YUKLEME_BASLAMA_SN = 15       # başka bir işlem bu kadar sürerse yükleme hiç başlamaz
+YUKLEME_BEKLEME_SN = 120      # başlamış yükleme, araya giren kısa işlemleri bu kadar bekler (yarım kalmasın)
+YARIM_YUKLEME = "yukleme_suruyor"      # yükleme sürerken var (başladığı andaki son satır numarası): kesilen yüklemeyi sonraki yükleme tamamlar
+
+
+# Yarım kalan yüklemenin dosyaları (V.1.2): işaret ancak bu dosyaların hepsi okununca kalkar. Dosya adı öğrenci / veli adı içerebilir:
+# yalnız özetler durur. [{"zaman", "dosyalar": [[yol özeti (klasörden) | "", ad + boyut özeti], …]}, …]
+YARIM_DOSYALAR = "yukleme_suruyor_dosyalar"
+
+
+class _YuklemeDosyaKilidi:
+    """Süreçler arası yükleme kilidi. al(): True alındı | False başka süreç yüklüyor. Kilit dosyası açılamıyorsa kilit aranmaz (True)."""
+
+    def __init__(self):
+        self._dosya, ornek = None, ORNEK_YOLU()
+        self._yol = (Path(ornek).parent if ornek else VERI_KLASORU) / YUKLEME_KILIT_DOSYASI          # örnek okul veri klasörüne yazmaz
+
+    def al(self, bekle=0):
+        son = time.monotonic() + bekle
+        while True:
+            try:
+                d = open(self._yol, "a+b")
+            except OSError:
+                return True
+            try:
+                d.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(d.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(d.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self._dosya = d
+                return True
+            except OSError:
+                d.close()
+                if time.monotonic() >= son:
+                    return False
+                time.sleep(0.1)
+
+    def birak(self):
+        d, self._dosya = self._dosya, None
+        if d is not None:
+            d.close()          # dosya kapanınca işletim sistemi kilidi bırakır
+
+
+def yukleme_suruyor():
+    """Şu anda bir fatura yüklemesi sürüyor mu (bu süreçte ya da programın ikinci bir penceresinde / sürecinde)?"""
+    if _YUKLEME_KILIDI.locked():
+        return True
+    k = _YuklemeDosyaKilidi()
+    try:
+        return not k.al()
+    finally:
+        k.birak()
+
+
+def yarim_yukleme(con):
+    """Yarım kalmış bir fatura yüklemesi var mı (şu anda süren yükleme sayılmaz)?"""
+    return ayar_oku(con, YARIM_YUKLEME) is not None and not yukleme_suruyor()
+
+
+def yarim_dosya_sayisi(con):
+    """Yarım kalan yüklemede henüz okunmamış dosya sayısı (bilinmiyorsa None)."""
+    gruplar = _yarim_gruplari(con)
+    return sum(len(g_["dosyalar"]) for g_ in _okunmamislar(con, gruplar)) if gruplar else None
+
+
+def yarim_yukleme_kapat(con):
+    """Kalan dosyalar yüklenmeyecekse ekrandaki düğmeyle çağrılır (dosyalar silinmiş / taşınmış olabilir): uyarı kalkar, faturalara dokunulmaz."""
+    n = yarim_dosya_sayisi(con)
+    con.execute("DELETE FROM ayar WHERE anahtar IN (?, ?)", [YARIM_YUKLEME, YARIM_DOSYALAR])
+    gunluk(con, "Yarım kalan yükleme uyarısı kapatıldı", f"{n} dosya" if n else None)
+    con.commit()
+
+
+def _yarim_gruplari(con):
+    try:
+        return json.loads(ayar_oku(con, YARIM_DOSYALAR) or "[]")
+    except ValueError:
+        return []
+
+
+def _okunmamislar(con, gruplar):
+    """Gruplardan, başladıkları andan sonra okunup bitmiş (okunan_dosyalar) klasör dosyalarını düşer."""
+    okunan = {y: z or "" for y, z in con.execute("SELECT yol, zaman FROM okunan_dosyalar")}
+    sonuc = [{**g_, "dosyalar": [d for d in g_["dosyalar"] if not (d[0] and okunan.get(d[0], "") >= g_["zaman"])]} for g_ in gruplar]
+    return [g_ for g_ in sonuc if g_["dosyalar"]]
+
+
+def _yukleme_dosyalari(con, kaynaklar, klasorden):
+    """Yüklenecek dosyaların özetleri: ([yol, ad + boyut] – okunacaklar, aynısı – önceden okunmuş ve değişmemiş olanlar dahil hepsi)."""
+    okunmus = {r[0]: tuple(r[1:]) for r in con.execute("SELECT yol, boyut, degisim, okuma FROM okunan_dosyalar")}
+    okunacak, hepsi = [], []
+    for ad, oku in kaynaklar:
+        iz = _dosya_izi(ad, klasorden)
+        yol = dosya_anahtari(ad) if iz else ""
+        try:
+            boyut = iz[0] if iz else len(oku()) if not klasorden else None
+        except (OSError, MemoryError):
+            boyut = None
+        hepsi.append([yol, dosya_anahtari(f"{os.path.basename(yukleme_adi(ad)).lower()}|{boyut}")])
+        if not (iz and okunmus.get(yol) == (*iz, OKUMA_SURUMU)):
+            okunacak.append(hepsi[-1])
+    return okunacak, hepsi
+
+
+def _gruptan_dus(gruplar, dosyalar):
+    yollar, adlar = {d[0] for d in dosyalar if d[0]}, {d[1] for d in dosyalar}
+    sonuc = [{**g_, "dosyalar": [d for d in g_["dosyalar"] if d[0] not in yollar and d[1] not in adlar]} for g_ in gruplar]
+    return [g_ for g_ in sonuc if g_["dosyalar"]]
+
+
+def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False, ayarlar=None):
+    """Fatura yüklemesi (asıl iş `_ice_aktar`'da): ya hiç başlamaz ya tam biter (26.12.2026). Veri tabanı başka işlemdeyse VeriMesgul ve
+    hiçbir şey değişmez. ayarlar: yükleme başlarken yazılacak {ayar: değer} (ör. son okunan klasör) – yükleme başlamazsa onlar da yazılmaz."""
+    if not _YUKLEME_KILIDI.acquire(timeout=YUKLEME_BASLAMA_SN):
+        raise VeriMesgul(YUKLEME_MESGUL_ILETISI)
+    dosya_kilidi = _YuklemeDosyaKilidi()
+    try:
+        alindi = dosya_kilidi.al(YUKLEME_BASLAMA_SN)
+    except BaseException:
+        _YUKLEME_KILIDI.release()
+        raise
+    if not alindi:
+        _YUKLEME_KILIDI.release()
+        raise VeriMesgul(YUKLEME_MESGUL_ILETISI)
+    basladi = False
+    try:
+        kaynaklar = list(kaynaklar)
+        con.execute(f"PRAGMA busy_timeout={YUKLEME_BASLAMA_SN * 1000}")
+        son_id = con.execute("SELECT COALESCE(MAX(id), 0) FROM satirlar").fetchone()[0]
+        yarim = ayar_oku(con, YARIM_YUKLEME)
+        ilk = min(son_id, int(yarim)) if str(yarim or "").isdigit() else son_id
+        bu, verilen = _yukleme_dosyalari(con, kaynaklar, klasorden)
+        eski_yarim = _okunmamislar(con, _yarim_gruplari(con)) if yarim is not None else []
+        onceki_kalan = _gruptan_dus(eski_yarim, verilen)
+        ayar_yaz(con, YARIM_YUKLEME, str(ilk))              # ilk yazma: kilit burada istenir
+        ayar_yaz(con, YARIM_DOSYALAR, json.dumps(_gruptan_dus(eski_yarim, bu) + [{"zaman": datetime.now().isoformat(timespec="seconds"), "dosyalar": bu}]))
+        for a, d in (ayarlar or {}).items():
+            ayar_yaz(con, a, d)
+        con.commit()
+        basladi = True
+        con.execute(f"PRAGMA busy_timeout={YUKLEME_BEKLEME_SN * 1000}")
+        sonuc = _ice_aktar(con, kaynaklar, ilerleme, kur_indir, klasorden, ilk, son_id)
+        # işaret, önceki yarım yüklemenin dosyaları da okunduysa kalkar; araya giren başka bir yükleme onu silmez (V.1.2)
+        if onceki_kalan:
+            ayar_yaz(con, YARIM_DOSYALAR, json.dumps(onceki_kalan))
+        else:
+            con.execute("DELETE FROM ayar WHERE anahtar IN (?, ?)", [YARIM_YUKLEME, YARIM_DOSYALAR])
+        con.commit()
+        return sonuc
+    except sqlite3.OperationalError as e:
+        if not mesgul_mu(e):
+            raise
+        raise VeriMesgul(YUKLEME_KESILDI_ILETISI if basladi else YUKLEME_MESGUL_ILETISI) from None
+    finally:
+        try:
+            if con.in_transaction:          # kesilen yükleme yazma kilidini tutmasın: sonraki basış ona takılıyordu
+                con.rollback()
+            con.execute("PRAGMA busy_timeout=15000")
+        except sqlite3.Error:
+            pass
+        dosya_kilidi.birak()
+        _YUKLEME_KILIDI.release()
+
+
+def _ice_aktar(con, kaynaklar, ilerleme, kur_indir, klasorden, ilk_satir_id, son_satir_id=None):
     """XML / ZIP kaynaklarını okuyup kaydeder (alış ve satış faturaları).
 
     kaynaklar: (ad, içeriği_okuyan_fonksiyon) çiftleri; ilerleme(oran, metin) ekrandaki çubuk için.
     kur_indir: eksik TCMB kurları internetten indirilsin mi (ekrandan yüklemede False: internet yalnız düğmeyle).
     klasorden: True yalnız sunucu bilgisayardaki klasörden / dosya seçiminden okurken verilir (ad tam yoldur, faturanın dosya yeri
     olarak saklanır). Varsayılan (yükleme): ad istemciden gelir – yalnız dosya adı kullanılır, sunucuda yol olarak açılmaz ve
-    kayıtlı faturanın dosya yerini değiştirmez (güvenlik incelemesi 28.11.2026).
+    kayıtlı faturanın dosya yerini değiştirmez (28.11.2026).
     Dönen: {"yeni", "satis", "satis_mukerrer", "mukerrer", "fatura_degil", "hatalar", "tutarsiz", "kur_eksik", ["kur_uyari"]}
     Bozuk / şifreli dosya aktarımı durdurmaz: "hatalar" listesine girer, sonuç özeti her durumda üretilir."""
     import zipfile
@@ -2305,12 +2915,11 @@ def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False):
              "irsaliyeler": [],   # dosyaların arasındaki e-İrsaliyeler (okunmuş hâli; yemekhane modülü kaydeder). Analiz verisine girmez.
              "tutarsiz": []}      # tutarsiz: (dosya, fatura no, firma, açıklama) – tutarları kendi içinde tutmayan alış faturaları
     kaydedici = Kaydedici(con, klasorden=klasorden, ertele=True)
-    ilk_satir_id = con.execute("SELECT COALESCE(MAX(id), 0) FROM satirlar").fetchone()[0]
     if not klasorden:
         kaynaklar = [(yukleme_adi(ad), oku) for ad, oku in kaynaklar]
     bekletilen_uyumsuz = []       # yönü okuma sonunda belli olacak, tutarları tutmayan faturalar
     bekleyen_kaynak = {}          # bekletilen fatura → kaynak dosya adı (kurum sorusundan sonra yalnız bu dosyalar yeniden okunur)
-    yeni_alis = []                # bu yüklemede yazılan alış faturaları (olağan dışı satır / aynı numaralı kopya denetimi – B6 / B8)
+    yeni_alis = []                # bu yüklemede yazılan alış faturaları (olağan dışı satır / aynı numaralı kopya denetimi)
     sonuc["tamamlanan"] = 0
     sonuc["atlanan_dosya"] = 0
     toplam = len(kaynaklar)
@@ -2332,7 +2941,7 @@ def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False):
         kisa = os.path.basename(ad)
         parcalar = dosyadan_oku(ad, veri)
         while True:
-            # İkinci savunma hattı (inceleme 28.11.2026): okuyucunun yakalamadığı bir okuma hatası (bozuk / şifreli ZIP, yarım
+            # İkinci savunma hattı (28.11.2026): okuyucunun yakalamadığı bir okuma hatası (bozuk / şifreli ZIP, yarım
             # dosya) yalnız o kaynağı atlar; öbür dosyalar okunmaya devam eder. Yalnız OKUMA korunur – kayıt hataları gizlenmez.
             try:
                 parca = next(parcalar)
@@ -2436,7 +3045,7 @@ def ice_aktar(con, kaynaklar, ilerleme=None, kur_indir=True, klasorden=False):
     ilerleme(1.0, "Şubeler ve gruplar tamamlanıyor…")
     sonuc["sube_tamamlanan"] = sb.tamamla(con)
     satis.birimleri_esitle(con)
-    yeniden_grupla(con, yeni_id=ilk_satir_id)  # firmaların tanınan kalemlerine bakarak kalanları tamamlar
+    yeniden_grupla(con, yeni_id=ilk_satir_id, onceki_id=son_satir_id)  # firmaların tanınan kalemlerine bakarak kalanları tamamlar
     # kayıtlı bozuk tarih (eski sürümden) kur adımını durdurmaz: yalnız geçerli tarihler dikkate alınır
     ilk_fatura = kurlar.ilk_fatura_tarihi(con)
     son_fatura = con.execute("SELECT MAX(tarih) FROM faturalar WHERE tarih >= '2000' AND tarih < '2200'").fetchone()[0]
@@ -2480,7 +3089,7 @@ def gunluk_kullanicisi():
 
 def gunluk(con, islem, hedef=None, onceki=None, yeni=None, commit=True):
     """Analizleri değiştiren elle işlemi kaydeder. Kullanıcı: modül açıkken program kullanıcısı, değilse Windows oturum adı
-    (yazılımcı incelemesi, 22.11.2026: ağ kipinde herkes sunucunun Windows adıyla görünüyordu)."""
+    (22.11.2026: ağ kipinde herkes sunucunun Windows adıyla görünüyordu)."""
     kim = gunluk_kullanicisi()
     kisa = lambda v: None if v is None else str(v)[:300]
     try:
@@ -2493,9 +3102,14 @@ def gunluk(con, islem, hedef=None, onceki=None, yeni=None, commit=True):
 
 
 def gunluk_oku(con, sinir=1000):
+    """En yeni satır üstte. sinir=None: bütün günlük (Excel)."""
     import pandas as pd
-    return pd.read_sql_query("SELECT zaman, kullanici, islem, hedef, onceki, yeni FROM islem_gunlugu ORDER BY id DESC "
-                             f"LIMIT {int(sinir)}", con)
+    return pd.read_sql_query("SELECT zaman, kullanici, islem, hedef, onceki, yeni FROM islem_gunlugu ORDER BY id DESC"
+                             + (f" LIMIT {int(sinir)}" if sinir else ""), con)
+
+
+def gunluk_sayisi(con):
+    return con.execute("SELECT COUNT(*) FROM islem_gunlugu").fetchone()[0]
 
 
 def _fno(con, uuid):
@@ -2538,12 +3152,13 @@ satir_haric_yaz = gunluklu(satir_haric_yaz, "Satır analiz dışı", lambda con,
     f"{_fno(con, fatura_uuid)} · satır {sira}", None, f"analiz dışı: {aciklama or ''}" if haric else "analize geri alındı"))
 fatura_haric_yaz = gunluklu(fatura_haric_yaz, "Fatura analiz dışı", lambda con, uuid, haric, aciklama=None: (
     _fno(con, uuid), None, f"bütün satırlar analiz dışı: {aciklama or ''}" if haric else "bütün satırlar analize geri alındı"))
-hepsini_sil = gunluklu(hepsini_sil, "Bütün faturalar silindi", lambda con: (
-    None, f"{con.execute('SELECT COUNT(*) FROM faturalar').fetchone()[0]} fatura", None))
+hepsini_sil = gunluklu(hepsini_sil, "Bütün faturalar silindi", lambda con, kullanici=None: (
+    None, f"{con.execute('SELECT COUNT(*) FROM faturalar').fetchone()[0]} alış, {con.execute('SELECT COUNT(*) FROM satis_faturalar').fetchone()[0]} satış faturası", None))
 girilenleri_sil = gunluklu(girilenleri_sil, "Girilen bilgiler silindi", lambda con, kurum=True, gruplar=True, ikazlar=True, kurallar=False: (
     None, None, ", ".join(a for a, v in (("kurum bilgileri", kurum), ("gruplar", gruplar), ("ikaz durumları", ikazlar),
                                            ("kurallar", kurallar)) if v)))
-geri_yukle = gunluklu(geri_yukle, "Yedekten geri yükleme", lambda con, veri: (None, None, str(veri.get("zaman") or veri.get("tarih") or "")))
+geri_yukle = gunluklu(geri_yukle, "Yedekten geri yükleme", lambda con, veri, kapali_onay=False: (
+    None, None, str(veri.get("zaman") or veri.get("tarih") or "") + (" · kapalı aylar yedekteki hâline döndü (onaylandı)" if geri_yukleme_uyarisi() else "")))
 sifre_ayarla = gunluklu(sifre_ayarla, "Giriş şifresi kondu / değişti", lambda con, sifre: (None, None, None))
 sifre_kaldir = gunluklu(sifre_kaldir, "Giriş şifresi kaldırıldı", lambda con: (None, None, None))
 kurum_bilgisi_kaydet = gunluklu(kurum_bilgisi_kaydet, "Kurum bilgileri kaydedildi", lambda con, birim, satirlar: (birim, None, None))

@@ -1,4 +1,4 @@
-"""Açık / Koyu / Okul Yılı görünümü (Kullanılabilirlik turu 3.3, V.1.1.6; Okul Yılı V.1.2).
+"""Açık / Koyu / Okul Yılı görünümü (V.1.1.6; Okul Yılı V.1.2).
 
 Seçim Ayarlar › Görünüm'dedir; varsayılan Açık. Kullanıcı girişi olan kipte her kullanıcının kendi seçimi, kullanıcısız kipte
 (şifresiz Okulist Analiz, Okulist Analiz) kurulumun seçimi saklanır. Saklama var olan `ayar` tablosundadır (veritabanı yapısı
@@ -200,6 +200,9 @@ details.fo-aciklama summary span { color: #9cc3e8; }
     background-color: #1b2129 !important; border-color: #4a5464 !important; }
 /* gömülü sayfa (fatura görünümü – kendi HTML'i açık zeminli): açık zeminli çerçevede */
 [data-testid="stMain"] iframe { background: #ffffff; border-radius: 8px; }
+/* V.1.2: birincil düğmede beyaz yazı okunur (kontrast 3,4 → 5,3) */
+[data-testid="stMain"] [data-testid^="stBaseButton-primary"]:not(:disabled) { background-color: #2f6fae; border-color: #2f6fae; color: #ffffff; }
+[data-testid="stMain"] [data-testid^="stBaseButton-primary"]:not(:disabled):hover { background-color: #285f95; border-color: #285f95; }
 /* Ayarlar'ın son sekmesi (turuncu) */
 .st-key-ayar_sekmeleri [role='tablist'] > [role='tab']:last-child { background: #3a2414 !important; color: #fdba74 !important; border-color: #c2410c !important; }
 .st-key-ayar_sekmeleri [role='tablist'] > [role='tab']:last-child[aria-selected='true'] { background: #c2410c !important; color: #ffffff !important; }

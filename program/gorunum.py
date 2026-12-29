@@ -227,7 +227,7 @@ def kendi_gorsel_sil():
             pass
 
 
-# Kullanıcının kendi görseli de statik sunumla verilir (yazılımcı incelemesi 27.11.2026): önceden her yeniden çizimde, her
+# Kullanıcının kendi görseli de statik sunumla verilir (27.11.2026): önceden her yeniden çizimde, her
 # kullanıcıya base64 olarak CSS'e gömülüyordu. Asıl dosya veri\gorunum'da kalır; program\static'teki kopya yalnız sunum içindir
 # (silinirse ilk çizimde yeniden konur). Statik sunum kapalıysa ya da kopya yazılamazsa eskisi gibi gömülür.
 KENDI_STATIK = Path(__file__).resolve().parent / "static" / "kendi_arka_plan.jpg"
@@ -273,7 +273,7 @@ def hazir_gorsel_uri(desen):
     return _uri(yol.read_bytes(), "image/jpeg")
 
 
-# Menü bölüm renkleri (grafiker incelemesi 22.11.2026): renk bölümün ADINA bağlıdır, sırasına değil – önceden rol ve kipe göre
+# Menü bölüm renkleri (22.11.2026): renk bölümün ADINA bağlıdır, sırasına değil – önceden rol ve kipe göre
 # sıra kayınca renkler de kayıyordu ve "menubolum_1" seçicisi "menubolum_10"u da yakalıyordu. Tam sınıf adı kullanılır.
 # (başlık rengi, simge zemini, simge rengi)
 MENU_RENKLERI = {"ana": ("#444441", "#f1efe8", "#5f5e5a"), "kayit": ("#3c3489", "#eeedfe", "#534ab7"),
@@ -345,8 +345,8 @@ TEMA_CSS = f"""
 /* Ana sayfa kısayol düğmeleri dar pencerede kesilmesin, iki satıra insin */
 [class*="st-key-ana_"] button {{ height: auto; min-height: 2.6rem; }}
 [class*="st-key-ana_"] button p {{ white-space: normal; line-height: 1.2; overflow: visible; text-overflow: clip;
-    word-break: normal !important; overflow-wrap: normal !important; hyphens: none; }}   /* V.1.1.4 (sınama T3-22): heceden bölünmez */
-/* V.1.1.4 (sınama T3-22): özet kartlarında 8 haneli tutar kesilmez (“…” yok) – yazı dar pencerede küçülür, gerekirse “TL” alt satıra iner */
+    word-break: normal !important; overflow-wrap: normal !important; hyphens: none; }}   /* V.1.1.4: heceden bölünmez */
+/* V.1.1.4: özet kartlarında 8 haneli tutar kesilmez (“…” yok) – yazı dar pencerede küçülür, gerekirse “TL” alt satıra iner */
 [data-testid="stMain"] [data-testid="stMetricValue"], [data-testid="stMain"] [data-testid="stMetricValue"] * {{ white-space: normal !important;
     overflow: visible !important; text-overflow: clip !important; word-break: keep-all; overflow-wrap: normal; }}
 [data-testid="stMain"] [data-testid="stMetric"] {{ container-type: inline-size; }}   /* yazı boyu kartın kendi genişliğine göre */
@@ -389,9 +389,9 @@ TEMA_CSS = f"""
 .fo-onizleme div.kutu {{ height: 70px; border: 1px solid #d5dce4; border-radius: 8px; background-color: #f8fafc; }}
 .fo-onizleme div.kutu.secili {{ outline: 2px solid {LACIVERT}; outline-offset: 1px; }}
 .fo-onizleme div.ad {{ font-size: .75rem; color: #5b6470; text-align: center; margin-top: .2rem; }}
-/* Grafiker incelemesi (22.11.2026) */
+/* 22.11.2026 */
 input[type=password]::-ms-reveal, input::-ms-clear {{ display: none; }}   /* Edge'in ikinci "şifreyi göster" gözü */
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{ color: #4b5563; opacity: 1 !important; }}   /* açıklama yazısı en az 4,5:1 karşıtlık (Streamlit'in 0,6 saydamlığı kaldırıldı – grafiker incelemesi 26.11.2026) */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{ color: #4b5563; opacity: 1 !important; }}   /* açıklama yazısı en az 4,5:1 karşıtlık (Streamlit'in 0,6 saydamlığı kaldırıldı – 26.11.2026) */
 .fo-sahiplik {{ color: #5b6470 !important; }}
 .fo-menu-baslik, [class*="st-key-menubas_"] button p {{ font-size: .72rem !important; }}
 [data-testid="stMain"] [data-testid="stMetric"] {{ background: #ffffff; border: 1px solid #dde3ea; border-radius: 10px;
@@ -510,11 +510,17 @@ def arka_plan_css(desen, yogunluk, saydamlik=VARSAYILAN_SAYDAMLIK, koyu=False):
     background: rgba({"14, 17, 23" if koyu else "255, 255, 255"}, {opak});
     border-radius: 14px;
     box-shadow: 0 1px 4px rgba(15, 23, 42, .06);
-    margin-top: 2.6rem;        /* üstteki menü düğmesine yer (grafiker incelemesi, 22.11.2026: boşluk yaklaşık yarıya indi) */
+    margin-top: 2.6rem;        /* üstteki menü düğmesine yer (22.11.2026: boşluk yaklaşık yarıya indi) */
     margin-bottom: 2rem;
     padding-top: 1.1rem !important;
 }}
 [data-testid="stMainBlockContainer"] h1:first-of-type, .block-container h1:first-of-type {{ padding-top: .4rem; }}
+/* V.1.2: yalnız biçim / betik taşıyan görünmez öğeler başlığın üstünde boşluk bırakmaz (boşluk yaklaşık yarıya iner) */
+[data-testid="stMain"] [data-testid="stElementContainer"]:is(:has(> .stHtml):not(:has(> .stHtml > :not(style, script))),
+    :has(> .stMarkdown [data-testid="stMarkdownContainer"] > style:only-child)) {{ display: none !important; }}
+@media (max-width: 1000px) {{       /* telefon / tablet: başlık üstteki sabit “Menü” çubuğunun altında kalmasın */
+    [data-testid="stMainBlockContainer"], .block-container {{ padding-top: 4.4rem !important; }}
+}}
 """
 
 

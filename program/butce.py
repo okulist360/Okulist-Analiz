@@ -5,10 +5,10 @@ Faturaların gider tutarları, Kayıt Ücreti Planlama programının İşletme G
 Program yalnız tutarları verir; tahmin ve enflasyon hesabı Kayıt Ücreti Planlama programında yapılır.
 
 Dönemler (Y = çalışmanın yılı):
-  c  : geçen yıl tam dönem   01.09.Y-1 – 31.08.Y
-  d  : geçen yıl Eylül–Kasım 01.09.Y-1 – 30.11.Y-1
+  c : geçen yıl tam dönem 01.09. – 31.08.Y
+  d : geçen yıl Eylül–Kasım 01.09. – 30.11.
   e  : bu yıl Eylül–Kasım    01.09.Y   – 30.11.Y
-  da : geçen yıl Ağustos     01.08.Y-1 – 31.08.Y-1
+  da : geçen yıl Ağustos 01.08. – 31.08.
   ea : bu yıl Ağustos        01.08.Y   – 31.08.Y
 Büyüme oranı Kayıt Ücreti Planlama'da (e + ea) ÷ (d + da) − 1 olarak hesaplanır.
 """
@@ -21,6 +21,7 @@ import pandas_ayar  # noqa: F401  (Akıllı Uygulama Denetimi: pyarrow parçalar
 
 import demirbas
 import gruplama as g
+import veritabani as vt
 
 # Kayıt Ücreti Planlama programındaki gider satırları (faturadan beslenebilenler)
 KODLAR = [
@@ -58,7 +59,11 @@ KODLAR = [
     ("260", "Haklar"),
     ("264", "Özel maliyetler"),
 ]
-KOD_ADI = dict(KODLAR)
+# Planın faturadan gelmeyen tahmini kalemleri (V.1.2). Fatura eşlemesinde hedef değildir; gider belgesiyle elle girilirse karşılaştırılır.
+# 610 gelir indirimidir (planlamada gider satırı olarak gelir). Hesap seçimi için mali müşavir teyidi gerekir.
+KODSUZ_AYRILIS = "AYRILIS"          # yıl içi ayrılış, hesap kodu olmadan (V.1.2: fatura kesilmediği için gelir kaydı oluşmaz); 610.01 önceki planlardadır
+TAHMINI_KODLAR = [(KODSUZ_AYRILIS, "Yıl içi ayrılış: kesilmeyecek faturalar − azalan gider"), ("610.01", "Yıl içi ayrılış (satıştan iadeler -)"), ("654.01", "Tahsil edilemeyen alacak (karşılık giderleri)")]
+KOD_ADI = dict(KODLAR + [x for x in TAHMINI_KODLAR if x[0] != KODSUZ_AYRILIS])          # hesap planı buradan beslenir: yalnız gerçek hesap kodları
 YEDEK_KOD = "770.99"          # eşlemesi bulunamayan her şey
 KUCUK_DEMIRBAS = "740.14"     # VUK sınırının altındaki demirbaş alımları
 SIGORTA = "740.13"
@@ -103,6 +108,9 @@ ALT_KODU = {
 }
 # "Banka & Finansal Hizmetler" alt grubunda sigorta poliçeleri de var; adından ayrılır.
 SIGORTA_DESENI = re.compile(r"sigorta|kasko|polic|police")
+
+
+DUZELTME_ADI = "kapalı aya ait düzeltme"          # kapanmış ayın değişen girdisi açık aya bu adla yazılır
 
 
 def donemler(yil):
@@ -150,9 +158,13 @@ def esleme_tablosu(con):
 
 def esleme_kaydet(con, degisiklikler):
     """degisiklikler: [(grup, alt_grup, kod)]. Varsayılanla aynı olan kayıt silinir."""
+    vt.fis_kodlarini_sabitle(con)
     for gr, alt, kod in degisiklikler:
-        if kod not in KOD_ADI:
+        if kod not in KOD_ADI or kod in dict(TAHMINI_KODLAR):
             raise ValueError(f"Tanımsız hesap kodu: {kod}")
+        eski = (con.execute("SELECT kod FROM butce_esleme WHERE grup = ? AND alt_grup = ?", [gr, alt]).fetchone() or [varsayilan_kod(gr, alt)])[0]
+        if eski != kod:
+            vt.gunluk(con, "Bütçe hesap kodu eşlemesi", gr + (f" › {alt}" if alt else ""), f"{eski} {KOD_ADI.get(eski, '')}".strip(), f"{kod} {KOD_ADI[kod]}", commit=False)
         if kod == varsayilan_kod(gr, alt):
             con.execute("DELETE FROM butce_esleme WHERE grup = ? AND alt_grup = ?", [gr, alt])
         else:
@@ -161,19 +173,39 @@ def esleme_kaydet(con, degisiklikler):
 
 
 def esleme_sifirla(con):
+    vt.fis_kodlarini_sabitle(con)
+    eski = [f"{gr}{' › ' + alt if alt else ''}: {kod}" for gr, alt, kod in con.execute("SELECT grup, alt_grup, kod FROM butce_esleme ORDER BY grup, alt_grup")]
     n = con.execute("DELETE FROM butce_esleme").rowcount
+    if n:
+        vt.gunluk(con, "Bütçe hesap kodu eşlemesi varsayılana döndü", f"{n} eşleme", "; ".join(eski), "varsayılan", commit=False)
     con.commit()
     return n
 
 
 # ---------------------------------------------------------------- tablo
+def donmus_satirlar(con, birim, df, bas, son, takip=False):
+    """Bugünkü fatura satırları → kapalı ayda ay kapanırken yazılan kayıt, açık ayda bugünkü satırlar ve kapalı aya ait düzeltmeler (V.1.2;
+    düzeltme satırları). [bas, son] tam aylardır. Eklenen sütunlar: d_kod, d_ad (kayıttaki hesap kodu / alt satır adı; bugünkü satırda boş), isaret."""
+    kb = vt.kapali_butce()
+    if kb:
+        return kb.satirlari_uygula(con, birim, df, bas, son, takip)
+    return df.assign(d_kod=None, d_ad=None, isaret="", asil=None)
+
+
 def _satirlar(con, birim, yil):
     bas = donemler(yil)["da"][0]
     son = donemler(yil)["e"][1]
-    return pd.read_sql_query(
+    df = pd.read_sql_query(
         "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih BETWEEN ? AND ? "
         "AND tl_net_tutar IS NOT NULL", con, params=[birim, bas, son])
+    return donmus_satirlar(con, birim, df, bas, son)
+
+
+def _kodla(con, df):
+    """[(hesap kodu, alt satır adı)]: kapalı ayın kaydında yazılı olan, öbür satırlarda bugünkü eşleme."""
+    elle, sinirlar = kullanici_eslemesi(con), demirbas.sinirlar(con)
+    return [(r.d_kod, r.d_ad) if isinstance(r.d_kod, str) else _kod_ve_ad(r, elle, sinirlar) for r in df.itertuples()]
 
 
 def _kod_ve_ad(r, elle, sinir_tablosu):
@@ -192,7 +224,7 @@ def _kod_ve_ad(r, elle, sinir_tablosu):
         if karar[0] == demirbas.K_GIDER and r.grup == g.DEMIRBAS:
             return KUCUK_DEMIRBAS, f"{ad} (gider kararı)"
     if r.grup == g.DEMIRBAS:
-        sinir = demirbas.tarih_siniri(sinir_tablosu, r.tarih)
+        sinir = demirbas.tarih_siniri(sinir_tablosu, r.tarih, getattr(r, "fatura_uuid", None))
         karar = demirbas.karar_ver(r.alt_grup, abs(r.tutar), r.miktar, sinir)
         if karar == demirbas.GIDER:
             return KUCUK_DEMIRBAS, f"{r.alt_grup} (sınır altı)"
@@ -207,9 +239,7 @@ def _eslenmis(con, birim, yil):
     df = _satirlar(con, birim, yil)
     if df.empty:
         return df
-    elle = kullanici_eslemesi(con)
-    sinirlar = demirbas.sinirlar(con)
-    eslesen = [_kod_ve_ad(r, elle, sinirlar) for r in df.itertuples()]
+    eslesen = _kodla(con, df)
     df["ust_kod"] = [k for k, _ in eslesen]
     df["hesap_adi"] = [a for _, a in eslesen]
     for s, (bas, son) in donemler(yil).items():
@@ -223,6 +253,7 @@ def satir_dokumu(con, birim, yil, ust_kod, hesap_adi, grup):
     if df.empty:
         return df
     df = df[(df["ust_kod"] == ust_kod) & (df["hesap_adi"] == hesap_adi) & (df["grup"] == grup)]
+    df = df.assign(mal_adi=[f"{m} ({DUZELTME_ADI})" if i == "duzeltme" else m for m, i in zip(df["mal_adi"], df["isaret"])])
     return df[["tarih", "mal_adi", "miktar"] + SUTUNLAR].sort_values("tarih").reset_index(drop=True)
 
 
@@ -300,9 +331,9 @@ def _kdvli_satirlar(con, birim, bas, son):
         "FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid "
         "WHERE s.birim = ? AND s.analiz = 1 AND s.tarih BETWEEN ? AND ? AND s.tl_net_tutar IS NOT NULL",
         con, params=[birim, bas, son])
-    if df.empty:
-        return df
-    return _kdv_hesapla(df)
+    if not df.empty:
+        df = _kdv_hesapla(df)
+    return donmus_satirlar(con, birim, df, str(bas)[:10], str(son)[:10])
 
 
 def _kdv_hesapla(df):
@@ -333,14 +364,12 @@ def aylik_dagilim(con, birim, yil):
     sutunlar = ["kod", "hesap_adi"] + AYLAR + ["kdv", "satir", "esit"]
     if not yillar:
         return pd.DataFrame(columns=sutunlar), []
-    elle = kullanici_eslemesi(con)
-    sinirlar = demirbas.sinirlar(con)
     paylar, toplam = {}, {}
     for bas, son in yillar:
         df = _kdvli_satirlar(con, birim, bas, son)
         if df.empty:
             continue
-        df["kod"] = [_kod_ve_ad(r, elle, sinirlar)[0] for r in df.itertuples()]
+        df["kod"] = [k for k, _ in _kodla(con, df)]
         ay = df["tarih"].str.slice(5, 7).astype(int)
         df["ay"] = (ay - 9) % 12                       # Eylül = 0 … Ağustos = 11
         for kod, d in df.groupby("kod"):
@@ -454,7 +483,7 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
     kurum_kalem_sayisi, pencere (('YYYY-AA', 'YYYY-AA') son 12 ay – enflasyon önerisi kurum_buyume'nin penceresi), ayni_pencere (beklenen gider
     büyümesinin bu dönem ayları), kurum_ayni_ay (kurum geneli aynı ay büyümesi), kapsam (geçen dönemin aynı ayları var mı).
 
-    Eksik geçmiş (V.1.1.7, R-8): geçen dönemin hiç faturası olmayan ayı sıfır sayılmaz; kalemin eldeki aylarının ortalamasıyla tamamlanır
+    Eksik geçmiş (V.1.1.7): geçen dönemin hiç faturası olmayan ayı sıfır sayılmaz; kalemin eldeki aylarının ortalamasıyla tamamlanır
     (gecen_aylik, gecen_ayni, gecen_kalan, gecen_donem tamamlanmış tutardır). Kalemin büyümesi yalnız iki dönemde de elde olan aylardan ölçülür.
     eksik_aylar, eldeki_ay, eksik_metin ekranda ve planlamada gösterilir. Geçen dönemin hiç ayı yoksa tamamlama yapılmaz.
 
@@ -502,10 +531,10 @@ def beklenen_gider(con, birim, yil, bugun=None, kesim=None, oran=False):
         "SELECT fatura_uuid, sira, tarih, birim, grup, COALESCE(alt_grup, '') AS alt_grup, mal_adi, miktar, tl_net_tutar AS tutar "
         "FROM satirlar WHERE birim = ? AND analiz = 1 AND tarih >= ? AND tarih < ? AND tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{bas}-01", f"{_ay_ekle(son, 1)}-01"])
+    df = donmus_satirlar(con, birim, df, f"{bas}-01", f"{son}-31")
     if df.empty:
         return sonuc
-    elle, sinirlar = kullanici_eslemesi(con), demirbas.sinirlar(con)
-    df["kod"] = [_kod_ve_ad(r, elle, sinirlar)[0] for r in df.itertuples()]
+    df["kod"] = [k for k, _ in _kodla(con, df)]
     df["ay"] = df["tarih"].str.slice(0, 7)
     df = df[df["ay"] <= kesim]   # kesim ayından sonraki (henüz tamamlanmamış) aylar sayılmaz
     # 1. geçiş: kalem tutarları ve kalemin kendi büyümesi
@@ -619,12 +648,16 @@ def beklenen_dokumu(con, birim, yil, kod, bugun=None):
         "FROM satirlar s JOIN faturalar f ON f.uuid = s.fatura_uuid LEFT JOIN saticilar sa ON sa.vkn = s.satici_vkn "
         "WHERE s.birim = ? AND s.analiz = 1 AND s.tarih >= ? AND s.tarih < ? AND s.tl_net_tutar IS NOT NULL",
         con, params=[birim, f"{min(secili)}-01", f"{_ay_ekle(max(secili), 1)}-01"])
+    df = donmus_satirlar(con, birim, df, f"{min(secili)}-01", f"{max(secili)}-31")
     if df.empty:
         return pd.DataFrame(columns=sutunlar)
+    for i, u, isaret in [x[:3] for x in zip(df.index, df["fatura_uuid"], df["isaret"], df["d_kod"]) if isinstance(x[3], str)]:
+        no, firma = con.execute("SELECT f.fatura_no, COALESCE(sa.unvan, f.satici_unvan) FROM faturalar f LEFT JOIN saticilar sa ON sa.vkn = f.satici_vkn "
+                                "WHERE f.uuid = ?", [u]).fetchone() or ("", "")
+        df.loc[i, ["fatura_no", "firma", "grup_kaynak"]] = [no, firma, DUZELTME_ADI if isaret == "duzeltme" else ""]
     df["ay"] = df["tarih"].str.slice(0, 7)
     df = df[df["ay"].isin(secili)]
-    elle, sinirlar = kullanici_eslemesi(con), demirbas.sinirlar(con)
-    df = df[[_kod_ve_ad(r, elle, sinirlar)[0] == kod for r in df.itertuples()]].copy()
+    df = df[[k == kod for k, _ in _kodla(con, df)]].copy()
     df["dilim"] = df["ay"].map(lambda a: "Bu dönem gerçekleşen" if a in gercek_aylar else "Geçen dönemin kalan ayları")
     return df.sort_values(["dilim", "tarih"], ascending=[False, True])[sutunlar].reset_index(drop=True)
 

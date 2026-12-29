@@ -116,7 +116,7 @@ def olagandisi_nedenleri(con, uuidler=None, birimler=()):
 
 
 def olagandisi(con, birimler):
-    """Olağan dışı miktar / tutar / KDV oranlı faturalar (B6 / D5) – fatura başına bir ikaz."""
+    """Olağan dışı miktar / tutar / KDV oranlı faturalar – fatura başına bir ikaz."""
     nedenler = olagandisi_nedenleri(con, birimler=birimler)
     if not nedenler:
         return []
@@ -193,14 +193,14 @@ _ISO_GUN = __import__("re").compile(r"(\d{4})-(\d{2})-(\d{2})")
 
 
 def _g(tarih):
-    """Tarih alanından gelen tek değer: ISO gün (2026-10-20, saatli de olabilir) → 20.10.2026; başka her şey olduğu gibi (15.12.2026 P4).
+    """Tarih alanından gelen tek değer: ISO gün (2026-10-20, saatli de olabilir) → 20.10.2026; başka her şey olduğu gibi (15.12.2026).
     Yalnız tarih değerine uygulanır – belge numarası / firma adı içindeki 2026-10-20 benzeri kalıba dokunulmaz (not 15.12.2026)."""
     m = _ISO_GUN.fullmatch(str(tarih)[:10]) if tarih is not None else None
     return f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else tarih
 
 
 def tarih_donem(seri):
-    """İkaz tablosunun “Tarih/Dönem” değeri iki sütuna (video denetimi 15.12.2026: ekranda ISO görünüyordu):
+    """İkaz tablosunun “Tarih/Dönem” değeri iki sütuna (15.12.2026: ekranda ISO görünüyordu):
     gün (2025-09-04) → Tarih sütununda gerçek tarih (ekranda 04.09.2025, sıralama kronolojik); gün olmayan dönem değeri Dönem sütununda
     metin – ay “2025-12” → “12.2025”, “2023–2025” / “2025” olduğu gibi; takvimde olmayan gün de metin kalır. Dönen: (tarih, donem) Series."""
     import re as _re
@@ -364,7 +364,7 @@ def parcali(con, df):
     tablo = demirbas.sinirlar(con)
     d = df[(df["grup"] == g.DEMIRBAS) & (df["miktar"] > 0) & (df["tl"] > 0)].copy()
     if not d.empty and tablo:
-        d["sinir"] = d["tarih"].map(lambda t: demirbas.tarih_siniri(tablo, t))
+        d["sinir"] = [demirbas.tarih_siniri(tablo, t, u) for t, u in zip(d["tarih"], d["fatura_uuid"])]
         d["birim_tl"] = d["tl"] / d["miktar"]
         d = d[(d["birim_tl"] >= 0.9 * d["sinir"]) & (d["birim_tl"] < d["sinir"]) & (d["tl"] >= 20000)]
         for r in d.itertuples():
@@ -615,7 +615,7 @@ def benzer(con, birimler, gun=30, oran=0.01, en_az_tl=10000.0, duzenli=4):
         return sonuc
     df["gun"] = pd.to_datetime(df["tarih"])
     df["gun_no"] = (df["gun"] - pd.Timestamp("2000-01-01")).dt.days
-    # Yazılımcı incelemesi (27.11.2026): satır satır iloc + her çiftte tablo süzgeci aynı firmadan çok fatura gelince saniyeler
+    # 27.11.2026: satır satır iloc + her çiftte tablo süzgeci aynı firmadan çok fatura gelince saniyeler
     # sürüyordu; diziler bir kez çıkarılır, ±45 günlük çevre sıralı gün listesinde ikili aramayla sayılır (sonuç aynı).
     import bisect as _bisect
     for (birim, vkn), p in df.groupby(["birim", "satici_vkn"]):
@@ -985,11 +985,14 @@ def inceleme_kaydet(con, ikaz_satiri, durum, notu="", hatalilar=()):
         try:
             vt.fatura_durumu_yaz(con, u, vt.DURUM_HATALI, acik)
             cikan.append(u)
-        except vt.StokGirisiVar as e:
+        except (vt.StokGirisiVar, vt.KapaliAy) as e:
             dokunulmayan.append((no(u), str(e)))
     for u in sorted(onceki - istenen):
-        vt.fatura_durumu_yaz(con, u, None)
-        geri.append(u)
+        try:
+            vt.fatura_durumu_yaz(con, u, None)
+            geri.append(u)
+        except vt.KapaliAy as e:
+            dokunulmayan.append((no(u), str(e)))
     durum_yaz(con, ikaz_satiri["anahtar"], durum, notu)
     return cikan, geri, dokunulmayan
 

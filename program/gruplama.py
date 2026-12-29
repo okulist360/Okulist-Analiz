@@ -808,7 +808,7 @@ def tum_alt_gruplar():
 _BELGE_BILGISI = re.compile(r"fatura tipi\s*:\s*\S*(?:\s+satis)?(?:\s+fatura[a-z]*)?")
 
 
-# Bilgisayar, yangın, gıda, iş güvenliği ve güvenlik eğitimi özel güvenlik hizmeti değildir; satır gruplanmamış kalır (V.1.2 G4).
+# Bilgisayar, yangın, gıda, iş güvenliği ve güvenlik eğitimi özel güvenlik hizmeti değildir; satır gruplanmamış kalır (V.1.2).
 # “Eğitim kurumu / kurumları” okulun adıdır, dışlanmaz.
 _BASKA_GUVENLIK = re.compile(
     r"(?<![a-z0-9])(?:siber|bilgi(?![a-z])|bilisim|bilgisayar|yazilim|web|it(?![a-z])|ag(?![a-z])|network|bulut|cloud|internet|e-?posta|e-?mail|"
@@ -924,7 +924,7 @@ def fatura_grupla(satirlar, vkn, firma_unvani, bilgi):
             zayif[i] = bool(e and e[2])
         if ga:
             sonuc[i] = (ga[0], ga[1], kaynak)
-            # Baskın grup yalnız kesin tanınan satırlardan bulunur; özel güvenlik satırı yanındaki mont, yazılım, stand satırını kendine çekmez (V.1.2 F1)
+            # Baskın grup yalnız kesin tanınan satırlardan bulunur; özel güvenlik satırı yanındaki mont, yazılım, stand satırını kendine çekmez (V.1.2)
             if not zayif[i] and not (ga[1] == OZEL_GUVENLIK and kaynak == KAYNAK_KURAL):
                 agirlik[ga] = agirlik.get(ga, 0.0) + abs(tutar or 0)
                 adet[ga[0]] = adet.get(ga[0], 0) + 1

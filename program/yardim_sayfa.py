@@ -5,6 +5,7 @@ import streamlit as st
 import arayuz_ortak as ao
 import bolumler
 import modul
+import ornek_okul
 import yardim
 
 # Soru günlüğü kayit.db'de: kayıt bölümü yoksa (Okulist Analiz açık kopyası) günlük tutulmaz, arama ve yanıtlar aynen çalışır.
@@ -39,7 +40,7 @@ def _yanit_goster(y, anahtar):
 # Okulist modülleri varken konu ve örnek listesi kayıt bölümünün menü dosyasından
 _km = bolumler.yukle("kayit_menu")
 KONULAR = _km.YARDIM_KONULARI if _km else [
-    ("Bütçe ve analiz", {"takip", "personel", "butce", "kayitucreti", "harcama", "firma", "satis", "sabit", "ikazlar"}),
+    ("Bütçe ve analiz", {"takip", "personel", "butce", "kayitucreti", "sozlesmetakvimi", "harcama", "firma", "satis", "sabit", "ikazlar"}),
     ("Veri ve ayarlar", {"yukle", "kurum", "merkez", "gruplar", "faturalar", "kalemler", "ayarlar"})]
 GENEL_KONU = "Genel"
 # Soru kutusundaki örnek: kullanıcının düzeyinde ve rolünde yanıtı olan ilk soru (14.12.2026). Aday, yanıtı rolün GİDEBİLDİĞİ sayfaya
@@ -75,7 +76,7 @@ def konu(y):
 
 def _kaydet(soru, bulundu):
     """Soruyu (modül açıkken) kayda geçirir – kayıt bölümünde (kayit_sayfalar.yardim_sorusu_kaydet; 15.12.2026)."""
-    if kys:
+    if kys and not ornek_okul.etkin_yol():
         kys.yardim_sorusu_kaydet(soru, bulundu)
 
 
@@ -99,6 +100,11 @@ def sayfa_yardim(ana, surum, durum, f):
                 with st.expander(y["soru"], expanded=n == 0):
                     _yanit_goster(y, f"a{n}")
         st.divider()
+    elif ao.gidilebilir("harcama") and not ornek_okul.etkin_yol():       # analiz sayfalarını görebilen herkes
+        with st.container(horizontal=True, vertical_alignment="center"):
+            if ornek_okul.gir_dugmesi("yd_ornek"):
+                st.switch_page(st.session_state["kayit_sayfalar"]["ana"])
+            st.caption("Programı hayali bir okulun verisiyle tanıyın; kendi verinize dokunmaz.")
     st.markdown("**Konular**" + (" (rolünüze göre)" if acik else ""))
     hepsi = yardim.sik_sorulanlar(izin_var, acik, duzey=_duzey())
     sayilar = {}

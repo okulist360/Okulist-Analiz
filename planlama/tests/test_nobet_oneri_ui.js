@@ -1,4 +1,4 @@
-// Nöbet çizelgesi → planlama (N5, 09.12.2026): Okulist Analiz aktarımındaki personel kişisinin "nobet" alanı (programın nöbet çizelgesinden
+// Nöbet çizelgesi → planlama (09.12.2026): Okulist Analiz aktarımındaki personel kişisinin "nobet" alanı (programın nöbet çizelgesinden
 // haftalık nöbet saati, kısaltılmış adla) beyannameden gelen satıra öneri olarak yazılır (p.belge.nobet). Nöbet (Haftalık) hücresi BOŞSA
 // hesap bu öneriyi kullanır ve hücrede mavi yer tutucu olarak görünür; elle yazılan değer her zaman önce gelir. Bütün kişiler hayalidir.
 // Elle hesap (ek ders katsayısı 1, ayda 4 hafta, maaş eki 0): kadroluda 3 saat nöbet önerisi ödenen ek ders saatini 3 artırır;

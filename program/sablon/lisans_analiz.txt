@@ -1,21 +1,21 @@
-Okulist Analiz – Kullanım Lisansı
+Okulist – Kullanım Lisansı (Okulist Analiz, Okulist Kayıt, Okulist Kampüs)
 
-Sürüm: 1.0 · Tarih: 14.12.2026
+Sürüm: 1.1 · Tarih: 29.12.2026
 
 1. Taraflar ve konu
 
-Bu lisans, "Okulist Analiz" adlı yazılımın ("Yazılım") kaynak kodunun, derlenmiş hâlinin ve birlikte verilen belgelerin kullanım koşullarını belirler. Yazılımın sahibi Dijital Eğitim A.Ş. ("Hak Sahibi") olup tüm fikrî ve sınai hakları Hak Sahibine aittir.
+Bu lisans, bu metinle birlikte yayımlanan ya da verilen Okulist Analiz, Okulist Kayıt ve Okulist Kampüs adlı yazılımların (birlikte "Yazılım") kaynak kodunun, derlenmiş hâlinin ve birlikte verilen belgelerin kullanım koşullarını belirler. Okulist Kayıt ve Okulist Kampüs'e ait bölümler "Anahtarlı Bölümler" olarak anılır. Yazılımın sahibi Dijital Eğitim ("Hak Sahibi") olup tüm fikrî ve sınai hakları Hak Sahibine aittir.
 
 Yazılımı indiren, kuran ya da kullanan her kişi ve kurum ("Kullanıcı") bu koşulları kabul etmiş sayılır. Koşulları kabul etmeyen Yazılımı kullanamaz.
 
 2. Verilen izinler
 
-Hak Sahibi, Kullanıcıya ücretsiz, münhasır olmayan ve devredilemeyen şu izinleri verir:
+Hak Sahibi, Kullanıcıya münhasır olmayan ve devredilemeyen şu izinleri verir. Okulist Analiz için bu izinler ücretsizdir; Anahtarlı Bölümler için 4. madde uygulanır:
 
-1. Yazılımı indirmek, kendi bilgisayarlarına kurmak ve kendi kurumunun işleri için kullanmak.
+1. Yazılımı indirmek, kendi bilgisayarlarına kurmak ve kendi kurumunun işleri için kullanmak; Anahtarlı Bölümleri yalnız geçerli bir ürün anahtarıyla kullanmak.
 2. Kaynak kodu okumak ve incelemek (güvenlik ve işleyişi anlamak amacıyla).
 3. Yalnız kendi kullanımı için yedek kopya almak.
-4. Yalnız kendi kurumu içinde kullanmak üzere Yazılımda değişiklik yapmak; bu değişiklikleri kurum dışına vermemek kaydıyla.
+4. Yalnız kendi kurumu içinde kullanmak üzere Yazılımda değişiklik yapmak; bu değişiklikleri kurum dışına vermemek ve 3. maddenin 5, 6 ve 7. bentlerine aykırı olmamak kaydıyla.
 
 3. İzin verilmeyenler
 
@@ -25,14 +25,18 @@ Hak Sahibinin önceden alınmış yazılı izni olmadan aşağıdakiler yapılam
 2. Yazılımın değiştirilmiş ya da değiştirilmemiş hâlini satmak, kiralamak, ödünç vermek ya da alt lisans vermek.
 3. Yazılımı ya da kodunu başka bir ürünün ya da hizmetin içine katmak; Yazılımdan türetilmiş bir ürün yayımlamak.
 4. Yazılımı üçüncü kişiler için ya da üçüncü kişilere hizmet olarak kullanmak ya da sunmak: mali müşavirlerin ve danışmanların Yazılımı müşterilerinin işleri için kullanması, barındırma ve yeniden satış bu kapsamdadır.
-5. Yazılımdaki sahiplik ve lisans ibarelerini, imza ve bütünlük denetimlerini kaldırmak, değiştirmek ya da devre dışı bırakmak.
-6. "Okulist" adını, simgelerini ve görsel kimliğini Hak Sahibinin izni olmadan kullanmak; Yazılımla ilişkiliymiş izlenimi veren ad ya da işaret kullanmak.
+5. Yazılımdaki sahiplik ve lisans ibarelerini kaldırmak ya da değiştirmek; ürün anahtarı, imza ve bütünlük denetimlerini kaldırmak, değiştirmek, devre dışı bırakmak ya da herhangi bir yolla aşmak.
+6. Anahtarlı Bölümlerin kodunu, bütünüyle ya da kısmen, değiştirilmiş ya da değiştirilmemiş hâliyle, geçerli bir ürün anahtarı olmadan çalıştırmak ya da kullanmak.
+7. Ürün anahtarı üretmek, taklit etmek, değiştirmek; kendisine verilen anahtarı başkasına vermek ya da verildiği kurulum dışında kullanmak; bu işlere yarayan araç ya da bilgi yayımlamak.
+8. "Okulist" adını, simgelerini ve görsel kimliğini Hak Sahibinin izni olmadan kullanmak; Yazılımla ilişkiliymiş izlenimi veren ad ya da işaret kullanmak.
 
 Yazılımın yayımlandığı sitenin (ör. GitHub) kendi kullanım koşulları gereği o site içinde tanınan görüntüleme ve kopya oluşturma olanakları, bu lisansın yasakladığı kullanımlar için izin sayılmaz.
 
-4. Diğer Okulist ürünleri
+4. Anahtarlı Bölümler ve kapsam dışındaki ürün
 
-Bu lisans yalnız Okulist Analiz'i kapsar. Okulist Kayıt, Okulist Kampüs ve Okulist Tam ürünleri ayrı lisans ve anahtarla sunulur; bu lisans onlara ilişkin hiçbir hak vermez.
+Okulist Kayıt ve Okulist Kampüs'ün kaynak kodunun yayımlanmış olması, bu bölümleri kullanma hakkı vermez. Anahtarlı Bölümler yalnız Hak Sahibinin ilgili kurum için verdiği geçerli ürün anahtarıyla, anahtarda yazılı ürün, kurulum ve süreyle sınırlı olarak kullanılabilir. Anahtarın süresi dolduğunda kullanım hakkı sona erer; Kullanıcının, Yazılımın izin verdiği ölçüde kendi kayıtlarını görmesi ve dışa alması bundan etkilenmez. Hak Sahibi ile Kullanıcı arasında ayrıca yazılı bir sözleşme varsa, çelişen konularda o sözleşme uygulanır.
+
+Okulist Tam bu lisansın kapsamı dışındadır; ayrı lisans ve anahtarla sunulur ve bu lisans ona ilişkin hiçbir hak vermez.
 
 5. Katkılar
 
@@ -56,7 +60,7 @@ Yürürlükteki hukukun izin verdiği ölçüde Hak Sahibi; Yazılımın kullan�
 
 10. Süre ve sona erme
 
-Lisans, Kullanıcı koşullara uyduğu sürece geçerlidir. Koşulların ihlali hâlinde lisans kendiliğinden sona erer; Kullanıcı Yazılımın kullanımını durdurmak ve elindeki kopyaları silmekle yükümlüdür. Hak Sahibi yeni sürümleri farklı koşullarla yayımlayabilir; önceki sürümler yayımlandıkları koşullarla kullanılmaya devam edilebilir.
+Lisans, Kullanıcı koşullara uyduğu sürece geçerlidir. Koşulların ihlali hâlinde lisans kendiliğinden sona erer; Kullanıcı Yazılımın kullanımını durdurmak ve elindeki kopyaları silmekle yükümlüdür. Hak Sahibi yeni sürümleri farklı koşullarla yayımlayabilir; önceki sürümler yayımlandıkları koşullarla kullanılmaya devam edilebilir. Anahtarlı Bölümler için 4. madde saklıdır.
 
 11. Uygulanacak hukuk ve yetki
 

@@ -5,9 +5,13 @@
 - Uzun açıklamalar (st.caption): ilk cümle görünür, devamı tıklanınca açılır.
 - Sekmeler: uzun sayfalarda bölümleri sekmelere ayırmak için (girintiyi değiştirmeden `sekme.gec(i)`).
 """
+import contextlib
+import functools
+import gc
 import html
 import re
 import threading
+import time
 from datetime import date as _date, datetime as _datetime
 
 import pandas as pd
@@ -33,7 +37,7 @@ def tr_tarih(v):
 
 def tr_zaman(v, saniye=False):
     """'2026-12-14T18:57:48' → '14.12.2026 18:57' (saniye=True: '14.12.2026 18:57:48'); yalnız tarihse tr_tarih; başka biçimde olduğu gibi.
-    Yalnız gösterim: saklanan değer değişmez (video denetimi 14.12.2026)."""
+    Yalnız gösterim: saklanan değer değişmez (14.12.2026)."""
     s = "" if v is None else str(v).strip()
     if _ISO_ZAMAN.match(s):
         return f"{s[8:10]}.{s[5:7]}.{s[0:4]} {s[11:19] if saniye and len(s) >= 19 and s[16] == ':' else s[11:16]}"
@@ -76,7 +80,7 @@ def tablo_hazirla(df, cc, tam, para):
             bos_var = bos_var or bool(k.isna().any())
         elif pd.api.types.is_datetime64_any_dtype(k):
             # gerçek tarih türü (sıralama kronolojik, Excel'e tarih gider): ekranda Türkçe biçim – saatli ise gg.aa.yyyy ss:dd
-            # (sınama 14.12.2026: işlem günlüğü “Zaman” metin olarak veriliyordu)
+            # (14.12.2026: işlem günlüğü “Zaman” metin olarak veriliyordu)
             saatli = bool(((k.dropna().dt.hour != 0) | (k.dropna().dt.minute != 0)).any())
             cc.setdefault(s, st.column_config.DatetimeColumn(format="DD.MM.YYYY HH:mm") if saatli else st.column_config.DateColumn(format="DD.MM.YYYY"))
             continue
@@ -102,7 +106,7 @@ def tablo_hazirla(df, cc, tam, para):
     kuruslu = any(pd.api.types.is_float_dtype(g[s]) and cc.get(s) is not tam and cc.get(s) is not para and _hane(cc, s, tam, para) is not None
                   for s in gorunen)
     # PARA sütunu olan her tabloda da: tarayıcının "localized" biçimi sondaki sıfırı atar ("501.804,6", "39.927"); kural her zaman iki
-    # kuruş hanesi (kural 07.12.2026; video denetimi 14.12.2026 – Arama, Faturalar, fatura ve ikaz ayrıntısı, cari karne …)
+    # kuruş hanesi (kural 07.12.2026; 14.12.2026 – Arama, Faturalar, fatura ve ikaz ayrıntısı, cari karne …)
     para_var = any(cc.get(s) is para for s in gorunen)
     if (bos_var or kuruslu or para_var) and len(g) <= STIL_SINIRI:       # bütün hücrelerin yazısı burada üretilir
         bicim = {}
@@ -168,11 +172,33 @@ def iso_tarihleri_cevir(df):
     return df if yeni is None else yeni
 
 
+def rapor_kunyesi():
+    """Ekrandan alınan rapor / listenin altındaki satır: “Alan: ayse · 25.12.2026 14:05” (V.1.2). Kişi, düğme hazırlanırken okunur (dosya tıklanınca,
+    oturum dışında üretilir). Ekran dışında (test, betik) boş. Sözleşme, makbuz gibi belgelere ve başka programa verilen aktarım dosyalarına konmaz."""
+    from datetime import datetime
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        if get_script_run_ctx(suppress_warning=True) is None:
+            return ""
+    except Exception:      # noqa: BLE001 – künye yazılamasa da rapor alınır
+        return ""
+    import veritabani as vt
+    return f"Alan: {vt.gunluk_kullanicisi()} · {datetime.now():%d.%m.%Y %H:%M}"
+
+
+def kunye_yaz(ws, kunye):
+    """Künye satırı: tablonun iki satır altında ve yazdırınca sayfa altlığında."""
+    if kunye:
+        from openpyxl.styles import Font
+        ws.cell(row=ws.max_row + 2, column=1, value=kunye).font = Font(italic=True, color="666666")
+        ws.oddFooter.left.text = kunye.replace("&", "&&")
+
+
 def formul_korumasi(ws):
     """Excel sayfasında "=" ile başlayan metinleri (ör. satıcının faturaya yazdığı mal adı) formül değil düz metin yapar.
     Program Excel'e hiç formül yazmaz; formül türündeki her hücre dışarıdan gelen metindir. Dönen: düzeltilen hücre sayısı."""
     n = 0
-    for satir in ws.iter_rows(min_row=2):
+    for satir in ws.iter_rows():          # başlık satırı da: sütun adı da dışarıdan gelebilir (V.1.2)
         for hucre in satir:
             if hucre.data_type == "f":
                 hucre.data_type = "s"
@@ -186,13 +212,13 @@ _MD_OZEL = re.compile(r"([\\`*_\[\](){}#~<>$|:!])")
 def md_kacis(metin):
     """Dışarıdan gelen metni (veli adı, banka dökümü açıklaması, satıcı unvanı, dosya adı) st.markdown / st.caption içine koymadan
     önce: Markdown özel karakterleri etkisizleştirilir (bağlantı, resim, renkli yazı, başlık, LaTeX oluşturamaz), satır sonu boşluk olur.
-    Güvenlik incelemesi 28.11.2026."""
+    28.11.2026."""
     return _MD_OZEL.sub(r"\\\1", " ".join(str(metin if metin is not None else "").split()))
 
 
 def excel_sayfa_adi(ad, kullanilan):
     """Excel sayfa adı: yasak işaretler ([ ] : * ? / \\ ') boşluk olur, en çok 31 harf, boşsa “Sayfa”; aynı ada (büyük / küçük harf
-    farkı gözetmeden) düşen sonraki sayfa numaralanır; ad kullanilan kümesine eklenir (güvenlik incelemesi 02.12.2026: kurum adındaki
+    farkı gözetmeden) düşen sonraki sayfa numaralanır; ad kullanilan kümesine eklenir (02.12.2026: kurum adındaki
     işaret Excel indirmeyi bozuyor, ilk 31 harfi aynı iki şirketin sayfası birbirinin üstüne yazılıyordu)."""
     temiz = re.sub(r"[\[\]:*?/\\']", " ", str(ad)).strip()[:31].strip() or "Sayfa"
     aday, ek = temiz, 2
@@ -219,12 +245,12 @@ def aciklama_bol(metin):
 
 
 _kuruldu = False
-# Sütun ayarı nesneleri kimlikle tanınır (TAM → 0 hane, PARA → 2 hane; ikisinin içeriği aynıdır). Modül sabitidir – yazılımcı incelemesi
+# Sütun ayarı nesneleri kimlikle tanınır (TAM → 0 hane, PARA → 2 hane; ikisinin içeriği aynıdır). Modül sabitidir
 # 27.11.2026: önceden app.py her çalıştığında yenisini üretip ortak değişkene yazıyordu; aynı anda çalışan oturumlar birbirinin
 # nesnesini görmeyip sayı biçimini kaybediyordu. app.py bu nesneleri kullanır (app.TAM is arayuz.TAM).
 PARA = st.column_config.NumberColumn(format="localized")
 TAM = st.column_config.NumberColumn(format="localized")
-# Tam sayı sütunu binlik ayraçla (“1163” → “1.163”; video denetimi 15.12.2026). Yıl, numara, kod, sıra gibi sütunlar sayı değil
+# Tam sayı sütunu binlik ayraçla (“1163” → “1.163”; 15.12.2026). Yıl, numara, kod, sıra gibi sütunlar sayı değil
 # etikettir – ayraç konmaz (2026 → “2.026” olmasın); adı bu sözcüklerden birini taşıyan sütuna dokunulmaz.
 # Etiket (sayı değil kimlik / yıl) sütunları binlik ayraç almaz. (15.12.2026): ad Türkçe harfsiz küçük yazılıp harf öbeklerine
 # bölünür ("sozlesme_id" → sozlesme + id); kök ekiyle de eşleşir ("Yılı", "Dönemi", "Eğitim yılı", "Fiş no"). Kısa kökler (no, id, tc) tam sözcük.
@@ -284,7 +310,7 @@ def sayi_sutunu(baslik=None, ondalik=0, **k):
     return st.column_config.NumberColumn(baslik, format="localized", **k)
 
 
-# ---------------------------------------------------------------- elle tutar girişi (sınama 14.12.2026, kural 07.12.2026)
+# ---------------------------------------------------------------- elle tutar girişi (14.12.2026, kural 07.12.2026)
 # Streamlit'in sayı kutusu / sayı sütunu yazılanı tarayıcıda kendisi sayıya çevirir: "1.234,56" → 1,23 (nokta ondalık sayılır) ve ham metin
 # programa hiç gelmez. Elle tutar girilen her yer bu yüzden METİN alır ve yalnız aşağıdaki kesin kuralla okur: nokta YALNIZ binlik
 # konumunda (1.234 · 1.234.567,8), virgül her zaman kuruş; başka her yazım ("1.23", "12.5", "1234.56", "1.2345") reddedilir, kayıt durur,
@@ -297,7 +323,7 @@ class TutarHatasi(ValueError):
     pass
 
 
-# ---------------------------------------------------------------- tutar kutusunda işlem (kullanılabilirlik 2.7, 21.12.2026)
+# ---------------------------------------------------------------- tutar kutusunda işlem (21.12.2026)
 # "1500+250", "1200*3", "1000-150", "900/3", "(1.500,50+250)×2" yazılabilir. Güvenli ayrıştırıcı: yalnız sayı (tutar kuralıyla: nokta binlik,
 # virgül kuruş), + − × ÷ (ayrıca * ve /) ve parantez. eval KULLANILMAZ; metin parçalara ayrılıp elle hesaplanır (Decimal, kuruş kaybı yok).
 _ISLEMLER = {"+": "+", "-": "-", "−": "-", "–": "-", "*": "*", "×": "*", "x": None, "/": "/", "÷": "/", ":": None}
@@ -477,7 +503,7 @@ def tutar_duzenle(veri, sutunlar, *, eksi=(), ondalik=None, column_config=None, 
             eski.get("label"), width=eski.get("width"), required=eski.get("required"), disabled=eski.get("disabled"), default="",
             help=eski.get("help") or f"Tutarı {TUTAR_ORNEGI} biçiminde yazın: nokta binlik, virgül kuruş ayracıdır.")
         # İstemci tarafı desen (validate) YOK: tarayıcı uymayan yazımı sessizce eski değere döndürüyor, ileti çıkmıyordu (sınama
-        # 15.12.2026 P1). Her yazım Python'a gelir; tutar_tablosu_oku satır / sütun adıyla iletir, kayıt durur.
+        # 15.12.2026). Her yazım Python'a gelir; tutar_tablosu_oku satır / sütun adıyla iletir, kayıt durur.
         if eski.get("alignment") is None:
             cc[s]["alignment"] = "right"
     k.setdefault("placeholder", "")            # boş hücre boş görünsün (gri “None” değil)
@@ -557,11 +583,85 @@ def tutar_kutusu(kap, etiket, deger=None, eksi=False, ondalik=2, **k):
         return None, str(e)
 
 
+# ---------------------------------------------------------------- miktar girişi (V.1.2): sayı kutusu “1.200”ü tarayıcıda 1,2 yapıyordu
+MIKTAR_ORNEGI = "ör. 1.200 ya da 1,5"
+
+
+def miktar_coz(ham):
+    """Yazılan miktar → Decimal ya da None (boş). Tek kural dosya_aktar.ondalik(miktar=True): nokta binlik, virgül ondalık; “1.5” reddedilir."""
+    import dosya_aktar as da
+    if ham is None or (isinstance(ham, float) and ham != ham) or (isinstance(ham, str) and not ham.strip()):
+        return None
+    try:
+        v = da.ondalik(ham, miktar=True)
+    except (ValueError, ArithmeticError):
+        raise TutarHatasi(f"“{str(ham).strip()}” okunamadı. {da.MIKTAR_ILETISI}") from None
+    if v < 0:
+        raise TutarHatasi("Miktar eksi olamaz.")
+    return v
+
+
+def miktar_metni(v):
+    """1200.5 → '1.200,5'; 1.0 → '1'; boş → ''. En çok üç hane."""
+    if v is None or (isinstance(v, float) and v != v) or (isinstance(v, str) and not v.strip()):
+        return ""
+    if isinstance(v, str):
+        return v
+    s = tr_sayi(float(v), 3)
+    return s.rstrip("0").rstrip(",") if "," in s else s
+
+
+def miktar_kutusu(kap, etiket, deger=None, tam=False, **k):
+    """Tek miktar kutusu (st.number_input yerine; telefonda da aynı). tam=True: yalnız tam sayı (adet). Dönen: (Decimal ya da None, hata ya da None);
+    hata kutunun altında yazar, çağıran kaydı durdurur."""
+    k.setdefault("placeholder", "0")
+    ham = kap.text_input(etiket, value="" if k.get("key") in st.session_state else miktar_metni(deger), **k)
+    try:
+        v = miktar_coz(ham)
+        if tam and v is not None and v != int(v):
+            raise TutarHatasi("Adet tam sayı olmalı.")
+        return v, None
+    except TutarHatasi as e:
+        kap.caption(f":red[{e}]")
+        return None, str(e)
+
+
+def miktar_duzenle(veri, sutunlar, *, column_config=None, **k):
+    """st.data_editor; `sutunlar` METİN hücredir ve miktar kuralıyla okunur. Dönen: (tablo – float ya da None, hatalar). Hata varsa ileti tablonun
+    altındadır; çağıran kaydı durdurur."""
+    g, cc = veri.copy(), dict(column_config or {})
+    for s in sutunlar:
+        g[s] = pd.Series([miktar_metni(v) for v in g[s]], index=g.index, dtype=object)
+        eski = cc.get(s) if isinstance(cc.get(s), dict) else {}
+        cc[s] = st.column_config.TextColumn(eski.get("label"), disabled=eski.get("disabled"), default="",
+                                            help=eski.get("help") or f"Nokta binlik, virgül ondalık ({MIKTAR_ORNEGI}).")
+        cc[s]["alignment"] = "right"
+    k.setdefault("placeholder", "")
+    return miktar_tablosu_oku(st.data_editor(g, column_config=cc, **k), sutunlar)
+
+
+def miktar_tablosu_oku(df, sutunlar):
+    g, hatalar = df.copy(), []
+    for s in sutunlar:
+        degerler = []
+        for sira, v in enumerate(g[s], start=1):
+            try:
+                x = miktar_coz(v)
+                degerler.append(None if x is None else float(x))
+            except TutarHatasi as e:
+                degerler.append(None)
+                hatalar.append(f"{sira}. satır, “{s}”: {e}")
+        g[s] = pd.Series(degerler, index=g.index, dtype=object)
+    if hatalar:
+        st.error(tutar_hata_metni(hatalar).replace("şu tutarlar", "şu miktarlar"))
+    return g, hatalar
+
+
 HATA_ILETISI = ("Bu sayfa açılırken beklenmeyen bir hata oluştu. Verileriniz etkilenmedi. Sayfayı yenileyin ya da başka bir sayfaya geçip "
                 "geri dönün. Sorun sürerse program klasöründeki Sistem\\veri\\program.log dosyasıyla destek hattına bildirin.")
 
 
-# ---- ortak tarih kutusu (V.1.1.7, R-1)
+# ---- ortak tarih kutusu (V.1.1.7)
 # Streamlit'te sınır dışı yazılan gün sunucuya hiç gitmiyor: kutu kızarıyor, kayıt kutunun son geçerli gününe yapılıyordu. Kutuya sınır
 # verilmez; ekranda yazan gün her zaman sunucuya gelir, sınır burada denetlenir. Sınır dışı gün varken bu sayfada kayıt yapılmaz.
 _TARIH_ALT, _TARIH_UST = _date(1, 1, 1), _date(9999, 12, 31)
@@ -628,7 +728,7 @@ def _tarih_kutusu(asil):
 
 def tablo_tarih_sinirlari(k):
     """st.data_editor ayarlarındaki tarih sütunlarının sınırı ayardan çıkarılır (tarayıcı sınır dışı yazımı sunucuya göndermiyor) ve
-    burada denetlenir (V.1.2, E3). Dönen: (yeni ayarlar, {sütun: (en erken, en geç)}). Sınır verilmeyen sütun: 1950 – bugünden 10 yıl sonrası."""
+    burada denetlenir (V.1.2). Dönen: (yeni ayarlar, {sütun: (en erken, en geç)}). Sınır verilmeyen sütun: 1950 – bugünden 10 yıl sonrası."""
     cc, sinir = dict(k.get("column_config") or {}), {}
     if k.get("disabled") is True:
         return k, sinir
@@ -714,22 +814,301 @@ TARIH_JS = """<script>
 </script>"""
 
 
+def sabit_yazisi(df, cc):
+    """Streamlit yerinde kalan (pinned) sütunun yazısını %60 örtüyle çizer: olağan yazı rengiyle kontrast 4,5'in altına iner. Tam siyah /
+    beyaz verilince Açık'ta 5,7, Koyu'da 7'nin üstünde kalır (V.1.2)."""
+    sutunlar = [s for s, a in (cc or {}).items() if isinstance(a, dict) and a.get("pinned")]
+    stil = df if hasattr(df, "set_properties") else (df.style if isinstance(df, pd.DataFrame) and len(df) <= STIL_SINIRI else None)
+    if not sutunlar or stil is None:
+        return df
+    import tema
+    return stil.set_properties(subset=[s for s in sutunlar if s in stil.data.columns], color=tema.renk("#000000", "#ffffff"))
+
+
+def sira_bekleme_ayari():
+    """Aynı anda çok kullanıcı (24.12.2026; 30 oturumluk yük testi): Python'da bir anda tek iş parçacığı yürür. SQLite her satır okuyuşunda
+    sırayı bırakır; başka sayfa da hesaplanıyorsa sıranın geri gelmesi Windows'un 15 ms'lik saatine takılır ve 1.000 satırlık okuma saniyeler
+    sürer. Geçiş süresi 1 ms yapılır, Windows'tan bu süreç için 1 ms'lik saat istenir (pencere simge durumundayken de). 1 ms'nin altı
+    verilmez: Windows'ta 0'a yuvarlanır, bekleyenler işlemciyi boşuna döndürür. Yalnız hız ayarıdır; süreç kapanınca kendiliğinden kalkar."""
+    import sys
+    sys.setswitchinterval(0.001)
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        class Guc(ctypes.Structure):
+            _fields_ = [("surum", ctypes.c_ulong), ("denetim", ctypes.c_ulong), ("durum", ctypes.c_ulong)]
+        cekirdek = ctypes.WinDLL("kernel32")
+        cekirdek.GetCurrentProcess.restype = ctypes.c_void_p
+        cekirdek.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+        g = Guc(1, 4, 0)           # ProcessPowerThrottling kapalı
+        cekirdek.SetProcessInformation(cekirdek.GetCurrentProcess(), 4, ctypes.byref(g), ctypes.sizeof(g))
+        ctypes.WinDLL("winmm").timeBeginPeriod(1)
+    except (OSError, AttributeError):       # ayar verilemezse program eskisi gibi çalışır
+        pass
+
+
+SAYFA_PAYI = 2.0         # sn: bundan uzun süren sayfa (belge okuma, toplu dosya, planlama) sırayı tutmaz; öbür sayfalar onu beklemez
+SAYFA_BEKLEME = 20.0     # sn: sıra ne olursa olsun bundan uzun beklenmez
+BELLEK_ARALIGI = 60.0    # sn: tam bellek temizliği bekleyen sayfa yokken en erken bu aralıkla, bekleyen varken üç katı aralıkla
+_SIRA_KILIDI = threading.Lock()
+_SAYFA_BEKLEYEN, _SAYFA_YURUYEN = [], {}         # bekleyen: [Event] geliş sırasıyla; yürüyen: {Event: başlama anı}
+_SON_TEMIZLIK = [None]
+
+
+@contextlib.contextmanager
+def sayfa_sirasi():
+    """Sayfalar geliş sırasıyla birer birer hesaplanır (24.12.2026; 30 oturumluk yük testi). Python bir anda tek iş parçacığı yürüttüğü için
+    on sayfayı birlikte hesaplamak hiçbirini hızlandırmıyor, hepsi her satır okuyuşunda birbirini bekleyerek katlanarak yavaşlıyordu.
+    Sıra yalnız hesap içindir: veritabanı kuralları ve kilitleri değişmez, hiçbir işlem reddedilmez. Yalnız sıranın başındaki uyandırılır."""
+    ben = threading.Event()
+    son = time.monotonic() + SAYFA_BEKLEME
+    with _SIRA_KILIDI:
+        _SAYFA_BEKLEYEN.append(ben)
+    try:
+        while True:
+            with _SIRA_KILIDI:
+                simdi = time.monotonic()
+                bas = _SAYFA_BEKLEYEN[0] is ben
+                kalan = max((t + SAYFA_PAYI - simdi for t in _SAYFA_YURUYEN.values()), default=0) if bas else son - simdi
+                if simdi >= son or (bas and kalan <= 0):
+                    _SAYFA_YURUYEN[ben] = simdi
+                    break
+                ben.clear()
+            ben.wait(max(0.001, min(son - simdi, kalan)))
+    finally:
+        with _SIRA_KILIDI:
+            _SAYFA_BEKLEYEN.remove(ben)
+            if _SAYFA_BEKLEYEN:
+                _SAYFA_BEKLEYEN[0].set()         # yeni baş, yürüyenin payını beklemeye başlar
+    try:
+        yield
+    finally:
+        with _SIRA_KILIDI:
+            _SAYFA_YURUYEN.pop(ben, None)
+            if _SAYFA_BEKLEYEN:
+                _SAYFA_BEKLEYEN[0].set()
+
+
+def bellek_temizligi():
+    """Streamlit her tıklamadan sonra tam bellek temizliği yapıyordu; 30 oturumda sunucunun zamanının yarısından çoğu buna gidiyordu
+    (24.12.2026). Ayar kapatıldı (config.toml, postScriptGC); temizlik burada aralıklı yapılır. İlk sayfadan sonra bellekte sürekli duran
+    program kodu temizlik taramasının dışında bırakılır. Python'un kendi temizliği ayrıca sürer."""
+    with _SIRA_KILIDI:
+        simdi, son, bekleyen = time.monotonic(), _SON_TEMIZLIK[0], bool(_SAYFA_BEKLEYEN)
+        if son is not None and simdi - son < BELLEK_ARALIGI * (3 if bekleyen else 1):
+            return
+        _SON_TEMIZLIK[0] = simdi
+    gc.collect()
+    if son is None:
+        gc.freeze()
+
+
+_YAZIM = threading.local()      # .acik: bu sayfa çalışmasında kayıt sürüyor ya da yapıldı; .dugmeler: bu çalışmayı başlatan tıklamalar
+_YAZAN = {}                     # oturum → Event: o oturumun kaydı sürüyor (Event kayıt işlenince kurulur)
+_KAYDEDEN = {}                  # oturum → kaydı yapan düğme kimlikleri; kayıttan sonraki ilk sayfa bitene kadar
+KAYIT_BEKLEME = 180.0           # sn: aynı oturumun yeni sayfası, süren kaydı en çok bu kadar bekler
+
+
+def _oturum_no():
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        c = get_script_run_ctx(suppress_warning=True)
+        return c.session_id if c else None
+    except Exception:  # noqa: BLE001 – sayfa dışı kullanım (testler, araçlar)
+        return None
+
+
+def _yazim_bitti():
+    """Bu sayfanın kaydı işlendi (ya da yapılamadı): aynı oturumun bekleyen sayfası yürür."""
+    no, _YAZIM.acik, _YAZIM.oturum = getattr(_YAZIM, "oturum", None), False, None
+    if no is not None:
+        with _SIRA_KILIDI:
+            olay = _YAZAN.pop(no, None)
+        if olay is not None:
+            olay.set()
+
+
+def kesilmez(asil):
+    """dene() için (24.12.2026): çift tıklama aynı kaydı iki kez yazmasın. Streamlit yeni tıklamada eski sayfayı ilk fırsatta keser ve yenisini
+    onu beklemeden başlatır; kayıt yavaşsa ikinci tıklama, düğme daha yenilenmeden aynı kaydı yeniden yazabiliyordu. Kayıt başladıktan sonra
+    sayfa kesilmez; aynı oturumun yeni sayfası kaydın sonucu işlenene kadar bekler (_kayit_bekle) ve aynı düğmenin tıklaması düşer.
+    Öbür oturumlar beklemez. Kayıt yapılamadıysa her şey eskisi gibidir."""
+    @functools.wraps(asil)
+    def dene(*a, **k):
+        if not k.get("yazma", True) or getattr(_YAZIM, "acik", False):
+            return asil(*a, **k)
+        no = _oturum_no()
+        if no is not None:
+            with _SIRA_KILIDI:
+                _YAZAN[no] = threading.Event()
+            _YAZIM.oturum = no
+        tamam = False
+        try:
+            if no is not None:
+                st.session_state.get("_kayit_oncesi")     # daha yeni bir tıklama geldiyse bu sayfa burada, hiçbir şey yazmadan durur
+            _YAZIM.acik = True
+            sonuc = asil(*a, **k)
+            tamam = sonuc[0]
+            if tamam and no is not None:
+                with _SIRA_KILIDI:
+                    _KAYDEDEN[no] = _KAYDEDEN.get(no, frozenset()) | getattr(_YAZIM, "dugmeler", frozenset())
+            return sonuc
+        finally:
+            if not tamam:
+                _yazim_bitti()
+    return dene
+
+
+def _tiklamalar(veri):
+    w = getattr(veri, "widget_states", None)
+    return frozenset(x.id for x in w.widgets if x.WhichOneof("value") == "trigger_value" and x.trigger_value) if w is not None else frozenset()
+
+
+def _ikinci_tiklamayi_dus(no, veri):
+    """Kayıt sürerken ya da ekran yenilenmeden aynı düğmeye yeniden basılmışsa o tıklama yok sayılır; öbür girişler kalır."""
+    ayni = _KAYDEDEN.get(no, frozenset()) & _tiklamalar(veri)
+    if not ayni:
+        return veri
+    import dataclasses
+    w = type(veri.widget_states)()
+    w.widgets.extend(x for x in veri.widget_states.widgets if x.id not in ayni)
+    return dataclasses.replace(veri, widget_states=w)
+
+
+def _kesme(asil):
+    @functools.wraps(asil)
+    def _maybe_handle_execution_control_request(self):
+        if getattr(_YAZIM, "acik", False) and self._is_in_script_thread():
+            return None
+        return asil(self)
+    return _maybe_handle_execution_control_request
+
+
+def _kendi_yenilemesi(asil):
+    @functools.wraps(asil)
+    def _force_yield_point(*a, **k):
+        _yazim_bitti()              # sayfanın kendi st.rerun / st.switch_page çağrısı: kaydın sonucu işlendi
+        return asil(*a, **k)
+    return _force_yield_point
+
+
+def _sirali(asil):
+    """Sayfanın bütün çalışması (giriş denetimi ve menü dahil) sayfa_sirasi içinde yürür; aynı oturumun kaydı sürüyorsa önce o beklenir."""
+    @functools.wraps(asil)
+    def _run_script(self, *a, **k):
+        no, son = getattr(self, "_session_id", None), time.monotonic() + KAYIT_BEKLEME
+        while True:
+            with _SIRA_KILIDI:
+                olay = _YAZAN.get(no)
+            if olay is not None and time.monotonic() < son:
+                olay.wait(max(0.0, son - time.monotonic()))
+            with sayfa_sirasi():
+                with _SIRA_KILIDI:
+                    if _YAZAN.get(no) is not None and time.monotonic() < son:     # sıra beklenirken kayıt başladı: sırayı bırak, onu bekle
+                        continue
+                _yazim_bitti()
+                if a and _KAYDEDEN.get(no):
+                    a = (_ikinci_tiklamayi_dus(no, a[0]), *a[1:])
+                _YAZIM.dugmeler = _tiklamalar(a[0]) if a else frozenset()
+                try:
+                    return asil(self, *a, **k)
+                finally:
+                    if not _kesildi(self):
+                        with _SIRA_KILIDI:
+                            _KAYDEDEN.pop(no, None)      # kayıttan sonraki ekran tamamlandı: aynı düğme yeniden basılabilir
+                    _yazim_bitti()
+                    bellek_temizligi()
+    return _run_script
+
+
+def _kesildi(calisan):
+    """Sayfa çalışırken aynı oturumdan yeni bir tıklama geldi (yeni sayfa sırada); ekran tamamlanmış sayılmaz."""
+    return getattr(getattr(getattr(calisan, "_requests", None), "_state", None), "name", "CONTINUE") != "CONTINUE"
+
+
+def _hizli_stil(asil):
+    """Yazısı programda üretilen tablo (Styler) sayfanın en ağır işiydi: pandas her hücre için HTML öğesi kuruyor, Streamlit bunun yalnız
+    yazısını ve hücre stilini kullanıyor. Burada aynı ileti doğrudan üretilir (24.12.2026; eszamanli_testler.py bayt bayt aynı olduğunu
+    sınar). Beklenmeyen bir özellik (gizli sütun, ipucu, birleştirilmiş tablo …) varsa özgün yol çalışır."""
+    from collections import defaultdict
+    from streamlit import dataframe_util
+    from streamlit.elements.lib import pandas_styler_utils as psu
+
+    def marshall_styler(proto, styler, default_uuid):
+        try:
+            df = styler.data
+            hizli = (df.size <= int(pd.options.styler.render.max_elements) and pd.options.styler.render.max_rows is None
+                     and pd.options.styler.render.max_columns is None and styler.cell_ids and not styler.hidden_rows and not styler.hidden_columns
+                     and not styler.cell_context and not styler.concatenated and styler.tooltips is None and not styler.table_styles
+                     and styler.css["row"] == "row" and styler.css["col"] == "col")
+        except (AttributeError, KeyError, TypeError, ValueError):
+            hizli = False
+        if not hizli:
+            return asil(proto, styler, default_uuid)
+        psu._marshall_uuid(proto, styler, default_uuid)
+        styler._compute()
+        yazi, stil, ctx = styler._display_funcs, defaultdict(list), styler.ctx
+        satirlar = [[str(yazi[(r, c)](v)) for c, v in enumerate(satir)] for r, satir in enumerate(df.itertuples(index=False, name=None))]
+        for r, c in sorted(k for k, v in ctx.items() if v):
+            stil[tuple(ctx[r, c])].append(f"row{r}_col{c}")
+        psu._marshall_caption(proto, styler)
+        psu._marshall_styles(proto, styler, {"cellstyle": [{"props": list(p), "selectors": s} for p, s in stil.items()]})
+        g = pd.DataFrame(satirlar, index=df.index, columns=range(df.shape[1]), dtype=str)
+        g.columns = df.columns
+        proto.styler.display_values = dataframe_util.convert_pandas_df_to_arrow_bytes(g)
+    return marshall_styler
+
+
+def _mesgul_iletisi(asil):
+    """Yakalanmamış “database is locked” yerine ortak Türkçe ileti; öbür hatalar eskisi gibi gösterilir (döküm yine program günlüğünde)."""
+    @functools.wraps(asil)
+    def goster(ex):
+        import veritabani as vt
+        if isinstance(ex, vt.VeriMesgul) or vt.mesgul_mu(ex):
+            st.error(str(ex) if isinstance(ex, vt.VeriMesgul) else vt.MESGUL_ILETISI)
+        else:
+            asil(ex)
+    return goster
+
+
 def kur():
     """st.dataframe, st.caption ve st.date_input'a ortak kuralları uygular. Yama bir kez yapılır."""
     global _kuruldu
     if _kuruldu:
         return
     _kuruldu = True
+    sira_bekleme_ayari()
     try:        # kullanıcıya hata dökümü / dosya yolu gösterilmez (başlatıcı --client.showErrorDetails none verir); ileti Türkçe
         import streamlit.elements.exception as _se
         _se._GENERIC_UNCAUGHT_EXCEPTION_TEXT = HATA_ILETISI
     except Exception:
+        pass
+    try:        # veri tabanı başka işlemdeyken sayfanın herhangi bir yerinde çıkan hata: sade ileti (26.12.2026)
+        import streamlit.error_util as _eu
+        _eu.show_uncaught_app_exception = _mesgul_iletisi(_eu.show_uncaught_app_exception)
+    except (ImportError, AttributeError):
+        pass
+    try:
+        from streamlit.runtime.scriptrunner import script_runner as _sr
+        _sr.ScriptRunner._run_script = _sirali(_sr.ScriptRunner._run_script)
+        from streamlit.commands import execution_control as _ec
+        _ec._force_yield_point = _kendi_yenilemesi(_ec._force_yield_point)      # önce bu: bulunamazsa kesme kuralı da değişmez
+        _sr.ScriptRunner._maybe_handle_execution_control_request = _kesme(_sr.ScriptRunner._maybe_handle_execution_control_request)
+    except (ImportError, AttributeError):       # Streamlit'in içi değişirse sayfalar eskisi gibi birlikte hesaplanır
+        pass
+    try:
+        import streamlit.elements.arrow as _sa
+        _sa.marshall_styler = _hizli_stil(_sa.marshall_styler)
+    except (ImportError, AttributeError):       # Streamlit'in içi değişirse özgün (yavaş) yol
         pass
     tablo, yazi = DeltaGenerator.dataframe, DeltaGenerator.caption
 
     def dataframe(self, data=None, *a, **k):
         try:
             data, k["column_config"] = tablo_hazirla(data, k.get("column_config"), _TAM, _PARA)
+            data = sabit_yazisi(data, k["column_config"])
         except Exception:        # biçimleme başarısız olursa tablo eski hâliyle gösterilir
             pass
         return tablo(self, data, *a, **k)
@@ -749,10 +1128,12 @@ def kur():
 
 
 CSS = """
-/* Güvenlik incelemesi 28.11.2026: tablo araç çubuğundaki “CSV olarak indir” gizlenir (hücredeki “=…” metni CSV'de formül olarak
+/* 28.11.2026: tablo araç çubuğundaki “CSV olarak indir” gizlenir (hücredeki “=…” metni CSV'de formül olarak
    açılabiliyordu). Arama ve tam ekran düğmeleri kalır; indirme için programın kendi “Excel olarak indir” düğmeleri kullanılır
    (orada formül koruması var). Düğme etiketi Streamlit'in kendi metnidir; sürüm değişirse program testleri haber verir. */
 [data-testid="stElementToolbarButton"]:has(button[aria-label^="Download as CSV"]) { display: none !important; }
+/* V.1.2: etiket ekranda Türkçeye çevrilir (ceviri.py), düğme çevrilince yeniden görünüyordu – iki etikette de gizlidir. */
+[data-testid="stElementToolbarButton"]:has(button[aria-label^="CSV olarak indir"]) { display: none !important; }
 details.fo-aciklama { font-size: .875rem; color: #6b7280; margin: -.2rem 0 .6rem 0; }
 details.fo-aciklama summary { cursor: pointer; list-style: none; }
 details.fo-aciklama summary::-webkit-details-marker { display: none; }
@@ -765,7 +1146,7 @@ details.fo-aciklama div { margin-top: .3rem; }
 class Sekmeler:
     """Uzun sayfayı sekmelere böler: `s = Sekmeler([...])`, her bölümün başında `s.gec(i)`, sonda `s.bitir()`.
     Sayfa erken dönerse açık kalan sekme `Sekmeler.hepsini_kapat()` ile kapatılır (sayfa çalıştırıcısı çağırır).
-    Açık sekme listesi iş parçacığına özeldir (yazılımcı incelemesi 27.11.2026): her oturumun her çalışması kendi iş parçacığında
+    Açık sekme listesi iş parçacığına özeldir (27.11.2026): her oturumun her çalışması kendi iş parçacığında
     yürür; ortak bir sınıf listesi bir kullanıcının hepsini_kapat'ını başka kullanıcının sekmelerine de uygulatıyordu."""
     _yerel = threading.local()
 
@@ -800,7 +1181,7 @@ class Sekmeler:
             acik.pop().bitir()
 
 
-# ------------------------------------------------------------------ salt okunur kip (yazılımcı incelemesi, 22.11.2026)
+# ------------------------------------------------------------------ salt okunur kip (22.11.2026)
 SALT_OKUNUR_ANAHTAR = "_salt_okunur"
 _YAZAN_ARACLAR = ("button", "form_submit_button", "file_uploader", "data_editor")   # görünüm anahtarları (toggle) serbest
 
@@ -846,7 +1227,7 @@ def salt_okunur_yamasi():
                     if __ad == "data_editor":
                         a, k = _metin_sutunlarini_duzelt(a, k)
                     if not k.get("help") and __ad in ("button", "form_submit_button", "file_uploader"):
-                        # inceleme 26.11.2026: düğme neden kapalı, üstüne gelince yazsın
+                        # 26.11.2026: düğme neden kapalı, üstüne gelince yazsın
                         k["help"] = "Yalnız görüntüleme: bu düğme kapalı. Girişsiz açıldıysa soldaki giriş düğmesiyle, yetkili bir hesapla giriş yapın."
             except Exception:
                 pass
@@ -858,7 +1239,7 @@ def salt_okunur_yamasi():
     DeltaGenerator._salt_okunur_yamali = True
 
 
-# ---------------------------------------------------------------- hızlı tarih seçici (kullanılabilirlik 1.7, 21.12.2026)
+# ---------------------------------------------------------------- hızlı tarih seçici (21.12.2026)
 HIZLI_TARIH = ["Bu ay", "Geçen ay", "Dönem başından", "Bu yıl", "Elle"]
 TUMU = "Tüm hareketler"
 

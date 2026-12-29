@@ -22,6 +22,7 @@ setTimeout(() => {
       S.params.kademeFark = {}; S.params.paketElle = {}; S.params.yuvarlama = 1000; touch();`);
   const io = J(`R.motor.map((o, i) => [i, o.paketGrup, o.D]).filter((x) => x[1] === 'IO' && x[2] > 0).map((x) => x[0])`);
   // 1) hedef düşük (test için kâr oranı −%90): hedef kâr için gereken paket alt sınırın altında kalır → paket 206.000, fazla kâr
+  ev('fiyatGizle = () => { R.fiyatEksik = []; R.fiyatEksikSon = []; R.fiyatNot = []; }');      // −%90 kutunun sınırı dışında: ekranda ücretler “—”; burada hesap sınanır
   ev(`S.params.hedefMarj = -0.9; touch();`);
   let g = J('R.paket.g.IO'), m = J('R.motor');
   ok(g.altSinir === 206000 && g.otomatik < 206000 && g.paket === 206000 && g.hedefAsildi, `alt sınır 130.000 + 26.000 + 50.000 = 206.000; hedef için ${g.otomatik.toLocaleString('tr-TR')} TL yeterdi → paket 206.000`);

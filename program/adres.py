@@ -69,7 +69,7 @@ def coz(metin):
         return None, None, None, metin or ""
     bas = re.sub(r"\s*\d{5}$", "", sol[: -len(ilce)].strip())
     # listede adı çift boşluklu yazılmış mahalleler var (ör. “İncili  Çeşme Mah.”); metin tek boşluğa indirildiği için karşılaştırma
-    # da tek boşluklu yapılır, dönen ad listedeki hâlidir (seçici onu arar) – son inceleme 28.11.2026
+    # da tek boşluklu yapılır, dönen ad listedeki hâlidir (seçici onu arar) – 28.11.2026
     tek = lambda s: " ".join(s.split())
     yer = next((ad for ad, _ in sorted(yerler(il, ilce), key=lambda x: -len(tek(x[0]))) if bas == tek(ad) or bas.startswith(tek(ad) + " ")), None)
     if not yer:

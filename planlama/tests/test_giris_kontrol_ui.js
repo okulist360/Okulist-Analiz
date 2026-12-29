@@ -1,4 +1,4 @@
-// V.1.2 B5–B11: yazım hatası uyarısı, sınır dışı değer, boş çalışmada “Eksik veri”, indirim notu, kadro açığı ayrı, yardım, menü ve son kayıt.
+// V.1.2: yazım hatası uyarısı, sınır dışı değer, boş çalışmada “Eksik veri”, indirim notu, kadro açığı ayrı, yardım, menü ve son kayıt.
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'Kayit_Ucreti_Planlama.html'), 'utf8');
@@ -15,7 +15,7 @@ setTimeout(() => {
   ok(/Eksik veri: 4/.test(metin('#chip')) && !/TAMAM/.test(metin('#chip')), 'boş çalışma: gri “Eksik veri: 4” – ' + metin('#chip'));
   ok(!/Tüm kontroller TAMAM/.test(metin('#v-baslangic')), 'boş çalışma: Başlangıç “TAMAM” demez');
   ev(`go('sonuc')`);
-  ok(!/KÂRDA|ZARARDA/.test(metin('#v-sonuc')) && /eksik veri/.test(metin('#v-sonuc')), 'boş çalışma: Özet “KÂRDA” demez');
+  ok(!/KÂRDA|ZARARDA/.test(metin('#v-sonuc')) && /Eksik veri/.test(metin('#v-sonuc')), 'boş çalışma: Özet “KÂRDA” demez');
   ok(metin('#nav a[data-v="sonuc"] .bd') === '', 'boş çalışma: menüde “kâr” rozeti yok');
   // B8 (örnek veri: indirimler başlangıç oranında ise)
   ev(`ACT.sample(); S.ui.indirimOnay = null; ['sadakat','kardesIndirim','personelIndirim','idariIndirim','finansalOran'].forEach((k) => { S.params[k] = DEFAULTS.params[k]; }); S.params.donem.forEach((d, i) => { d.indirim = DEFAULTS.params.donem[i].indirim; }); S.meta.okul = 'Deneme Okulu'; touch(); go('sonuc');`);
@@ -23,9 +23,7 @@ setTimeout(() => {
   ev(`go('baslangic')`); ok(/İndirim oranlarını gözden geçirin/.test(metin('#v-baslangic')), 'Varsayımlar adımı indirimler gözden geçirilmeden tamam sayılmaz');
   ev(`S.ui.indirimOnay = 1; touch(); go('sonuc')`); ok(!$('#indirimNotu'), '“Evet” denince not kalkar');
   ev(`S.ui.indirimOnay = null; S.params.sadakat = 0.08; touch()`); ok(!$('#indirimNotu'), 'oran değişince not kalkar');
-  // B9
   ok(ev('R.ozet.normAcik') > 0.5 ? /personel \(bordro\) [\d.]+ \+ kadro açığı [\d.]+ \+ işletme/.test(metin('#tblKpi')) : /personel \(bordro\)/.test(metin('#tblKpi')), 'Özet kartı: bordro ve kadro açığı ayrı');
-  // B5
   const once = J('[R.ozet.topGelir, R.ozet.uyariSayisi, R.ucDeger.length, R.sinirDisi.length]');
   ok(once[2] === 0 && once[3] === 0, 'örnek veride yanlış uyarı yok ' + JSON.stringify(J('R.ucDeger.concat(R.sinirDisi)')));
   const eski = J('S.ucret.ilan[2][0]'); ev(`go('fiyat')`); yaz('ucret.ilan.2.0', String(eski * 10));
@@ -38,21 +36,18 @@ setTimeout(() => {
   const kad = J('S.personel.findIndex((p) => p.ad && p.tur === "Kadrolu" && p.mevcutNet > 0)'), net = J(`S.personel[${kad}].mevcutNet`);
   ev(`go('personel')`); yaz(`personel.${kad}.mevcutNet`, String(net * 10)); ok(J('R.ucDeger').some((x) => x.path === `personel.${kad}.mevcutNet`), 'on katı yazılan maaş uyarıya giriyor');
   yaz(`personel.${kad}.mevcutNet`, String(net));
-  // B6
   ev(`go('varsayim')`); yaz('params.enflasyon', '300'); ok(J('R.sinirDisi').includes('params.enflasyon'), '%300 enflasyon Kontroller’de sayılıyor');
-  ev(`go('ozet')`); ok(/Sınır dışı değer yazılmış kutu/.test(metin('#v-ozet')) && /Varsayımlar \(1 kutu\)/.test(metin('#v-ozet')), 'Kontroller’de satır ve ekran bağlantısı');
+  ev(`go('ozet')`); ok(/sınır dışı, eksi ya da kesirli değer yazılmış kutu/.test(metin('#v-ozet')) && /Varsayımlar \(1 kutu\)/.test(metin('#v-ozet')), 'Kontroller’de satır ve ekran bağlantısı');
   ev(`go('varsayim')`); yaz('params.enflasyon', '30');
   ev(`S.ui.ogrMod = 'ayrinti'; $('#v-ogrenci').innerHTML = viewOgr(); go('ogrenci')`);
   const me = J('S.ogr[1].mevcut'); let el = yaz('ogr.1.mevcut', '-5'); ok(J('R.sinirDisi').includes('ogr.1.mevcut') && el.classList.contains('bad'), '−5 öğrenci sayılıyor');
   el = yaz('ogr.1.mevcut', '12,5'); ok(J('R.sinirDisi').includes('ogr.1.mevcut') && el.classList.contains('bad'), '12,5 öğrenci sayılıyor');
   yaz('ogr.1.mevcut', String(me)); ok(J('R.sinirDisi').length === 0, 'düzeltilince sınır dışı yok');
-  // B10
   const y = metin('#v-yardim');
   ok(!/35\.000 \/ 45\.000|\{V:/.test(y) && /açıklanan net tutardır \(36\.521,10\)\. Ocak 2028 asgari ücreti \(53\.000\)/.test(y), 'yardımda asgari ücret başlangıç değerleri');
   ok(/Eğitim ve Takviye %20, Yemek %20, Kitap-Kırtasiye %50/.test(y), 'yardımda marjlar programdan');
   const adim = Array.from(w.document.querySelectorAll('#v-yardim table')).find((t) => /Adım/.test(t.textContent)).textContent;
   ok(['Varsayımlar', 'Öğrenci', 'Norm Kadro', 'Personel', 'İşletme Giderleri', 'Fiyatlar'].every((a) => adim.includes(a)), 'yardımda altı adım');
-  // B11
   ok(Array.from(w.document.querySelectorAll('#nav a')).every((a) => a.getAttribute('href')), 'menü bağlantılarına Tab ile gidilir');
   $('#nav a[data-v="personel"]').click(); ok(ev('CUR') === 'personel', 'menü çalışıyor');
   ev(`S.meta.okul = 'Son Yazı Okulu'; touch()`); w.dispatchEvent(new w.Event('pagehide'));

@@ -153,7 +153,7 @@ const ADLAR = ['Hayali Ayşe Deneme', 'Hayali Can Örnek', 'Hayali Ece Sınama']
   await bekle(() => I2.ev('IK_AKTIF'));
   ok(I2.ev('S.personel[0].ad') === 'Hayali Ayşe Denemeci', 'yeniden açılışta şifreli tarayıcı kaydındaki düzeltmeler geldi');
 
-  // aynı İK dosyası iki sekmede (V.1.1.7, C1): son yazan öbürünü sessizce ezmez
+  // aynı İK dosyası iki sekmede (V.1.1.7): son yazan öbürünü sessizce ezmez
   const ikAnahtar = Object.keys(I2.w.localStorage).find((k) => /\|ik\|/.test(k)), ikKap = () => I2.w.localStorage.getItem(ikAnahtar);
   I2.ev(`S.personel[1].mevcutNet = 55001; touch();`); await uyu(1300);
   const kendi = ikKap(); ok(!I2.q('#depoCakisma') && /Şifreli kaydedildi/.test(I2.q('#savest').textContent), 'tek sekme: kayıt eskisi gibi, uyarı yok');

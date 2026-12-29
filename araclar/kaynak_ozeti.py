@@ -1,4 +1,4 @@
-"""Programın kaynak durumunun özeti (derle.py damgası ve dagit.py denetimi için; mimari incelemesi 24.11.2026).
+"""Programın kaynak durumunun özeti (derle.py damgası ve dagit.py denetimi için; 24.11.2026).
 git'in izlediği ve izlemediği (yoksayılmayan) program, planlama ve araç dosyalarının içeriğinden hesaplanır."""
 import hashlib
 import shutil

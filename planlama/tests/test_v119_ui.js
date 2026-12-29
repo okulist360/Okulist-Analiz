@@ -1,4 +1,4 @@
-// V.1.1.9 – Kayıt Ücreti Planlama düzeltmeleri (24.12.2026; bağımsız inceleme A1, A2, B1–B6, B8, B10, D4 ve vergi dilimleri). Veriler HAYALİDİR.
+// V.1.1.9 – Kayıt Ücreti Planlama düzeltmeleri (24.12.2026; bağımsız ve vergi dilimleri). Veriler HAYALİDİR.
 // Beklenen değerler elle hesaplanmıştır (her bölümün başında).
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs'), path = require('path');
@@ -10,6 +10,8 @@ w.confirm = () => true; w.alert = () => {};
 const ev = (c) => w.eval(c), J = (c) => JSON.parse(w.eval(`JSON.stringify(${c})`));
 const y = (a, b, t) => Math.abs(a - b) < (t || 0.01);
 const msg = (s) => ev(`$('${s}') ? $('${s}').textContent.replace(/\\s+/g, ' ') : ''`);
+// işletme gideri girilmemiş veride kâr, ücret ve etki tutarları “—”; hesabı sınamak için kapı açılıp sayfa yeniden çizilir
+const ham = (s) => { const g = msg(s); ev(`R.gecersiz = []; R.fiyatEksik = []; R = Object.assign(R, { motor: E.compute(S).motor }); updateView('baslangic')`); return { g, m: msg(s) }; };
 const kontrol = (bas) => J('R.ozet.kontrol').find((k) => k.ad.indexOf(bas) >= 0);
 // hayali okul: 400 öğrenci, 20 şube; personel verilen satırlar
 const kur = (pers) => ev(`(() => { ACT.reset(); S.ogr.forEach((r, i) => { const n = [40, 45, 45, 45, 45, 45, 45, 45, 45][i]; r.mevcut = i ? n : 0; r.yen[0] = i ? n - 5 : null; r.yeni[0] = i ? 5 : n; r.sube = i ? 2 : 4; });
@@ -56,7 +58,7 @@ setTimeout(() => {
   ok(satir(DE1).birim === 1000 && satir(DE2).W === 1000 && satir(HZ).birim === 650000 && y(satir(DE1).P + satir(DE2).P, 16000), '1.000 ve 650.000 yerinde, 16 kişi × 1.000 = 16.000 TL');
   // sonraki yıl eski kural: 228.000 × 53.000 ÷ 36.521,10 = 330.877 → 331.000
   ok(J('S.params.gvLimit1')[0] === 228000 && ev('R.derived.lim2[0]') === 331000, 'dilimler 228.000 / 331.000 (asgari ücret oranı)');
-  let m = msg('#birimMsg');
+  const kapaliM = msg('#birimMsg'); let m = ham('#birimMsg').m; ok(/Norm açığına toplam etkisi hesaplanamadı, çünkü personel eksik; vergi öncesi kâr etkisi hesaplanamadı, çünkü personel, işletme gideri eksik\./.test(kapaliM) && !/—/.test(kapaliM) && !/Maliyete göre belirlenen ücretler/.test(kapaliM), 'eksik giriş varken etki ve ücret rakamı yazılmaz');
   ok(m.includes(DE2 + ': 1.000 → 816.562 TL') && /etkisi \+13\.048\.993 TL|etkisi \+\d+\.\d+\.\d+ TL/.test(m) && m.includes(HZ + ': 650.000 → 816.562 TL') && /eski varsayılanıyla aynı; kendi yazdığınız rakamsa “kalsın” deyin/.test(m) && /Toplam etkisi: norm açığı \+/.test(m), 'bilgi satırı görevleri adıyla, eski → hesaplanan ve etkisiyle yazar');
   ok(ev(`go('norm'); $('#birimNormMsg') !== null`) === true, 'aynı satır Norm Kadro’nun üstünde'); ev(`go('baslangic')`);
   const norm0 = ev('R.ozet.normAcik'), kar0 = ev('R.ozet.vok');
@@ -86,12 +88,26 @@ setTimeout(() => {
     "tavan": [78064430.57, 66417980.69, 6030217.65, 1859507]};
   Object.keys(V118).forEach((ad) => {
     const st = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', `sc_${ad}.json`), 'utf8')).state; ev(`loadObj(${JSON.stringify(st)})`);
-    const r = J('[R.ozet.topGider, R.ozet.normAcik, R.ozet.vok, R.motor.reduce((t, m) => t + m.R + m.Y + m.AG + m.AO + m.AW, 0)]');
+    const r = J('[R.ozet.topGider, R.ozet.normAcik, R.ozet.vok, E.compute(S).motor.reduce((t, m) => t + m.R + m.Y + m.AG + m.AO + m.AW, 0)]');
     ok(r.every((x, i) => y(x, V118[ad][i], 0.0051)), `kayıt “${ad}”: gider, norm açığı, kâr ve ücretler 1.1.8 ile kuruşuna aynı`);
   });
   // alanları hiç olmayan kayıt: yeni çalışmanın varsayılanları kayda geçmez
   kur([]); ev(`(() => { const s = JSON.parse(JSON.stringify(S)); delete s.params.gvLimit1; delete s.params.dilimKurali; delete s.params.birimKurali; delete s.norm; loadObj(s); })()`);
   ok(J('S.params.gvLimit1')[0] === 228000 && satir(DE2).birim === 1000, 'dilimi ve görev listesi olmayan kayıt eski varsayılanlarla açılır');
+
+  console.log('Y9) kâr gösterilemezken birim sorusunun etkisi: hesaplanabilen rakamla, hesaplanamayan nedeniyle');
+  const ornek = (k) => ev(`ACT.sample(); (() => { const s = clone(S); delete s.params.birimKurali; s.norm.gorevler.forEach((g) => { if (BIRIM_ESKI[g.ad] !== undefined) g.birim = BIRIM_ESKI[g.ad]; }); S = s; ${k || ''}; buildAll(); touch(); go('baslangic'); })()`);
+  const sayilar = (t) => (t.match(/[+-]?\d{1,3}(?:\.\d{3})+(?= TL)/g) || []).join();
+  ornek(); m = msg('#birimMsg'); const acik = m.match(/norm açığı (\+[\d.]+ TL), vergi öncesi kâr (-[\d.]+ TL)/), li = (t) => t.slice(0, t.indexOf('Toplam etkisi'));
+  ok(!ev('gecersizMi()') && !!acik && !/hesaplanamadı|—/.test(m), 'kâr gösterilirken iki etki de rakamla: ' + (acik || [])[0]);
+  ornek('S.params.kdv = null'); let m2 = msg('#birimMsg');
+  ok(ev('gecersizMi()') && m2.includes(`Toplam etkisi: norm açığı ${acik[1]}; vergi öncesi kâr etkisi hesaplanamadı, çünkü KDV oranı – eğitim ve etüt eksik.`) && !/—/.test(m2) && sayilar(li(m2)) === sayilar(li(m)), 'KDV boş: norm etkisi aynı rakam, kâr etkisi nedeniyle');
+  ornek('S.params.kdv = 5'); m2 = msg('#birimMsg'); ok(ev('gecersizMi()') && m2.includes(`norm açığı ${acik[1]}; vergi öncesi kâr etkisi hesaplanamadı, çünkü Varsayımlar sayfasında sınır dışı`) && !/—/.test(m2), 'sınır dışı KDV: aynı');
+  ornek('S.params.kdv = null; S.params.ayHafta = null'); m2 = msg('#birimMsg');
+  ok(/Norm açığına toplam etkisi hesaplanamadı, çünkü aylık hafta katsayısı eksik; vergi öncesi kâr etkisi hesaplanamadı, çünkü /.test(m2) && /etkisi hesaplanamadı/.test(li(m2)) && !/etkisi \+/.test(m2) && !/—/.test(m2), 'aylık hafta boş: norm etkisi de hesaplanamaz, yalnız onu etkileyen kutu neden yazılır');
+  ev(`go('norm')`); ok(/hesaplanamadı, çünkü aylık hafta katsayısı eksik/.test(msg('#birimNormMsg')) && !/—/.test(msg('#birimNormMsg')), 'Norm Kadro’da da aynı'); ev(`go('baslangic')`);
+  bas('birim-uygula').click(); ok(!msg('#birimMsg') && satir(DE1).birim === null && ev('S.params.birimKurali') === 'hesapla', 'kapı kapalıyken “uygula” çalışır');
+  ornek('S.params.kdv = null'); bas('birim-kalsin').click(); ok(!msg('#birimMsg') && satir(DE1).birim === 1000 && ev('S.params.birimKurali') === 'kalsin', 'kapı kapalıyken “kalsın” çalışır');
 
   console.log('A2) yıl devri: devirden önce Ocak–Ağustos 2028 bordrosu = devirden sonra');
   // asgari ücretli: 2026 Aralık 28.075,50 → 2027 36.521 → 2028 53.000 → 2029 53.000 × 53.000 ÷ 36.521,10 = 76.914
@@ -144,7 +160,7 @@ setTimeout(() => {
   console.log('B2) adı boş satır');
   kur([kisi('Öğretmen A', EG, 'Sınıf Öğretmeni', 45000), kisi(null, EG, 'Sınıf Öğretmeni', 45000)]);
   const sn = satir('Sınıf Öğretmeni'); k = kontrol('adı boş ama görevi');
-  ok(sn.I === 1 && ev('R.pers[1].Y') === 0 && k.v === 1 && /^HATA.*norm kadroda mevcut sayılmadı; açık 1 kişi arttı \(norm açığı \+[\d.]+ TL, vergi öncesi kâr [-+]?[\d.]+ TL\)/.test(k.ad) && ev('R.pers[1].sev') === 'hata' && /Ad yazılmadı/.test(ev('R.pers[1].uyari')), 'norm mevcut 1, maliyet 0; Kontroller HATA, satır işaretli');
+  ok(sn.I === 1 && ev('R.pers[1].Y') === 0 && k.v === 1 && /^HATA.*norm kadroda mevcut sayılmadı; açık 1 kişi arttı \(norm açığı —, vergi öncesi kâr —\)/.test(k.ad) && /açık 1 kişi arttı \(norm açığı \+[\d.]+ TL, vergi öncesi kâr [-+]?[\d.]+ TL\)/.test(ev('(() => { const g = R.gecersiz; R.gecersiz = []; const x = adsizEtki(); R.gecersiz = g; return x; })()')) && ev('R.pers[1].sev') === 'hata' && /Ad yazılmadı/.test(ev('R.pers[1].uyari')), 'norm mevcut 1, maliyet 0; Kontroller HATA, satır işaretli');
   ev(`S.personel[1].ad = 'Yeni öğretmen 1'; touch();`);
   ok(satir('Sınıf Öğretmeni').I === 2 && ev('R.pers[1].Y') > 0 && kontrol('adı boş ama görevi').ok, 'ad yazılınca ikisine de girer, uyarı kalkar');
 
@@ -163,19 +179,19 @@ setTimeout(() => {
     "tavandan": [228956798.41, 154437822.84, 151934111.75, 734847, 734847, 682377, 682377, 682377, 773592, 721122, 721122, 721122, -0.144791]};
   const indKur = (k, n, ek) => { const s = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'web', 'sc_normal.json'), 'utf8')).state; s.params.fiyatKurali = k;
     Object.assign(s.ogr[1], { yen: [n, 0, 0, 0, 0], yeni: [0, 0, 0, 0, 0] }, ek); ev(`loadObj(${JSON.stringify(s)}); go('baslangic');`); };
-  const oku = () => J('[R.ozet.topGelir, R.ozet.vok, R.indirimDokum.toplam, ...R.motor.map((o) => o.R + o.Y + o.AG + o.AO + o.AW), R.motor[1].G]');
+  const oku = () => J('[E.compute(S).ozet.topGelir, R.ozet.vok, E.compute(S).indirimDokum.toplam, ...E.compute(S).motor.map((o) => o.R + o.Y + o.AG + o.AO + o.AW), R.motor[1].G]');
   const ayni = (a) => oku().every((x, i) => y(x, a[i], i === 12 ? 1e-6 : 0.0051));
   [['maliyetten', 'kademe', 12, { burslu: 10, bursOran: 1, kardes: null, personelCocuk: 6 }], ['tavandan', 'mebbis', 45, { burslu: 45, bursOran: 1, kardes: 10, personelCocuk: 20 }]].forEach(([ad, kr, n, ek]) => {
     const kurI = () => indKur(kr, n, ek), dg = (a) => w.document.querySelector(`#v-baslangic [data-act="${a}"]`);
     kurI(); ok(ayni(IND[ad]) && IND[ad][12] < 0, `${ad}: düğmesiz açılışta ücretler, gelir ve kâr 1.1.8 ile kuruşuna aynı`);
-    const m = msg('#indirimMsg'), tutar = (x) => (x > 0 ? '+' : '') + ev(`fmt(${x}, 'int')`) + ' TL', once = oku();
+    const m = ham('#indirimMsg').m, tutar = (x) => (x > 0 ? '+' : '') + ev(`fmt(${x}, 'int')`) + ' TL', once = oku();
     ok(m.includes(ev('S.ogr[1].ad') + ':') && /toplamı %1\d\d/.test(m) && kontrol('%100’ü aşan').ad.includes('eksi indirimle'), `${ad}: satır sınıfı ve yüzdesini yazar, Kontroller eksi hesabı söyler`);
     dg('indirim-uygula').click(); const son = oku();
-    ok(son[12] === 0 && m.includes(`toplam gelir ${tutar(son[0] - once[0])}, vergi öncesi kâr ${tutar(son[1] - once[1])}`) && Math.abs(son[0] - once[0]) > 1 && !msg('#indirimMsg'), `${ad}: “Uygula” sonrası değişim = satırın yazdığı (${tutar(son[0] - once[0])})`);
-    ok(Math.abs(ev('R.indirimDokum.fark')) < 1 && kontrol('%100’ü aşan').ad.includes('geliri 0 alındı'), `${ad}: indirim dökümü tutar, uyarı kalır`);
-    if (ad === 'maliyetten') { const f = J('R.motor.map((o) => o.R)'); kurI(); const e = J('R.motor.map((o) => o.R)');
+    ok(son[12] === 0 && m.includes(`toplam gelir ${ad === 'maliyetten' ? '—' : tutar(son[0] - once[0])}, vergi öncesi kâr ${tutar(son[1] - once[1])}`) && Math.abs(son[0] - once[0]) > 1 && !msg('#indirimMsg'), `${ad}: “Uygula” sonrası değişim = satırın yazdığı (${tutar(son[0] - once[0])})`);
+    ok(Math.abs(ev('E.compute(S).indirimDokum.fark')) < 1 && kontrol('%100’ü aşan').ad.includes('geliri 0 alındı'), `${ad}: indirim dökümü tutar, uyarı kalır`);
+    if (ad === 'maliyetten') { const f = J('E.compute(S).motor.map((o) => o.R)'); kurI(); const e = J('E.compute(S).motor.map((o) => o.R)');
       ok(e[1] !== f[1] && m.includes(`eğitim ${ev(`fmt(${e[1]}, 'int')`)} → ${ev(`fmt(${f[1]}, 'int')`)} TL`), `ücret değişimi yazılı: ${e[1]} → ${f[1]}`); }
-    kurI(); dg('indirim-kalsin').click(); ok(ayni(IND[ad]) && !msg('#indirimMsg') && kontrol('%100’ü aşan').v === 1, `${ad}: “kalsın” sonuç aynı, uyarı kalır`);
+    kurI(); ok(ev('gecersizMi()') !== !!dg('indirim-uygula'), `${ad}: kâr gösterilmiyorsa soru da sorulmaz`); ham('#indirimMsg'); dg('indirim-kalsin').click(); ok(ayni(IND[ad]) && !msg('#indirimMsg') && kontrol('%100’ü aşan').v === 1, `${ad}: “kalsın” sonuç aynı, uyarı kalır`);
     ev(`loadObj(JSON.parse(JSON.stringify(S))); go('baslangic');`); ok(ayni(IND[ad]) && !msg('#indirimMsg') && ev('S.params.indirimKurali') === 'kalsin', `${ad}: bir daha sorulmaz`);
   });
   indKur('kademe', 45, {}); ok(ev('S.params.indirimKurali') === 'sinirla' && !msg('#indirimMsg'), 'böyle sınıfı olmayan kayıtta satır çıkmaz, kural açılır');
@@ -214,16 +230,16 @@ setTimeout(() => {
   ev(`S.params.gvLimit1 = [100000, 250000, 1000000, 5000000]; S.params.enflasyon = 0.2; touch();`);
   ok(J('R.derived.lim2').slice(0, 4).join() === '120000,300000,1200000,6000000', 'tam sayılarda ondalık kayması yok');
   kur([]); ok(J('yearRollover(S, R)').params.gvLimit1.join() === '300000,630000,2400000,8500000', 'yıl devri: yeni yılın dilimi = bu yılın “sonraki yıl” dilimi');
-  const kay = `(() => { const s = JSON.parse(JSON.stringify(S)); s.params.gvLimit1 = [228000, 480000, 1800000, 6360000]; delete s.params.dilimKurali; delete s.ui; loadObj(s); go('baslangic'); })()`;
+  const kay = `(() => { const s = JSON.parse(JSON.stringify(S)); s.params.gvLimit1 = [228000, 480000, 1800000, 6360000]; delete s.params.dilimKurali; delete s.ui; loadObj(s); go('baslangic'); })()`, ac = "R.gecersiz = []; updateView('baslangic')";
   ok(!msg('#dilimMsg'), 'yeni çalışmada bilgi satırı yok');
-  ev(kay); let dm = msg('#dilimMsg');
+  ev(kay); ok(ev('gecersizMi()') && !msg('#dilimMsg'), 'etkisi söylenemezken (kapı kapalı) sorulmaz'); ev(ac); let dm = msg('#dilimMsg');
   ok(J('S.params.gvLimit1')[0] === 228000 && ev('R.derived.lim2[0]') === 331000 && dm.includes('240.000 / 500.000 / 1.900.000 / 6.700.000') && dm.includes('331.000 / 697.000 / 2.612.000 / 9.230.000 → 300.000 / 630.000 / 2.400.000 / 8.500.000') && /tahmin/.test(dm), 'kayıtlı çalışma eski hâliyle; satır iki değişikliği birlikte yazar');
   w.document.querySelector('#v-baslangic [data-act="dilim-uygula"]').click(); ok(J('S.params.gvLimit1')[3] === 6700000 && ev('R.derived.lim2[0]') === 300000 && !msg('#dilimMsg'), 'tek düğme ikisini uygular');
-  ev(kay); w.document.querySelector('#v-baslangic [data-act="dilim-kapat"]').click(); ok(J('S.params.gvLimit1')[0] === 228000 && ev('R.derived.lim2[0]') === 331000 && !msg('#dilimMsg'), '“Bu çalışmadaki kalsın”: ikisi de eski');
-  ev(`loadObj(JSON.parse(JSON.stringify(S))); go('baslangic');`); ok(!msg('#dilimMsg') && /asgari ücret artışına göre/.test(msg('#dilimKural')), 'bir daha sorulmaz; Varsayımlar geçerli kuralı yazar');
+  ev(kay); ev(ac); w.document.querySelector('#v-baslangic [data-act="dilim-kapat"]').click(); ok(J('S.params.gvLimit1')[0] === 228000 && ev('R.derived.lim2[0]') === 331000 && !msg('#dilimMsg'), '“Bu çalışmadaki kalsın”: ikisi de eski');
+  ev(`loadObj(JSON.parse(JSON.stringify(S))); go('baslangic'); ${ac}`); ok(!msg('#dilimMsg') && /asgari ücret artışına göre/.test(msg('#dilimKural')), 'bir daha sorulmaz; Varsayımlar geçerli kuralı yazar');
   w.document.querySelector('#dilimKural [data-act]').click(); ok(ev('R.derived.lim2[0]') === 280000 && J('S.params.gvLimit1')[0] === 228000 && /enflasyona göre/.test(msg('#dilimKural')), 'Varsayımlar’dan değiştirilir (228.000 × 1,27 = 289.560 → 280.000)');
   w.document.querySelector('#dilimKural [data-act]').click(); ok(ev('R.derived.lim2[0]') === 331000, 've geri alınır');
-  ev(kay.replace('228000, 480000', '230000, 480000')); ok(/sınırlarınız aynen kalır/.test(msg('#dilimMsg')), 'kurumun değiştirdiği sınırda yalnız kural sorulur');
+  ev(kay.replace('228000, 480000', '230000, 480000')); ev(ac); ok(/sınırlarınız aynen kalır/.test(msg('#dilimMsg')), 'kurumun değiştirdiği sınırda yalnız kural sorulur');
   w.document.querySelector('#v-baslangic [data-act="dilim-uygula"]').click(); ok(J('S.params.gvLimit1')[0] === 230000 && ev('R.derived.lim2[0]') === 290000, 'kurumun 230.000’i ezilmez; 292.100 → 290.000');
   kur([]);
   ok(/enflasyona göre/.test(ev('viewVars ? viewVars() : ""')) && !/2026 tarifesi \+ %20/.test(ev('viewVars()')) && !/2026 \+ %20/.test(ev('HELP_HTML')), 'Varsayımlar ve yardım metni');

@@ -314,12 +314,34 @@ CSS = """
 [data-testid="stMain"] [data-testid="stElementContainer"]:not([class*="st-key-giris_"]) :is([data-testid="stSelectbox"] [role="group"], [data-testid="stMultiSelect"] [role="group"], [data-testid="stDateInputField"]) {
     background: %(kagit)s; border-color: %(kenar)s; border-radius: 8px; }
 
+/* ana sayfa (ana_duzen.py): iş kartı ve durum kutusu */
+.st-key-ana_secim { max-width: 640px; }
+[class*="st-key-ana_kart_"], .st-key-ana_para .oy-para { background: %(kagit)s; border: 1px solid %(cizgi)s; border-radius: 10px; }
+[class*="st-key-ana_kart_"] { gap: 0 !important; overflow: hidden; }
+[data-testid="stExpander"] [class*="st-key-ana_kart_"] { border: 0; border-radius: 0; }
+.st-key-ana_kart_bos { padding: 14px 16px; }
+:is([class*="st-key-ana_is_"], [class*="st-key-ana_acil_"]) { padding: 10px 14px 10px 18px; border-bottom: 1px solid %(ince)s; gap: 6px 14px !important; }
+[class*="st-key-ana_kart_"] button { min-width: 72px; }
+[class*="st-key-ana_acil_"] { box-shadow: inset 4px 0 0 %(kirmizi)s; }
+.oy-para { padding: 4px 16px; }
+.oy-para div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid %(ince)s; }
+.oy-para div:last-child { border-bottom: 0; }
+.oy-para small { display: block; color: %(soluk)s; font-size: 13px; }
+.oy-para b { white-space: nowrap; }
+
 /* düğmeler */
 [data-testid="stMain"] :is(.stButton, .stDownloadButton, .stFormSubmitButton) button { border-radius: 8px; font-weight: 600; }
 [data-testid="stMain"] button:is([data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"]):not(:disabled) { background: %(kagit)s; border-color: %(kenar)s; color: %(yazi)s; }
 [data-testid="stMain"] button:is([data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"]):not(:disabled):hover { border-color: %(kap)s; background: %(uzerinde)s; }
 [data-testid="stMain"] button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]):not(:disabled) { background: %(kap)s; border-color: %(kap)s; color: %(kagit)s; }
 [data-testid="stMain"] button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]):not(:disabled):hover { background: %(kap2)s; border-color: %(kap2)s; }
+
+/* yazılabilen kutular kâğıt rengi ve belirgin kenarlı; kapalı (disabled) kutu Streamlit'in gri görünümünde kalır */
+[data-testid="stMain"] :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stDateInput"] [data-baseweb="input"], [data-testid="stTextArea"] [data-baseweb="textarea"]):not(:has(:disabled)) { background: %(kagit)s; border-color: %(kenar)s; }
+/* boş kutu da öyle: app.py'nin açık gri "boş kutu" kuralından daha belirgin seçici */
+.stApp [data-testid="stMain"] [data-testid="stElementContainer"]:not([class*="st-key-giris_"]):not([class*="belge"]) :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"]):has(input[value=""]:not([type="password"]):not(:focus)):not(:has(:disabled)) { background-color: %(kagit)s !important; border-color: %(kenar)s !important; }
+[data-testid="stMain"] :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"], [data-testid="stDateInput"] [data-baseweb="input"], [data-testid="stTextArea"] [data-baseweb="textarea"]):not(:has(:disabled)) :is([data-baseweb="base-input"], input, textarea) { background: transparent; }
+[data-testid="stMain"] [data-baseweb="select"]:not(:has(:disabled)) > div { background: %(kagit)s; border-color: %(kenar)s; }
 
 /* sayfanın kendi sekmeleri: üstteki sayfa sekmelerinden ayrılsın diye bitişik düğme sırası */
 [data-testid="stMain"] [data-testid="stTabs"] [role="tab"] { background: %(kagit)s; border: 1px solid %(kenar)s; border-radius: 8px; color: %(yazi)s; box-shadow: none; padding: 6px 13px !important; }

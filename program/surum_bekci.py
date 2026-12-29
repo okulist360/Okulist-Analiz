@@ -15,6 +15,7 @@ her soruşta yalnız program modüllerinin (birkaç onlarca dosya) stat'ı okunu
 önceki sonuç döner.
 """
 import importlib.machinery
+import os
 import sys
 import time
 from pathlib import Path
@@ -24,6 +25,7 @@ ILETI = "Program güncellendi, kapatıp yeniden açın."
 _YUKLENME = {}                 # modül adı → (dosya, değişiklik zamanı – ns) yüklenirken
 _ILK = {}                      # izleyiciden önce yüklenmiş modül: ilk soruştaki zaman (modül nesnesinin kimliğiyle)
 _YOL = {}                      # modül adı → (modül nesnesinin kimliği, __file__, program dosyası ya da None) – yol çözümü bir kez
+_ADLAR = [None]                # program klasöründeki dosya adları (son denetimde okunan)
 ARALIK = 2.0                   # saniye: iki denetim arasında en az bu kadar süre; arada önceki sonuç
 _SON = [None, None]            # [son denetimin zamanı (monotonic), sonucu]
 
@@ -34,6 +36,23 @@ def _program_dosyasi(yol):
     except (OSError, TypeError, ValueError):
         return None
     return p if p.parent == KLASOR and p.suffix == ".py" else None
+
+
+def _program_adlari():
+    try:
+        return {a.casefold() for a in os.listdir(KLASOR)}
+    except OSError:
+        return None
+
+
+def _olabilir(dosya, adlar):
+    """Yol çözümünden önce ucuz ön eleme (V.1.2: ilk açılışta 1.500 kitaplık modülünün yolu çözülüyordu, 0,6–0,8 sn): program klasöründe
+    aynı adlı dosya yoksa ve dosya yazılışıyla da bu klasörde değilse program modülü olamaz. Karar yine _program_dosyasi'nındır."""
+    try:
+        klasor, ad = os.path.split(os.fspath(dosya))
+    except TypeError:
+        return False
+    return adlar is None or ad.casefold() in adlar or os.path.normcase(klasor) == os.path.normcase(str(KLASOR))
 
 
 def _zaman(p):
@@ -74,7 +93,7 @@ def _program_modulu(ad, m):
         return None
     k = _YOL.get(ad)
     if k is None or k[0] != id(m) or k[1] != dosya:
-        k = (id(m), dosya, _program_dosyasi(dosya))
+        k = (id(m), dosya, _program_dosyasi(dosya) if _olabilir(dosya, _ADLAR[0]) else None)
         _YOL[ad] = k
     return k[2]
 
@@ -85,7 +104,7 @@ def eskiyen():
     simdi_t = time.monotonic()
     if _SON[0] is not None and simdi_t - _SON[0] < ARALIK:
         return list(_SON[1])
-    sonuc = []
+    sonuc, _ADLAR[0] = [], _program_adlari()
     for ad, m in list(sys.modules.items()):
         p = _program_modulu(ad, m)
         if p is None:

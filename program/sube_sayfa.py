@@ -413,7 +413,7 @@ def belirsiz_bolumu(con):
         hepsi = st.checkbox("Tümünü seç", key=f"{k}|hepsi")
         df.insert(1, "Seç", hepsi)
         df["Tarih"] = df["Tarih"].map(arayuz.tr_tarih)
-        para = arayuz.para_sutunu()       # düzenlenebilir tablo: '%.2f' İngilizce görünüyordu ("412193.76") – video denetimi 14.12.2026
+        para = arayuz.para_sutunu()       # düzenlenebilir tablo: '%.2f' İngilizce görünüyordu ("412193.76") – 14.12.2026
         yeni = st.data_editor(df, hide_index=True, width="stretch", key=f"{k}|tablo", disabled=[c for c in df.columns if c != "Seç"],
                               column_config={"uuid": None, "Seç": st.column_config.CheckboxColumn(default=False),
                                              "Ödenecek": para, "Tutar (TL)": para})

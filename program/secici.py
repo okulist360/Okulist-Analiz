@@ -24,7 +24,7 @@ def _tirnak(metin):
 
 
 def _calistir(betik, zaman=900, baslangic=None):
-    """Kullanıcının yazdığı yol (baslangic) betik metnine KONMAZ; MAB_BASLANGIC ortam değişkeniyle geçer (güvenlik incelemesi,
+    """Kullanıcının yazdığı yol (baslangic) betik metnine KONMAZ; MAB_BASLANGIC ortam değişkeniyle geçer (
     24.11.2026: PowerShell ’ ‘ gibi tırnakları da tek tırnak sayar; yol metne gömülünce komut eklenebiliyordu)."""
     if os.name != "nt":
         return ""

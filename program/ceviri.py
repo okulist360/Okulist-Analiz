@@ -1,6 +1,6 @@
 """Ekran kitaplığından (Streamlit) gelen İngilizce yazıların Türkçesi (tek kaynak). Tüm hakları Dijital Eğitim'e aittir.
 
-V.1.1.5 (sınama T3-26): betik iki yerden çalışır – (1) pencere.acilis_basligi Streamlit'in açılış sayfasına (index.html) koyar: sayfa ilk
+V.1.1.5: betik iki yerden çalışır – (1) pencere.acilis_basligi Streamlit'in açılış sayfasına (index.html) koyar: sayfa ilk
 çizilirken çeviri hazırdır, İngilizce yazı bir an bile görünmez; (2) app.py her çizimde st.html ile verir (açılış sayfası yazılamadıysa,
 ör. salt okunur kurulum). İkisi aynı betiktir; ikinci kez çalışırsa kendini atlar (window.__trCeviri)."""
 
@@ -23,7 +23,7 @@ JS = r"""(function () {
     [/^Download as CSV$/, "CSV olarak indir"], [/^Copy Vega-Lite spec$/, "Grafik tanımını kopyala"], [/^Fullscreen$/, "Tam ekran"],
     [/^Close fullscreen$/, "Tam ekrandan çık"], [/^Search$/, "Ara"], [/^Main menu$/, "Ana menü"], [/^Open$/, "Aç"],
     [/^Clear value$/, "Temizle"], [/^Close$/, "Kapat"],
-    // V.1.1.4 (sınama T3-24 / T3-26): tarih kutusu, çoklu seçim, yetkisiz / bulunmayan sayfa penceresi
+    // V.1.1.4: tarih kutusu, çoklu seçim, yetkisiz / bulunmayan sayfa penceresi
     [/^Choose (?:a )?date$/, "Tarih seçin"], [/^Choose date, selected date is (.+)$/, "Tarih seçin (seçili: $1)"],
     [/^Remove (.+)$/, "$1 kaldır"], [/^Page not found$/, "Sayfa açılamadı"],
     [/^The page that you have requested does not seem to exist\.? ?Running the app's main page\.?$/, "Bu sayfa yok ya da görme yetkiniz yok; ana sayfa açıldı."],
@@ -38,7 +38,7 @@ JS = r"""(function () {
     });
     // Şifre kutusundaki göz düğmesi Tab sırasından çıkar: Tab doğrudan sonraki kutuya geçer (kayit_sayfalar SIFRE_FORMU notu, 14.12.2026)
     // Formdaki “?” yardım simgeleri de Tab sırasında değil (şifre değiştirme: Tab bir sonraki kutuya gider)
-    // Yeniden sınama (14.12.2026, gerçek Edge): tabindex özniteliği olmayan düğme öğesi de seçilir (yorumda HTML etiketi yazmayın: st.html betiği atar); formun içindeki bütün yardım düğmeleri
+    // (14.12.2026, gerçek Edge): tabindex özniteliği olmayan düğme öğesi de seçilir (yorumda HTML etiketi yazmayın: st.html betiği atar); formun içindeki bütün yardım düğmeleri
     (kok.querySelectorAll ? kok.querySelectorAll('[data-testid="stTextInputRootElement"] button, '
         + '[data-testid="stForm"] [data-testid="stTooltipIcon"] button, [data-testid="stForm"] [data-testid="stTooltipIcon"] [role="button"], '
         + '[data-testid="stForm"] [data-testid="stTooltipIcon"] [tabindex], [data-testid="stForm"] [data-testid="stTooltipHoverTarget"] button, '

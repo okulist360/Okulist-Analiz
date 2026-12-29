@@ -1,4 +1,4 @@
-// İşletme Giderleri yer tutucuları (kullanıcı hata bildirimi 17.12.2026): eski örnek verinin ig satırlarındaki deneme tutarları (50.000, 51.000 …)
+// İşletme Giderleri yer tutucuları (17.12.2026): eski örnek verinin ig satırlarındaki deneme tutarları (50.000, 51.000 …)
 // satırı “elle” yapıyor, sonradan aktarılan fatura / mizan verisi kullanılmıyordu.
 //  A) örnek veride ig satırları boş, tutarlar örnek mizandan; örneğin sonuçları eskisiyle aynı
 //  B) kayıtlı çalışma açılırken (tarayıcı kaydı / yedekten yükle) birebir yer tutucular bir kez temizlenir, bilgi notu çıkar; gerçek elle giriş korunur
@@ -104,6 +104,6 @@ const F = {
   ok(!serit(), 'Sıfırla (yeni çalışma) şeridi kaldırır');
   ok(d.errors.length === 0, 'hata yok ' + JSON.stringify(d.errors.slice(0, 3)));
 
-  console.log(fail ? `\n${fail} test BAŞARISIZ` : '\nHepsi geçti');
+  console.log(fail ? `\n${fail} test BAŞARISIZ` : '\nÖRNEK VERİ YER TUTUCU TESTLERİ GEÇTİ');
   process.exit(fail ? 1 : 0);
 })();

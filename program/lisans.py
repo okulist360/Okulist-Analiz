@@ -1,11 +1,12 @@
-"""Lisans kabul kutusu (Okulist Analiz açık kopyası, karar 14.12.2026). Tüm hakları Dijital Eğitim'e aittir.
+"""Lisans kabul kutusu (Okulist Analiz, Kayıt ve Kampüs; 14.12.2026, V.1.2). Tüm hakları Dijital Eğitim'e aittir.
 
 Kural:
-- Yalnız lisans metni dosyası olan düzeyde sorulur (DOSYALAR; bugün yalnız düzey 0 = Okulist Analiz). Düzey 1–3'te sorulmaz.
+- Yalnız lisans metni dosyası olan düzeyde sorulur (DOSYALAR: Okulist Analiz, Kayıt, Kampüs – tek metin). Düzey 3'te (Tam) sorulmaz.
+- Metin aynı olduğundan bir düzeyde kabul edilen sürüm öbüründe yeniden sorulmaz. Düzey 1–2'de girişten sonra sorulur (kabul eden kullanıcı yazılsın).
 - Dosya yoksa kutu yoktur, program bugünkü gibi açılır.
 - İlk açılışta kaydırılabilir kutuda metin; “Lisans koşullarını okudum, kabul ediyorum” işaretlenmeden “Devam” çalışmaz; kabul edilmezse
   yalnız bu ekran görünür.
-- Kabul `ayar` tablosunda tek satırdır (`lisans_kabul|<düzey>`: lisans sürümü, tarih-saat, kim, program sürümü); yedeğe girer, işlem
+- Kabul `ayar` tablosunda tek satırdır (`lisans_kabul|<düzey>`: lisans sürümü, tarih-saat, kim); yedeğe girer, işlem
   günlüğüne yazılır. Lisans sürümü değişince bir kez yeniden sorulur. Veritabanı yapısı değişmez (yalnız ayar satırı).
 - Ağdan bağlanan kullanıcıya sorulmaz (kabul, programın kurulu olduğu bilgisayarda verilir).
 """
@@ -18,7 +19,7 @@ import veritabani as vt
 
 SABLON = Path(__file__).resolve().parent / "sablon"
 # Düzey → lisans metni dosyası (sablon klasöründe). Başka düzeye lisans gerekirse buraya eklenir.
-DOSYALAR = {0: "lisans_analiz.txt"}
+DOSYALAR = dict.fromkeys((0, 1, 2), "lisans_analiz.txt")
 KABUL_IFADESI = "Lisans koşullarını okudum, kabul ediyorum"
 def ag_kullanimi(duzey):
     """Ağdan kullanım (sunucu kipi) yalnız Okulist modülleriyle (düzey 1+) vardır; Okulist Analiz'de (düzey 0) ağ cümlesi gösterilmez."""
@@ -49,6 +50,12 @@ def surum(t):
 
 def kabul(con, duzey):
     """Kayıtlı kabul (sözlük) ya da None."""
+    kayitlar = [k for d in (duzey, *DOSYALAR) if (k := _kabul_oku(con, d))]          # aynı metin: bir düzeydeki kabul öbüründe de geçerli
+    guncel = surum(metin(duzey))
+    return next((k for k in kayitlar if k.get("surum") == guncel), kayitlar[0] if kayitlar else None)
+
+
+def _kabul_oku(con, duzey):
     try:
         return json.loads(vt.ayar_oku(con, ayar_anahtari(duzey)) or "null")
     except (ValueError, TypeError):
@@ -60,15 +67,13 @@ def sorulmali(con, duzey, yerel=True, klasor=None):
     t = metin(duzey, klasor)
     if t is None or not yerel:
         return False
-    k = kabul(con, duzey)
-    return not (k and k.get("surum") == surum(t))
+    return not any((_kabul_oku(con, d) or {}).get("surum") == surum(t) for d in {duzey, *DOSYALAR})
 
 
-def kabul_et(con, duzey, kim, program_surumu="", klasor=None):
+def kabul_et(con, duzey, kim, klasor=None):
     """Kabulü yazar (ayar satırı + işlem günlüğü). Dönen: yazılan kayıt."""
     t = metin(duzey, klasor)
-    kayit = {"surum": surum(t), "tarih": datetime.now().isoformat(timespec="seconds"), "kim": kim or ("sunucu bilgisayar" if duzey >= 1 else "bu bilgisayar"),
-             "program_surumu": program_surumu or ""}
+    kayit = {"surum": surum(t), "tarih": datetime.now().isoformat(timespec="seconds"), "kim": kim or ("sunucu bilgisayar" if duzey >= 1 else "bu bilgisayar")}
     vt.ayar_yaz(con, ayar_anahtari(duzey), json.dumps(kayit, ensure_ascii=False))
     con.commit()
     vt.gunluk(con, "Lisans kabul edildi", f"lisans sürümü {kayit['surum']}", yeni=f"{kayit['kim']} · {kayit['tarih']}")
@@ -76,7 +81,7 @@ def kabul_et(con, duzey, kim, program_surumu="", klasor=None):
 
 
 def metin_html(t):
-    """Lisans metni DÜZ METİN olarak (sınama 15.12.2026: Markdown'a bırakılınca “3.” madde numarası “5.” oluyor, e-posta bağlantıya
+    """Lisans metni DÜZ METİN olarak (15.12.2026: Markdown'a bırakılınca “3.” madde numarası “5.” oluyor, e-posta bağlantıya
     dönüyor, satır araları açılıyordu). Tek satırlık HTML bloğu: boş satır yok (Markdown araya giremez), satır sonları &#10; + pre-wrap ile
     dosyadaki gibi, e-postanın @ işareti varlıkla (bağlantıya çevrilmez)."""
     import html
@@ -89,7 +94,7 @@ def _metin_kutusu(st, t, yukseklik=380):
         st.markdown(metin_html(t), unsafe_allow_html=True)
 
 
-def kabul_ekrani(st, con, duzey, kim, program_surumu=""):
+def kabul_ekrani(st, con, duzey, kim):
     """İlk açılış ekranı. Kabul edilince True (çağıran yeniden çizer); edilmezse yalnız bu ekran kalır (çağıran st.stop eder)."""
     t = metin(duzey)
     onceki = kabul(con, duzey)
@@ -103,7 +108,7 @@ def kabul_ekrani(st, con, duzey, kim, program_surumu=""):
     if ag_kullanimi(duzey):
         st.caption(AG_KURALI)
     if st.button("Devam", type="primary", key="lisans_devam", disabled=not isaret) and isaret:
-        kabul_et(con, duzey, kim, program_surumu)
+        kabul_et(con, duzey, kim)
         return True
     return False
 
