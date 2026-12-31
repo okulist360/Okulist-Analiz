@@ -21,7 +21,7 @@ PLAN = os.path.join(KOK, 'planlama')
 PROG = os.path.join(KOK, 'program')
 PY = sys.executable
 HIZLI = '--hizli' in sys.argv
-UI_TESTLERI = ('test_ek_ders_gider.js', 'test_ek_ders_gider_ui.js', 'test_karar_v12j_ui.js', 'test_sinif_ozel_ui.js', 'test_eksik_giris_ui.js', 'test_dayanaksiz_ui.js', 'test_ornek_yer_tutucu_ui.js', 'test_kapsam_v12_ui.js', 'test_giris_kontrol_ui.js', 'test_tumevarim_ui.js', 'test_ui.js', 'test_plan_ui.js', 'test_share.js', 'test_senaryo_ui.js', 'test_giris_ui.js',
+UI_TESTLERI = ('test_kayitli_v12_ui.js', 'test_ik_birlesme_ui.js', 'test_ik_kart_ui.js', 'test_ik_saat_ui.js', 'test_ek_ders_gider.js', 'test_ek_ders_gider_ui.js', 'test_ek_ders_bordro.js', 'test_ek_ders_bordro_ui.js', 'test_kulup_mahsup.js', 'test_kulup_mahsup_ui.js', 'test_personel_yapistir_ui.js', 'test_ik_ekders_ui.js', 'test_kulup_norm_dosya_ui.js', 'test_karar_v12j_ui.js', 'test_sinif_ozel_ui.js', 'test_eksik_giris_ui.js', 'test_dayanaksiz_ui.js', 'test_ornek_yer_tutucu_ui.js', 'test_kapsam_v12_ui.js', 'test_giris_kontrol_ui.js', 'test_tumevarim_ui.js', 'test_ui.js', 'test_plan_ui.js', 'test_share.js', 'test_senaryo_ui.js', 'test_giris_ui.js',
                'test_fatura_ui.js', 'test_nakit_ui.js', 'test_satis_ui.js', 'test_gider_ui.js', 'test_paket_ui.js', 'test_plan_aktar_ui.js', 'test_kesinlesme_ui.js', 'test_kadro_ui.js', 'test_sekme_yapistir_ui.js', 'test_depo_ui.js', 'test_amortisman_ui.js', 'test_yatirim_26x_ui.js', 'test_asgari_2027_ui.js', 'test_v119_ui.js', 'test_v12_ui.js', 'test_tur2_ui.js', 'test_tur5_ui.js', 'test_tur6_ui.js', 'test_tur7_ui.js', 'test_ig_sabit_ui.js', 'test_inceleme_ui.js', 'test_cinsiyet_ui.js', 'test_ucretli_ui.js', 'test_saat_duzeni_ui.js', 'test_nobet_oneri_ui.js', 'test_giris_sinifi_ui.js', 'test_marj_ui.js', 'test_ek_takvim_ui.js', 'test_zam_ayi_ui.js', 'test_yil_etiket_ui.js', 'test_veli_donem_ui.js', 'test_gosterge_ui.js', 'test_ortak_saat_ui.js', 'test_native_ui.js', 'test_paket_karar_ui.js', 'test_gosterge_uygula_ui.js', 'test_pers_sabit_ui.js', 'test_pers_temizle_ui.js', 'test_kira_ui.js', 'test_filtre_ui.js', 'test_takviye_ui.js', 'test_tavan_ui.js', 'test_etut_kural_ui.js', 'test_alt_sinir_ui.js', 'test_tek_oran_ui.js', 'test_kitap_oran_ui.js', 'test_norm24_ui.js', 'test_cins_varsayilan_ui.js', 'test_ing_iki_satir_ui.js', 'test_norm_aktar_ui.js', 'test_gorev_varsayilan_ui.js', 'test_zam_sayisi_ui.js', 'test_mizan_duzeltme_ui.js', 'test_mizan_eski_kayit_ui.js', 'test_de_ad_ui.js', 'test_gider_endeks.js', 'test_gider_endeks_ui.js', 'test_gider_model.js', 'test_ik_personel_ui.js', 'test_senaryo_tam_sayi_ui.js')
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -50,6 +50,15 @@ def calistir(cmd, ad, klasor, gerekli=None, kuyruk=1, sessiz=False):
     for satir in [s for s in cikti.strip().split('\n') if s.strip()][-kuyruk:] if kuyruk else []:
         print('   ' + satir[:200])
     return cikti
+
+
+def test_sonucu(cikti):
+    """Test dosyasının sonucu: “82 / 82 test geçti” ya da geçmeyen varsa / sonuç yoksa None. Dosya birden çok sonuç satırı yazabilir: hepsine
+    bakılır, sonuncusu döner."""
+    satirlar = list(re.finditer(r'(\d+) / (\d+) test geçti', cikti))
+    if not satirlar or any(m.group(1) != m.group(2) for m in satirlar) or satirlar[-1].group(2) == '0':
+        return None
+    return satirlar[-1].group(0)
 
 
 def surum_notu_denetimi():
@@ -102,8 +111,7 @@ if not HIZLI:
     sys.path.insert(0, PROG)
     import bolumler
     c = calistir([PY, 'acik_acilis_testi.py'], 'Okulist Analiz açılış testi', PROG, kuyruk=1)
-    m = re.search(r'(\d+) / (\d+) test geçti', c)
-    if not m or m.group(1) != m.group(2):
+    if not test_sonucu(c):
         print(c[-3000:]); print('✗ HATA: program testlerinden geçmeyen var'); sys.exit(1)
     # 24.11.2026: birbirine bağlı olmayan test dosyaları (her biri kendi geçici klasöründe) aynı anda çalışır;
     # sayfa testleri (Streamlit AppTest) yine sırayla.
@@ -123,10 +131,10 @@ if not HIZLI:
         isler = [(dosya, ad, havuz.submit(calistir, [PY, dosya], ad, PROG, None, 0, True)) for dosya, ad in PARALEL]
         for dosya, ad, is_ in isler:
             c = is_.result()
-            m = re.search(r'(\d+) / (\d+) test geçti', c)
-            if not m or m.group(1) != m.group(2):
+            gecen = test_sonucu(c)
+            if not gecen:
                 print(c[-3000:]); print(f'✗ HATA: {dosya} testlerinden geçmeyen var'); sys.exit(1)
-            print(f'   ✓ {ad}: {m.group(0)}', flush=True)
+            print(f'   ✓ {ad}: {gecen}', flush=True)
 
 if not HIZLI:
     # 24.11.2026: bütün testlerin geçtiği kaynak durumu damgalanır (.derle_gecti).

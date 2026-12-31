@@ -66,7 +66,9 @@ _e("Program açılmıyor, ne yapmalıyım?",
    "1. Program zaten açık olabilir: tarayıcıdaki Okulist sekmesine bakın; yoksa birkaç saniye bekleyip kısayola yeniden basın.\n"
    "2. Bilgisayarı yeniden başlatıp bir kez daha deneyin.\n"
    "3. Program klasörü çok uzun bir yoldaysa (iç içe klasörler) kısa bir yere taşıyın, örneğin `D:\\Okulist`.\n"
-   "4. Yine açılmıyorsa `Sistem\\veri\\program.log` dosyasını programı size veren kişiye iletin; hatanın nedeni orada yazar.\n\n"
+   "4. Yine açılmıyorsa `Sistem\\veri\\program.log` dosyasını programı size veren kişiye iletin; hatanın nedeni orada yazar.\n"
+   "5. Program bu bilgisayarda hiç açılmadıysa Windows indirilen ZIP'i ileti göstermeden durdurmuş olabilir: ZIP dosyasına sağ tıklayın, **Özellikler**'de "
+   "“Engellemeyi kaldır” kutusunu işaretleyip Tamam'a basın, sonra ZIP'i yeniden bir klasöre çıkarın.\n\n"
    "Verileriniz `Sistem\\veri` klasöründedir; programı silip yeniden kurmadan önce bu klasörü kopyalayın.",
    kelimeler="acilmiyor calismiyor baslamiyor donuyor hata kisayol log | program acilmiyor | program calismiyor | program baslamiyor", sira=9.1)
 _e("Sayfayı nasıl yazdırırım?",
@@ -263,12 +265,18 @@ _e("Yüklediğim faturaların hepsini nasıl silerim?",
    "Tek bir fatura silinmez: **Faturalar** sayfasında satıra tıklayıp “Reddedilen / iptal” olarak işaretleyin; analizlerden çıkar.",
    "yukle", "analiz_kipi", "fatura sil silme temizle hepsi butun tum faturalar kaldir | faturalari sil | butun faturalari sil | fatura silme", sira=56.91)
 _e("Program nasıl güncellenir, verilerim korunur mu?",
-   "Güncelleme dosyasını indirin: Okulist Analiz, Kayıt ve Kampüs aynı dosyayla güncellenir (**Okulist_Analiz_Guncelleme_V<sürüm>.zip**; indirme adresi okulist360.github.io/Okulist-Analiz), Okulist Tam'ın dosyası size ayrıca iletilir. Dosyayı **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
+   "Güncelleme dosyasını indirin: Okulist Analiz, Kayıt ve Kampüs aynı dosyayla güncellenir (**Okulist_Guncelleme_V<sürüm>.zip**; indirme adresi okulist360.github.io/Okulist-Analiz), Okulist Tam'ın dosyası size ayrıca iletilir. Dosyayı klasöre çıkarmadan **Ayarlar › Program güncelleme**'den seçip **Paketi denetle ve kuruluma "
    "hazırla**'ya basın, sonra programı kapatıp yeniden açın. Açılırken önce bütün verilerin kopyası alınır, sonra yeni sürüm "
    "kurulur; bir sorun olursa program eski sürümle açılır. Veriler (veri klasörü) güncelleme paketinde yoktur, değişmez. "
    "Veri tabanı yapısı değiştiyse program veriyi adım adım, kaybetmeden yükseltir. Sorun olursa aynı yerden **Önceki sürüme dön**. Kayıt ve Kampüs bölümleri aynı pakettedir, "
    "modül anahtarıyla açılır; Muhasebe bölümleri için Okulist Tam paketi aynı yolla kurulur. Okulist Tam kuruluyken Muhasebe'yi içermeyen paket ancak modül anahtarınız Okulist Kayıt ya da Kampüs anahtarıysa kurulur: Muhasebe ekranları kalkar, girilmiş bilgiler silinmez.",
    "ayarlar", None, "urun ekleme ust urun guncelleme guncelle yeni surum yukseltme paket zip veri korunur onceki surum geri don kurulum | guncelleme yapma | guncelleme yukle", sira=55)
+_e("Programı başka bir bilgisayara nasıl kurarım? Kurulum ZIP'i nasıl açılır?",
+   "İndirdiğiniz kurulum ZIP'ini açmadan önce dosyaya sağ tıklayın, **Özellikler**'i açın, en alttaki “Engellemeyi kaldır” kutusunu işaretleyip Tamam'a basın. "
+   "Bu kutu her bilgisayarda çıkmaz; görünmüyorsa bu adımı atlayın. Sonra ZIP'i kısa yollu bir klasöre çıkarın ve **Okulist** klasöründeki **Başlat**'a çift tıklayın. "
+   "Bu adım yapılmadan açılan ZIP'te Windows programı ileti göstermeden durdurabilir. Program o bilgisayarda hiç açılmadıysa çıkan klasörü silip aynı adımlarla yeniden çıkarın; "
+   "daha önce açıldıysa klasörü silmeyin, verileriniz içindedir.",
+   None, None, "kurulum kurma zip engellemeyi kaldir baslat baska bilgisayar windows uyari engelledi akilli uygulama denetimi | program kurulumu | zip nasil acilir", sira=55.5)
 _e("Okulist Analiz'den üst pakete nasıl geçerim? Yönetici hesabı nerede?",
    "Ana sayfadaki **Üst pakete geç** bağlantısı Ayarlar › Şifre ve yedek › **Okulist modülleri** bölümünü açar. Kurulum numaranızı bildirip aldığınız modül anahtarını "
    "yapıştırın. Anahtar kaydedilince **Son adım: yönetici hesabı** penceresi açılır: kullanıcı adı (hazır “yonetici”), adınız soyadınız ve "

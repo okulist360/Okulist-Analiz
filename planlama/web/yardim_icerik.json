@@ -81,7 +81,7 @@
    ],
    [
     "İK ile personel çalışması",
-    "Personel › “İK için düzenleme dosyası oluştur”: parola istenir (en az 8 karakter, iki kez) ve tek başına açılan bir HTML dosyası iner. Personel verisi parolayla şifrelenir; parola girilmeden dosyadaki hiçbir kişi bilgisi okunamaz. Parola hiçbir yere kaydedilmez; unutulursa kurtarma yolu yoktur. Kişisel veri içerir: yalnız yetkili kişiyle paylaşın, parolayı dosyayla aynı kanaldan göndermeyin. Dosyada yalnız Personel sayfası açılır (bütün sütunlar düzenlenir; personel maliyeti ve maaş artışı salt okunur); ücret, fiyat, indirim, kayıt dönemi, gider ve nakit bilgisi yoktur, öğrenciden yalnız sınıf başına öğrenci, şube, kız öğrenci ve kız şube sayısı (norm kadro hesabı için) vardır. İK “Değişiklikleri kaydet” ile aynı parolayla şifreli bir dosya (JSON) gönderir; ana çalışmada “Personeli içeri al” parolayı sorar, eklenen / çıkan kişileri, maaşı değişenleri, ders saati çakışmalarını ve personel maliyeti farkını gösterir; onaydan sonra yalnız personel değişir, “Geri al” ile dönülür. Kişiler kalıcı satır kimliğiyle eşleşir: ad düzeltmesi yeni kişi sayılmaz; İK'dan eklenen bir kişiyle ana çalışmadaki bir kişinin adı birebir aynıysa özette “Aynı kişi / Ayrı kişi” sorulur (varsayılan Aynı kişi). Personel listesi yazdıkça büyür (sonda her zaman 10 boş satır); “＋ 10 satır ekle” ile satır eklenir."
+    "Personel › “İK için düzenleme dosyası oluştur”: parola istenir (en az 8 karakter, iki kez) ve tek başına açılan bir HTML dosyası iner. Personel verisi parolayla şifrelenir; parola girilmeden dosyadaki hiçbir kişi bilgisi okunamaz. Parola hiçbir yere kaydedilmez; unutulursa kurtarma yolu yoktur. Kişisel veri içerir: yalnız yetkili kişiyle paylaşın, parolayı dosyayla aynı kanaldan göndermeyin. Dosyada yalnız Personel sayfası açılır (bütün sütunlar düzenlenir; personel maliyeti ve maaş artışı salt okunur); ücret, fiyat, indirim, kayıt dönemi, gider ve nakit bilgisi yoktur, öğrenciden yalnız sınıf başına öğrenci, şube, kız öğrenci ve kız şube sayısı (norm kadro hesabı için) vardır. İK “Değişiklikleri kaydet” ile aynı parolayla şifreli bir dosya (JSON) gönderir; ana çalışmada “Personeli içeri al” parolayı sorar, eklenen / çıkan kişileri, maaşı değişenleri, İK'nın değiştirdiği her bilgiyi eski ve sonraki hâliyle (görev ve maliyet dağıtımı dahil), ders saati çakışmalarını ve personel maliyeti farkını gösterir; toplam aynı kalıp maliyetin kademelere dağılımı değişiyorsa bunu, Fiyatlar sayfasındaki ücretler değişecekse eski ve sonraki ücreti de yazar; elle yazılan fiyat ya da alt sınır yüzünden değişmeyen ücret yazılmaz; kart açıkken çalışma değişirse kart yenilenir, son hâli görülmeden uygulanmaz; onaydan sonra yalnız personel değişir, “Geri al” ile dönülür. İK dosyasında boş bırakılan kutu ana çalışmadaki değeri silmez, 0 yazılmışsa 0 uygulanır; üç kutusundan biri boş bırakılan dağıtım oranı uygulanmaz, ana çalışmadaki oran kalır. Kişiler kalıcı satır kimliğiyle eşleşir: ad düzeltmesi yeni kişi sayılmaz; İK'dan eklenen bir kişiyle ana çalışmadaki bir kişinin adı birebir aynıysa özette “Aynı kişi / Ayrı kişi” sorulur (varsayılan Aynı kişi). Personel listesi yazdıkça büyür (sonda her zaman 10 boş satır); “＋ 10 satır ekle” ile satır eklenir."
    ],
    [
     "Yöntemler",
@@ -101,19 +101,23 @@
    ],
    [
     "Açığı kapatma yöntemi",
-    "Ders saati yöntemli görevlerde açık iki yoldan fiyatlanır. Yeni kadro: açık saat × uygulanan birim maliyet (yeni öğretmen alınır). Ek ders: açık saat × ek ders birim maliyeti (mevcut öğretmenlere ek ders verilir; daha ucuzdur). Ek ders birim maliyeti = zam sonrası net ek ders ücreti ÷ (1 − SGK işçi − (1 − SGK işçi) × gelir vergisi 2. dilim oranı − damga) × (1 + SGK işveren). Ek ders kapasitesi = o görevdeki öğretmenlerin haftalık normal ders saati sınırına kadar alabileceği ilave saat; açık bunu aşarsa hücre kırmızı olur ve Özet uyarır."
+    "Ders saati yöntemli görevlerde açık iki yoldan fiyatlanır. Yeni kadro: açık saat × uygulanan birim maliyet (yeni öğretmen alınır). Ek ders: açık saat × ek ders birim maliyeti (mevcut öğretmenlere ek ders verilir; daha ucuzdur). Ek ders maliyeti: açık saat, o görevin öğretmenlerine (yoksa derse giren eğitim personeline) çalışma oranına göre bölünür; her kişinin kendi bordrosunda (vergi dilimi, SGK tavanı) brüt ve SGK işveren payındaki artış toplanır. Kayıtlı çalışmada önceki kural seçiliyse ek ders birim maliyeti = zam sonrası net ek ders ücreti ÷ (1 − SGK işçi − (1 − SGK işçi) × gelir vergisi 2. dilim oranı − damga) × (1 + SGK işveren). Ek ders kapasitesi = o görevdeki öğretmenlerin haftalık normal ders saati sınırına kadar alabileceği ilave saat; açık bunu aşarsa hücre kırmızı olur ve Özet uyarır."
    ],
    [
     "Atölye / kulüp",
-    "Norm Kadro sayfasında okul geneli tek seçimdir; ders planında adı “Atölye” ya da “Kulüp” olan satırlara uygulanır. Atölye öğretmeni: saatler, tabloda seçilen okutan görevin norm kadrosuna girer. Mevcut öğretmenler, ek dersle: saatler norm kadroya girmez; yıllık gider = öğretmen saati × katsayı (1 saat kaç ek ders ücreti; boşsa 2) × ek ders saat ücreti × eğitim haftası. Öğretmen saati = haftalık ders saati × şube × grup. Grup, atölye / kulüp saatlerinin hepsine uygulanır: şubedeki öğrenci ÷ ortalama grup büyüklüğü, en yakın tam sayı (yarım yukarı), en az 1; kutu boşsa sınıf bölünmez. Örnek: 25 kişilik şube, grup 10 → 3 grup."
+    "Norm Kadro’da, ders planında adı “Atölye” ya da “Kulüp” olan satırların Anaokulu, İlkokul ve Ortaokul okutan kutusunda ayrı ayrı seçilir. Kutuda öğretmen seçiliyse saatler o görevin norm kadrosuna girer. “Mevcut öğretmenler (ek ders)” seçiliyse saatler norm kadroya girmez; yıllık gider = öğretmen saati × katsayı (1 saat kaç ek ders ücreti; boşsa 2) × ek ders saat ücreti × eğitim haftası. Öğretmen saati = haftalık ders saati × şube × grup. Grup, atölye / kulüp saatlerinin hepsine uygulanır: şubedeki öğrenci ÷ ortalama grup büyüklüğü, en yakın tam sayı (yarım yukarı), en az 1; kutu boşsa sınıf bölünmez. Örnek: 25 kişilik şube, grup 10 → 3 grup."
+   ],
+   [
+    "Dışarıdan gelen atölye / kulüp öğretmeni",
+    "Personel tablosuna bir satır yazılır: çalışma türü Ders Saat Ücretli, görev atölye / kulüp öğretmeni, saat “maaşa dahil ders saati” sütununa, okuttuğu kademe maliyet dağıtımına. Bu saat, okutan kutusunda ek ders seçili kademede gereken saatten düşülür; ek ders yalnız kalan saat için ödenir (30 saat gerekiyorsa ve 12 saat dışarıdan geliyorsa 18 saat). Bu görevdeki kadrolu öğretmenin maaşa dahil saati de düşülür. Kademede fazla kalan saat başka kademeye geçmez. Hangi görevin sayılacağını Norm Kadro’daki görev tablosunun “Atölye / kulüp” kutusu belirler; görev adında “atölye” ya da “kulüp” geçerse kutu kendiliğinden işaretlenir, işareti siz kaldırabilir ya da koyabilirsiniz. Kayıtlı çalışmada saatler kendiliğinden düşülmez: Norm Kadro’daki Atölye / kulüp kartında farkı görüp “Uygula” deyince başlar."
    ],
    [
     "Ders dışı görevler",
-    "Personel sayfasındaki listede görev adı ve 1 saatin kaç ek ders ücreti sayıldığı yazılır (ör. ELS çalışması 1, zümre çalışması 3). Tanımlı her görev için Personel tablosunun sonunda bir haftalık saat sütunu açılır; saatler kişinin satırına yazılır. Kişi sayısı, toplam saat ve yıllık gider listede kendiliğinden görünür. Ödenen net ücret = saat × katsayı × ek ders saat ücreti × eğitim haftası; kişinin bordrosuna eklenir, SGK tavanı ve gelir vergisi dilimi kişinin kendisininkidir. Kişinin net maaşı ya da çalışma türü boşsa görev gideri hesaplanamaz, listenin altında yazar. Görev saatleri 40 / 45 saatlik ders sınırına sayılmaz. Aynı görevi ek ders saati ya da diğer ek ödeme olarak ayrıca yazmayın."
+    "Personel sayfasındaki listede görev adı ve 1 saatin kaç ek ders ücreti sayıldığı yazılır (ör. ELS çalışması 1, zümre çalışması 3). Tanımlı her görev için Personel tablosunda, “Takviye ders saati”nin sağında bir haftalık saat sütunu açılır; saatler kişinin satırına yazılır. Kişi sayısı, toplam saat ve yıllık gider listede kendiliğinden görünür. Ödenen net ücret = saat × katsayı × ek ders saat ücreti × eğitim haftası; kişinin bordrosuna eklenir, SGK tavanı ve gelir vergisi dilimi kişinin kendisininkidir. Kişinin net maaşı ya da çalışma türü boşsa görev gideri hesaplanamaz, listenin altında yazar. Görev saatleri 40 / 45 saatlik ders sınırına sayılmaz. Aynı görevi ek ders saati ya da diğer ek ödeme olarak ayrıca yazmayın."
    ],
    [
     "Ek ders giderinin tutarı ve ayları",
-    "Atölye / kulüp ve ders dışı görev için Varsayımlar’daki ek ders saat ücreti (net) ve onun artış takvimi kullanılır. Eğitim haftası, Varsayımlar’daki aylık hafta katsayısı × ek ders takvimidir (olağan değerlerle yılda 36 hafta); Temmuz ve Ağustos’ta ek ders ödenmez. Atölye / kulüpte dersi kimin vereceği belli olmadığından net ücret gelir vergisinin 2. dilimiyle brüte çevrilir (SGK işçi payı ve damga dahil) ve SGK işveren payı eklenir; tutar 740.01 satırına ve nakit akışında ayrı satıra yazılır. Ders dışı görevin tutarı kişinin bordrosundadır (net ücret, SGK ve muhtasar). İkisi de personel giderine bir kez girer ve Sonuç’ta “Ek ders: atölye / kulüp ve ders dışı görev” satırında ayrıca görünür."
+    "Atölye / kulüp ve ders dışı görev için Varsayımlar’daki ek ders saat ücreti (net) ve onun artış takvimi kullanılır. Eğitim haftası, Varsayımlar’daki aylık hafta katsayısı × ek ders takvimidir (olağan değerlerle yılda 36 hafta); Temmuz ve Ağustos’ta ek ders ödenmez. Atölye / kulüpte ek ders yükü (öğretmen saati × katsayı) derse giren eğitim personeline çalışma oranına göre dağıtılmış varsayılır; gider her birinin kendi bordrosundan (vergi dilimi, SGK tavanı) hesaplanır. Kayıtlı çalışmada önceki kural seçiliyse ya da personel yoksa net ücret gelir vergisinin 2. dilimiyle brüte çevrilir ve SGK işveren payı eklenir. Kişi başına yük haftada 10 ek ders ücretini aşarsa Kontroller uyarır. Tutar 740.01 satırına ve nakit akışında ayrı satıra yazılır. Ders dışı görevin tutarı kişinin bordrosundadır (net ücret, SGK ve muhtasar). İkisi de personel giderine bir kez girer ve Sonuç’ta “Ek ders: atölye / kulüp ve ders dışı görev” satırında ayrıca görünür."
    ],
    [
     "SENARYOLAR"
@@ -278,7 +282,7 @@
    [
     "2",
     "Muvazzaf personel",
-    "Muvazzaf personel bölümü tamamen kaldırıldı (sadelik)."
+    "Muvazzaf personel için ayrı bölüm yoktur; bütün personel aynı listede yazılır."
    ],
    [
     "3",
@@ -363,7 +367,7 @@
    [
     "18",
     "Biçim",
-    "Çalışma tek dosyalık web uygulamasında yürütülür; sonuçlar yazdırılarak ya da CSV olarak alınır (Excel modeli 2026’da kaldırıldı)."
+    "Çalışma tek dosyalık web uygulamasında yürütülür; sonuçlar yazdırılarak ya da CSV olarak alınır."
    ],
    [
     "19",
@@ -388,7 +392,7 @@
    [
     "25",
     "Aylık nakit akışı",
-    "Bütçe yılı (Eylül–Ağustos) nakit akışı tablosu eklendi: KDV dahil; tedarikçi ödemeleri fatura ayında; peşin ödeme kayıttan 45 gün sonra, diğerleri kayıt ayından başlayarak 12 taksit; giderlerin aylara dağılımı Okulist Analiz programından. Varsayımlar: kayıt tarihi = dönemin orta tarihi; tahsil edilen satış KDV’si tahsilatla gelir, hesaplanan KDV fatura ayında (Eylül–Haziran eşit ya da Aylık Dağılım’daki 391 satırı); Diğer gelir / gider KDV’siz ve eşit; Eylül’de ödenen KDV için bu yılın Ağustos’u."
+    "Bütçe yılı (Eylül–Ağustos) nakit akışı tablosu KDV dahildir: tedarikçi ödemeleri fatura ayında; peşin ödeme kayıttan 45 gün sonra, diğerleri kayıt ayından başlayarak 12 taksit; giderlerin aylara dağılımı Okulist Analiz programından. Varsayımlar: kayıt tarihi = dönemin orta tarihi; tahsil edilen satış KDV’si tahsilatla gelir, hesaplanan KDV fatura ayında (Eylül–Haziran eşit ya da Aylık Dağılım’daki 391 satırı); Diğer gelir / gider KDV’siz ve eşit; Eylül’de ödenen KDV için bu yılın Ağustos’u."
    ],
    [
     "26",

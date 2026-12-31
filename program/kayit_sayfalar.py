@@ -4163,10 +4163,12 @@ def _parametreler(con):
                                 key=f"pr_dtavan|{donem}", help="Sözleşme Genel md. 1(b): yemek, kahvaltı ve servis dışındaki hizmet ücretleri için "
                                                               "[(Aralık Yİ-ÜFE + Aralık TÜFE) / 2]. Aşan kalem sözleşmeyi onaya gönderir.")
         st.markdown("**Sözleşme gelirinin muhasebeleşmesi**")
-        kipler = {"aylik": "Gelir aylara dağıtılır (380 → her ay 600 / 391) – kurumun kullandığı kip, yeni kurulumda varsayılan",
+        kipler = {"aylik": "Gelir aylara dağıtılır (380 → her ay 600 / 391) – yeni kurulumda varsayılan",
                   "kayit": "Yıllık gelir kayıt gününde yazılır"}
-        st.caption("Kurum, öğrenci gelirini **aylık** kaydetmektedir. Kayıtlı seçim kendiliğinden değiştirilmez.",
-                   help="Sözleşme borcu 380 Gelecek aylara ait gelirler hesabına, her ay o ayın payı 600 / 391'e aktarılır.")
+        _aylik_kip = ka.gelir_kipi(con) == "aylik"
+        st.caption("Şu an gelir **" + ("aylara dağıtılarak" if _aylik_kip else "yıllık olarak kayıt gününde") + "** kaydediliyor. Kayıtlı seçim kendiliğinden değiştirilmez.",
+                   help="Sözleşme borcu 380 Gelecek aylara ait gelirler hesabına, her ay o ayın payı 600 / 391'e aktarılır." if _aylik_kip else
+                   "Sözleşmenin yıllık geliri kayıt gününde 600 / 391'e yazılır.")
         _kip_engel = ka.kip_engeli(con)
         kip = st.radio("Gelir kipi", list(kipler), format_func=kipler.get, index=list(kipler).index(ka.gelir_kipi(con)), key="pr_kip", disabled=bool(_kip_engel),
                        help="Yıllık kipte sözleşme fişi 120 / 600 / 391 olarak kayıt gününde yazılır. Aylık kipte sözleşme fişi 120 / 380 olur; "
@@ -4555,7 +4557,7 @@ def _gunluk_yedek(con):
                         ok = False; st.error(f"Geri yüklenemedi: {vt.hata_metni(e)}")
                     if ok:
                         st.session_state["kayit_ileti"] = (f"Yedek geri yüklendi. Önceki veri saklandı: {r['onceki'].name}"
-                                                           + (f" ⚠️ {r['anonim_hata']}" if r.get("anonim_hata") else ""))
+                                                           + "".join(f" ⚠️ {r[a]}" for a in ("ad_notu", "anonim_hata") if r.get(a)))
                         yenile()
             except ValueError as e:
                 st.error(str(e))
@@ -4652,7 +4654,7 @@ def _disa_yedek_bolumu(con):
                     r = ys.disaridan_geri_yukle(con, K(), icerik, gs)
                     st.session_state["kayit_ileti"] = (f"Yedek geri yüklendi ({r['logo_sayisi']} logo, {r['belge_sayisi']} belge taraması dahil). "
                                                        f"Önceki veri saklandı: {r['onceki'].name}"
-                                                       + (f" ⚠️ {r['anonim_hata']}" if r.get("anonim_hata") else "")
+                                                       + "".join(f" ⚠️ {r[a]}" for a in ("ad_notu", "anonim_hata") if r.get(a))
                                                        + (f" ⚠️ {r['logo_uyarisi']}" if r.get("logo_uyarisi") else ""))
                     yenile()
             except (ks.Hata, ValueError, kv.Yetkisiz, sqlite3.Error) as e:

@@ -1743,7 +1743,8 @@ def _degisiklik_denetle(con, k, s, veri):
     if tarih_degisti:
         ozet.append(f"Kayıt tarihi: {_tr(s['tarih'])} → {_tr(veri['tarih'])}")
     if [(i.get("kalem_id"), float(i.get("oran") or 0)) for i in s["indirimler"]] != [(i.get("kalem_id"), float(i.get("oran") or 0)) for i in indirimler]:
-        ozet.append("İndirimler: " + (", ".join(f"{i.get('ad', '')} %{float(i.get('oran') or 0):g}" for i in indirimler) or "yok"))
+        yaz = lambda l: ", ".join(f"{i.get('ad', '')} %{float(i.get('oran') or 0):g}" for i in l) or "yok"
+        ozet.append(f"İndirimler: {yaz(s['indirimler'])} → {yaz(indirimler)}" + (f" – {sonuc['burs_notu'].rstrip('.')}" if sonuc.get("burs_notu") else ""))
     if float(veri.get("burs_oran") or 0) != float(s.get("burs_oran") or 0):
         ozet.append(f"Burs: %{float(s.get('burs_oran') or 0):g} → %{float(veri.get('burs_oran') or 0):g}")
     if s.get("burs_oran") and (veri.get("burs_kurali") == BURS_TOPLAM) != (s.get("burs_kurali") == BURS_TOPLAM):

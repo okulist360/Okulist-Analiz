@@ -1,4 +1,5 @@
 # Tüm hakları Dijital Eğitim'e aittir.
+import json
 import os
 import shutil
 import sqlite3
@@ -7,6 +8,7 @@ import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import birim_ad
 import guncelleme as gn
 import kayit_vt as kv
 import veritabani as vt
@@ -146,6 +148,21 @@ def _belgeleri_esitle(hedef):
 _YEDEK_KILIDI = threading.Lock()
 
 
+def izi_yaz(h):
+    if not Path(vt.DB_YOLU).exists():
+        return
+    try:
+        a = gn.salt_okunur_baglan(vt.DB_YOLU, timeout=15)
+        try:
+            iz = birim_ad.kayit_izi(a)
+        finally:
+            a.close()
+        h.execute("INSERT OR REPLACE INTO ayar (anahtar, deger) VALUES (?, ?)", [birim_ad.KAYIT_IZI, json.dumps(iz, ensure_ascii=False)])
+        h.commit()
+    except sqlite3.Error:
+        h.rollback()
+
+
 def yedek_al(con, yapan="program", zorla=False, bugun=None):
     with _YEDEK_KILIDI:
         return _yedek_al(con, yapan, zorla, bugun)
@@ -176,6 +193,7 @@ def _yedek_al(con, yapan="program", zorla=False, bugun=None):
         h = sqlite3.connect(gecici)
         try:
             con.backup(h)
+            izi_yaz(h)
             h.execute("PRAGMA journal_mode=DELETE")
             h.close()
             os.replace(gecici, hedef)
@@ -280,22 +298,29 @@ def _capalari_kirp(con):
 def geri_yukle(con, k, yol):
     kv.izin_iste(k, "yonetim_yaz")
     ozet = yedek_denetle(yol)
+    try:
+        birim_ad.yarim_denetle()
+    except sqlite3.Error:
+        pass
     if con.in_transaction:
         con.commit()
     onceki = vt.VERI_KLASORU / f"geri_yukleme_oncesi_{datetime.now():%Y%m%d_%H%M%S}.db"
     h = sqlite3.connect(onceki)
     con.backup(h)
+    izi_yaz(h)
     h.close()
     kaynak = gn.salt_okunur_baglan(yol)
     hedef = sqlite3.connect(kv.yol(), timeout=30)
     try:
         kaynak.backup(hedef)
+        birim_ad.denetim_iste(hedef, onceki, ozet["son_islem"])
     finally:
         hedef.close()
         kaynak.close()
     kv._HAZIR.clear()
     kv.baglan().close()
     kv._yukselt(con)
+    ad_notu = birim_ad.denetim_notu(con)
     anonim_hata = None
     try:
         import kayit_kvkk
@@ -307,4 +332,4 @@ def geri_yukle(con, k, yol):
     _capalari_kirp(con)
     kv.gunluk(con, k["ad"], "Yedekten geri yüklendi", Path(yol).name, None, f"önceki veri: {onceki.name}")
     con.commit()
-    return {"onceki": onceki, "anonim_hata": anonim_hata, **ozet}
+    return {"onceki": onceki, "anonim_hata": anonim_hata, "ad_notu": ad_notu, **ozet}

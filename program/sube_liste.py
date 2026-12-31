@@ -178,7 +178,7 @@ def cozumle(con, vkn, sube, tablo, satir_no=None):
                                                                           f"önce “{birim}” listesini geri alın"))
             continue
         if birim != sube and vt.kapali_ayin_faturalari(con, [u], sube):
-            acilmaz = vt.hic_kapatilmamis(min(vt.kapali_ayin_faturalari(con, [u], sube).values()))
+            acilmaz = vt.hic_kapatilmamis(min(vt.kapali_ayin_faturalari(con, [u], sube).values()), [birim, sube])
             sonuc["sorun"].append((satir_no[i], fno, firma or unvan, "faturanın ayı kapalı; şubesi değişmez" + ("" if acilmaz else " (önce Yönetici ayın kilidini açar)")))
             continue
         sonuc["yazilacak"].append((u, fno, unvan, birim, kaynak))

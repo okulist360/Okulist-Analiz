@@ -187,9 +187,14 @@ SON_KAPALI = []       # son faturalara_uygula'da, ayı kapalı olduğu için TL 
 
 def kapali_iletisi():
     """Son faturalara_uygula'da kapalı ay yüzünden atlanan faturalar için ileti ('' – yok)."""
-    return (f"{len(SON_KAPALI)} dövizli fatura kapalı ayda olduğu için TL karşılığı yazılmadı: {', '.join(SON_KAPALI)}. "
-            + ("Yazılması gerekiyorsa Yönetici ayın kilidini açar, sonra kurlar yeniden güncellenir." if len(SON_KAPALI) > len(SON_ACILMAZ) else
-               "Düzeltme gerekiyorsa ilk açık ayın tarihiyle düzeltme fişi yapılır.")) if SON_KAPALI else ""
+    if not SON_KAPALI:
+        return ""
+    acilir = [n for n in SON_KAPALI if n not in SON_ACILMAZ]
+    ac, fis = "Yazılması gerekiyorsa Yönetici ayın kilidini açar, sonra kurlar yeniden güncellenir.", "Düzeltme gerekiyorsa ilk açık ayın tarihiyle düzeltme fişi yapılır."
+    bas = f"{len(SON_KAPALI)} dövizli fatura kapalı ayda olduğu için TL karşılığı yazılmadı"
+    if acilir and SON_ACILMAZ:
+        return f"{bas}. {', '.join(acilir)}: {ac} {', '.join(SON_ACILMAZ)}: Ay hiç kapatılmadı ama sonraki Ağustos kapandığı için kapalı sayılır, kilidi açılmaz. {fis}"
+    return f"{bas}: {', '.join(SON_KAPALI)}. {ac if acilir else fis}"
 
 
 def faturalara_uygula(con):
@@ -211,7 +216,7 @@ def faturalara_uygula(con):
         # Dövizli faturada kur yazmıyorsa TCMB kuruyla TL karşılığı hesaplanır
         if para != "TRY" and fatura_kuru is None and uuid in kapali:
             SON_KAPALI.append(str(con.execute("SELECT fatura_no FROM faturalar WHERE uuid = ?", [uuid]).fetchone()[0]))
-            if vt.hic_kapatilmamis(kapali[uuid]):
+            if vt.hic_kapatilmamis(kapali[uuid], [r[0] for r in con.execute("SELECT birim FROM faturalar WHERE uuid = ?", [uuid])]):
                 SON_ACILMAZ.append(SON_KAPALI[-1])
         elif para != "TRY" and fatura_kuru is None:
             fatura_kuru = {"USD": usd, "EUR": eur}.get(para)

@@ -249,22 +249,19 @@ def kilitli_faturalar(con):
     except Exception:
         pass
     kapali = _kapali_birim_aylari(con)
+    import veritabani as vt_
+    bul = vt_._kapanis_bul(vt_._kapanis_oku()) if kapali else None          # kilidi elle açılmış ay, sonraki Ağustos kapalı olsa da açıktır
     ay_yazisi = lambda b, a: (ay_y if (b, a) in kapali or ay_y == AY_KILIDI_YALIN else AY_KILIDI_ACILMAZ).format(ay=f"{a[5:7]}.{a[:4]}")
-    son_agustos = {}
-    for b, a in kapali:
-        if a[5:7] == "08":
-            son_agustos[b] = max(a, son_agustos.get(b, ""))
     if kapali:
         for u, birim, ay in con.execute("SELECT f.uuid, f.birim, COALESCE(NULLIF(k.kayit_ay, ''), substr(f.tarih, 1, 7)) FROM faturalar f "
                                         "LEFT JOIN fatura_kayit k ON k.uuid = f.uuid"):
-            devir = son_agustos.get(birim, "")
-            if u not in sonuc and ay and ((birim, ay) in kapali or ay < devir):
-                sonuc[u] = (ay_yazisi(birim, ay), kapali.get((birim, ay)) or kapali[(birim, devir)])
-        import veritabani as vt_
+            z = bul(birim, ay) if u not in sonuc and ay else None
+            if z:
+                sonuc[u] = (ay_yazisi(birim, ay), z[0])
         birimler = dict(con.execute("SELECT uuid, birim FROM faturalar"))
         for u, ay in vt_.butce_ayi_kapali(con).items():          # fişi sonraki aya alınmış, bütçede kendi ayında sayılan fatura (V.1.2)
             if u not in sonuc:
-                sonuc[u] = (ay_yazisi(birimler[u], ay), kapali.get((birimler[u], ay)) or kapali.get((birimler[u], son_agustos.get(birimler[u], ""))) or "")
+                sonuc[u] = (ay_yazisi(birimler[u], ay), (bul(birimler[u], ay) or ("",))[0])
     return sonuc
 
 

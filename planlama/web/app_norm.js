@@ -1,5 +1,5 @@
 // ================================================================ Norm Kadro: İngilizce iki ayrı satır
-// karar 11.12.2026 – seçimi “İki ayrı satır”: “İngilizce – Türk öğretmen” ve “İngilizce – Native
+// “İngilizce – Türk öğretmen” ve “İngilizce – Native
 // öğretmen” ayrı girilir, altında salt okunur “İngilizce toplam (bilgi)”. VERİ YAPISI DEĞİŞMEZ: ders planındaki İngilizce saati (yeşil hücre
 // S.norm.plan.duz[j][6], gri hücre S.norm.plan.ozel[j][6]) toplamdır, Native S.norm.native.saat[j]; Türk öğretmen = toplam − Native. Böylece
 // hesap motoru, ders planı sınırları (Anasınıfı–4 plan seçimi, 5. sınıf aralığı, 40 saat) ve kayıtlı çalışmalar birebir aynı kalır.
@@ -72,28 +72,31 @@ document.addEventListener('focusout', (e) => {
 });
 
 // ================================================================ Norm Kadro: dışarı al / içeri al (eğitim birimiyle çalışma)
-// Norm kadroyu eğitim birimiyle dosya üzerinden paylaşma (karar 11.12.2026): dışarı al / içeri al – seçimi
-// “Planlama dosyası”. Dosya (JSON) yalnız: ders planı (S.norm.plan), okutan atamaları ve yedek satırlar (S.norm.cizelge), İngilizce Native
+// Norm kadroyu eğitim birimiyle dosya üzerinden paylaşma: dışarı al / içeri al.
+// Dosya (JSON) yalnız: ders planı (S.norm.plan), okutan atamaları ve yedek satırlar (S.norm.cizelge), İngilizce Native
 // saatleri (S.norm.native), görev tanımları (ad, grup, yöntem, ölçüt, dağıtım, ücret kalemi, kapatma) ve hesap için öğrenci / şube sayıları
 // (bilgi). PERSONEL ADI, ÜCRET, BİRİM MALİYET YOK. Eğitim birimi dosyayı boş bir planlama dosyasında içeri alır (“norm kadro çalışması”),
 // aynı ekranlarda çalışır ve dışarı alıp geri gönderir. Ana çalışmaya alınınca yalnız bu norm alanları değişir (öğrenci, personel, ücret
 // değişmez; birim maliyet görev adıyla korunur); önce “ne değişecek” özeti + onay, sonra “Geri al”. Bozuk dosya hiçbir şeyi yazmaz.
-const NK_TUR = 'norm_kadro_calismasi', NK_SURUM = 2;       // 2: Anasınıfı yaş grupları (yalnız ayrım açıkken yazılır; kapalıyken dosya sürüm 1'dir)
-const NK_GOREV_ALAN = ['ad', 'grup', 'yontem', 'olcut', 'dagitim', 'kalem', 'kapatma'];
+const NK_TUR = 'norm_kadro_calismasi', NK_SURUM = 3;       // 2: Anasınıfı yaş grupları (yalnız ayrım açıkken); 3: atölye / kulüp ek ders kutusu ya da addan bulunamayan görev işareti (yalnız doluysa); yoksa 1
+const NK_GOREV_ALAN = ['ad', 'grup', 'yontem', 'olcut', 'dagitim', 'kalem', 'kapatma'], NK_EK = ['ek1', 'ek2', 'ek3'];      // ek1–3: o kademede atölye / kulüp dersi ek dersle okutulur
 const NK_OKUTAN = ['okutan1', 'okutan2', 'okutan3', 'okutan3E'];
 let NORM_GERI = null;
 const nkCalisma = () => (S && S.ui && S.ui.normCalisma && typeof S.ui.normCalisma === 'object' ? S.ui.normCalisma : null);
 const nkOkul = () => (nkCalisma() ? nkCalisma().okul : S.meta.okul) || '';
+// önceki sayfaların bilmediği seçim var mı: ek ders kutusu ya da addan bulunamayan (elle konmuş / elle kaldırılmış) görev işareti
+const nkYeniSecim = () => S.norm.cizelge.some((c, i) => [1, 2, 3].some((k) => ekKutusu(c, i, k))) || S.norm.gorevler.some((g) => !E.blank(g.ad) && (g.atolye === 0 || (g.atolye === 1 && !E.atolyeGorevAdi(g.ad))));
 function normDisariVeri() {
+  const y3 = nkYeniSecim();      // yoksa dosya önceki sayfaların okuduğu biçimdedir
   return {
-    tur: NK_TUR, surum: yasAcik() ? 2 : 1, okul: nkOkul(), butceYili: E.N(S.meta.butceYili), tarih: new Date().toISOString(),
+    tur: NK_TUR, surum: y3 ? 3 : yasAcik() ? 2 : 1, okul: nkOkul(), butceYili: E.N(S.meta.butceYili), tarih: new Date().toISOString(),
     aciklama: 'Kayıt Ücreti Planlama – norm kadro çalışması: ders planı, okutan atamaları ve görev tanımları. Personel adı, ücret ve birim maliyet içermez.',
     plan: clone(S.norm.plan),
-    cizelge: S.norm.cizelge.map((c) => ({ ders: c.ders === undefined ? null : c.ders, okutan1: c.okutan1 || null, okutan2: c.okutan2 || null, okutan3: c.okutan3 || null, okutan3E: c.okutan3E || null, saat: (c.saat || []).slice(0, 9) })),
+    cizelge: S.norm.cizelge.map((c, i) => ({ ders: c.ders === undefined ? null : c.ders, okutan1: c.okutan1 || null, okutan2: c.okutan2 || null, okutan3: c.okutan3 || null, okutan3E: c.okutan3E || null, ...(y3 ? { ek1: ekKutusu(c, i, 1) ? 1 : 0, ek2: ekKutusu(c, i, 2) ? 1 : 0, ek3: ekKutusu(c, i, 3) ? 1 : 0 } : {}), saat: (c.saat || []).slice(0, 9) })),
     native: { okutan1: S.norm.native.okutan1 || null, okutan2: S.norm.native.okutan2 || null, okutan3: S.norm.native.okutan3 || null, okutan3E: S.norm.native.okutan3E || null, saat: S.norm.native.saat.slice(0, 9) },
-    gorevler: S.norm.gorevler.map((g) => { const x = {}; NK_GOREV_ALAN.forEach((k) => { x[k] = g[k] === undefined ? null : g[k]; }); return x; }),
+    gorevler: S.norm.gorevler.map((g) => { const x = {}; NK_GOREV_ALAN.forEach((k) => { x[k] = g[k] === undefined ? null : g[k]; }); if (y3) x.atolye = E.atolyeGorevi(g) ? 1 : 0; return x; }),
     cinsiyetAyri: E.N(S.params.cinsiyetAyri) === 1 ? 1 : 0,
-    atolyeOkutan: S.params.atolyeOkutan, kulupGrup: E.blank(S.params.kulupGrup) ? null : E.N(S.params.kulupGrup),
+    ...(y3 ? {} : { atolyeOkutan: 'ogretmen' }), kulupGrup: E.blank(S.params.kulupGrup) ? null : E.N(S.params.kulupGrup),
     ogr: S.ogr.map((o, j) => ({ ad: o.ad, kademe: o.kademe, ogrenci: R.og[j].R, sube: R.og[j].sube, kiz: E.blank(o.kiz) ? null : E.N(o.kiz), kizSube: E.blank(o.kizSube) ? null : E.N(o.kizSube) })),
     ...yasDosyaVeri(),
   };
@@ -126,10 +129,12 @@ function normDosyaDenetle(o) {
   if (!Array.isArray(o.cizelge) || o.cizelge.length < NC || o.cizelge.length > 60) H('Okutan atamaları okunamadı.');
   o.cizelge.forEach((c) => {
     if (!duzNesne(c) || !NK_OKUTAN.every((k) => c[k] === undefined || metinMi(c[k])) || !metinMi(c.ders === undefined ? null : c.ders)) H('Okutan atamalarında geçersiz bilgi var.');
+    if (!NK_EK.every((k) => c[k] === undefined || c[k] === 0 || c[k] === 1)) H('Atölye / kulüp ek ders seçimi okunamadı.');
     if (c.saat !== undefined && (!Array.isArray(c.saat) || c.saat.length > 9 || !c.saat.every((v) => v === null || (sayiMi(v) && v >= 0 && v <= 40)))) H('Ders saatlerinde geçersiz bilgi var.');
   });
   if (o.atolyeOkutan !== undefined && ['ogretmen', 'ekders'].indexOf(o.atolyeOkutan) < 0) H('Atölye / kulüp saatlerini kimin okutacağı okunamadı.');
   if (o.kulupGrup !== undefined && o.kulupGrup !== null && !(sayiMi(o.kulupGrup) && o.kulupGrup >= 1 && o.kulupGrup <= 60)) H('Atölye / kulüp grup büyüklüğü okunamadı.');
+  if (sayiMi(o.kulupGrup) && o.kulupGrup !== Math.round(o.kulupGrup)) H('Atölye / kulüp grup büyüklüğü tam sayı olmalı.');
   yasDosyaDenetle(o.yas, H);
   const n = o.native;
   if (!duzNesne(n) || !Array.isArray(n.saat) || n.saat.length !== 9 || !n.saat.every((v) => v === null || (sayiMi(v) && v >= 0 && v <= 40)) || !NK_OKUTAN.every((k) => n[k] === undefined || metinMi(n[k]))) H('İngilizce Native saatleri okunamadı.');
@@ -140,6 +145,7 @@ function normDosyaDenetle(o) {
     if (!duzNesne(g) || !metinMi(g.ad === undefined ? null : g.ad)) H(`${yer}: görev adı okunamadı.`);
     const sec = (k, l) => { if (g[k] !== undefined && g[k] !== null && l.indexOf(g[k]) < 0) H(`${yer}: “${String(g[k])}” tanınmadı.`); };
     sec('grup', GR); sec('yontem', YO); sec('dagitim', DG); sec('kalem', KL); sec('kapatma', KP);
+    if (!(g.atolye === undefined || g.atolye === 0 || g.atolye === 1)) H(`${yer}: atölye / kulüp işareti okunamadı.`);
     if (!(g.olcut === undefined || g.olcut === null || (sayiMi(g.olcut) && g.olcut >= 0 && g.olcut <= 100000))) H(`${yer}: ölçüt geçersiz.`);
   });
   if (!Array.isArray(o.ogr) || o.ogr.length !== 9 || !o.ogr.every((x) => duzNesne(x) && sayiMi(x.ogrenci) && x.ogrenci >= 0 && sayiMi(x.sube) && x.sube >= 0)) H('Öğrenci ve şube sayıları okunamadı.');
@@ -147,21 +153,27 @@ function normDosyaDenetle(o) {
 }
 // dosyanın norm alanlarını s'ye yazar (s bir kopyadır)
 function normDosyaYaz(s, o) {
-  const NC = PLAN_LIB_DATA.courses.length, birim = {};
+  const NC = PLAN_LIB_DATA.courses.length, birim = {}, isaret = {};
+  s.norm.gorevler.forEach((g) => { if (g && !E.blank(g.ad) && (g.atolye === 0 || g.atolye === 1) && isaret[g.ad] !== 1) isaret[g.ad] = g.atolye; });      // aynı adlı satırlar tek görevdir: biri işaretliyse işaretli
   s.norm.gorevler.forEach((g) => { if (!E.blank(g.ad) && birim[g.ad] === undefined) birim[g.ad] = g.birim === undefined ? null : g.birim; });
   s.norm.plan = { secim: o.plan.secim.slice(), okul: o.plan.okul.slice(), duz: clone(o.plan.duz || []), ozel: clone(o.plan.ozel || []) };
   const bos = () => ({ ad: null, grup: null, yontem: null, olcut: null, dagitim: null, kalem: null, birim: null, kapatma: null });
-  const g = o.gorevler.map((x) => { const y = bos(); NK_GOREV_ALAN.forEach((k) => { if (x[k] !== undefined) y[k] = x[k]; }); y.birim = (!E.blank(y.ad) && birim[y.ad] !== undefined) ? birim[y.ad] : null; return y; });
+  const g = o.gorevler.map((x) => { const y = bos(); NK_GOREV_ALAN.forEach((k) => { if (x[k] !== undefined) y[k] = x[k]; }); y.birim = (!E.blank(y.ad) && birim[y.ad] !== undefined) ? birim[y.ad] : null;
+    if (!E.blank(y.ad)) { const v = x.atolye === undefined ? isaret[y.ad] : x.atolye; if (v === 1 || (v === 0 && E.atolyeGorevAdi(y.ad))) y.atolye = v; }      // dosyada işaret yoksa aynı adlı görevin işareti kalır, o da yoksa adından konur
+    return y; });
   while (g.length < s.norm.gorevler.length) g.push(bos());
   s.norm.gorevler = g;
   s.norm.cizelge = o.cizelge.map((c, i) => {
     const e = s.norm.cizelge[i] || { ders: null, saat: [0, 0, 0, 0, 0, 0, 0, 0, 0] }, y = clone(e);
     NK_OKUTAN.forEach((k) => { y[k] = c[k] === undefined ? null : c[k]; });
+    NK_EK.forEach((k) => { if (c[k] === 1) y[k] = 1; else if (c[k] === 0 || o.atolyeOkutan === 'ogretmen') delete y[k]; });
     if (i >= NC) { y.ders = c.ders === undefined ? null : c.ders; y.saat = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => (Array.isArray(c.saat) && c.saat[j] !== undefined ? c.saat[j] : null)); }
     return y;
   });
   s.norm.native = { okutan1: o.native.okutan1 || null, okutan2: o.native.okutan2 || null, okutan3: o.native.okutan3 || null, okutan3E: o.native.okutan3E || null, saat: o.native.saat.map((v) => (v === null ? 0 : v)), ikiSatir: 1 };
-  ['atolyeOkutan', 'kulupGrup'].forEach((k) => { if (o[k] !== undefined) s.params[k] = o[k]; });      // önceki dosyada bu alanlar yoktur: seçim olduğu gibi kalır
+  if (o.kulupGrup !== undefined) s.params.kulupGrup = o.kulupGrup;      // alanı olmayan dosyada seçim olduğu gibi kalır
+  if (o.atolyeOkutan === 'ekders') s.params.atolyeOkutan = 'ekders';      // önceki dosyanın okul geneli seçimi kutulara çevrilir
+  atolyeKutulari(s);
   yasDosyaYaz(s, o);
   return s;
 }
@@ -180,6 +192,13 @@ function normCalismaKur(o) {
   s.ui.normCalisma = { okul: o.okul || '', butceYili: o.butceYili, tarih: String(o.tarih || '').slice(0, 30) };
   return s;
 }
+// atölye / kulüp ek ders gideri değişiyorsa saat, tutar ve toplam gider (norm kadro dosyasının özeti ve İK kartı aynı hesabı yazar); değişmiyorsa null
+function ekGider(r0, r1) {
+  const a = r0.ekDers, b = r1.ekDers, n = (v) => F(v, 'num'), saat = Math.abs(a.saat - b.saat) >= 0.005;
+  if (!saat && Math.abs(a.atolye - b.atolye) < 0.5) return null;
+  return { yaz: `atölye / kulüp ${saat ? `${n(a.saat)} → ${n(b.saat)} saat, ` : ''}${F(a.atolye, 'int')} → ${F(b.atolye, 'int')} TL`, g0: r0.ozet.topGider, g1: r1.ozet.topGider };
+}
+const ekGiderFark = (r0, r1) => { const e = ekGider(r0, r1); return e ? `Ek ders gideri: ${e.yaz}; toplam gider ${F(e.g0, 'int')} → ${F(e.g1, 'int')} TL.` : ''; };
 // iki durumun norm farkı (onay metni ve “Geri al” notu)
 function normFarkOzeti(s0, r0, s1, r1) {
   const NC = PLAN_LIB_DATA.courses.length, ad = (j) => (s0.ogr[j] ? s0.ogr[j].ad : j + '. sınıf'), sat = [], kisa = (l, n) => l.slice(0, n).join('; ') + (l.length > n ? ` (+${l.length - n})` : '');
@@ -191,7 +210,11 @@ function normFarkOzeti(s0, r0, s1, r1) {
   const nt = []; for (let j = 0; j < 9; j++) if (E.N(s0.norm.native.saat[j]) !== E.N(s1.norm.native.saat[j])) nt.push(`${ad(j)} ${sa(E.N(s0.norm.native.saat[j]))} → ${sa(E.N(s1.norm.native.saat[j]))}`);
   if (nt.length) sat.push(`• İngilizce – Native öğretmen saati: ${kisa(nt, 6)}`);
   sat.push(...yasFarkOzeti(s0, r0, s1, r1));
-  if (s0.params.atolyeOkutan !== s1.params.atolyeOkutan) sat.push(`• Atölye / kulüp: ${s1.params.atolyeOkutan === 'ekders' ? 'mevcut öğretmenler, ek dersle' : 'atölye öğretmeni'}`);
+  const ek = []; for (let i = 0; i < Math.max(s0.norm.cizelge.length, s1.norm.cizelge.length); i++) {
+    const a = s0.norm.cizelge[i] || {}, b = s1.norm.cizelge[i] || {}, d = [1, 2, 3].filter((k) => ekKutusu(a, i, k) !== ekKutusu(b, i, k));
+    [true, false].forEach((v) => { const l = d.filter((k) => ekKutusu(b, i, k) === v).map((k) => ['Anaokulu', 'İlkokul', 'Ortaokul'][k - 1]); if (l.length) ek.push(`${dersAdi(v ? b : a, i)} (${l.join(', ')}) → ${v ? 'mevcut öğretmenler (ek ders)' : 'öğretmen'}`); });
+  }
+  if (ek.length) sat.push(`• Atölye / kulüp dersini okutan: ${kisa(ek, 6)}`);
   if ((s0.params.kulupGrup || null) !== (s1.params.kulupGrup || null)) sat.push(`• Atölye / kulüpte grup büyüklüğü: ${s0.params.kulupGrup || 'boş'} → ${s1.params.kulupGrup || 'boş'}`);
   let ok = 0; const czN = Math.max(s0.norm.cizelge.length, s1.norm.cizelge.length);
   for (let i = 0; i < czN; i++) NK_OKUTAN.forEach((k) => { if (((s0.norm.cizelge[i] || {})[k] || null) !== ((s1.norm.cizelge[i] || {})[k] || null)) ok++; });
@@ -205,12 +228,20 @@ function normFarkOzeti(s0, r0, s1, r1) {
   const degisen = g1.filter((g) => { const e = g0.find((x) => x.ad === g.ad); return e && NK_GOREV_ALAN.some((k) => (e[k] === undefined ? null : e[k]) !== (g[k] === undefined ? null : g[k])); }).map((g) => g.ad);
   if (eklenen.length) sat.push(`• Yeni görev: ${kisa(eklenen, 6)}`);
   if (cikan.length) sat.push(`• Kaldırılan görev: ${kisa(cikan, 6)}`);
+  const adsiz = (s) => JSON.stringify(s.norm.gorevler.filter((g) => E.blank(g.ad)).map((g) => NK_GOREV_ALAN.map((k) => (g[k] === undefined ? null : g[k]))).filter((x) => !x.every(E.blank)));
+  if (adsiz(s0) !== adsiz(s1)) sat.push('• Adı boş görev satırlarındaki bilgiler değişir');
+  // “Atölye / kulüp” kutusu: iki tarafta da etkin olan işaretle karşılaştırılır; yeni görevde işaretliyse yazılır. Aynı adlı satırlar tek görevdir (biri işaretliyse işaretli)
+  const isaretli = (l, ad) => l.some((x) => x.ad === ad && E.atolyeGorevi(x)), im = [...new Set(adlar1)].map((ad) => { const a = isaretli(g0, ad), b = isaretli(g1, ad); return a === b ? null : `${ad} – ${b ? 'işaretlenir' : 'kaldırılır'}`; }).filter(Boolean);
+  if (im.length) sat.push(`• Atölye / kulüp işareti: ${im.join('; ')}`);
   if (degisen.length) sat.push(`• Tanımı değişen görev (grup, yöntem, ölçüt, dağıtım, kalem ya da kapatma): ${kisa(degisen, 6)}`);
   const sira = (l) => JSON.stringify(l);
   if (!eklenen.length && !cikan.length && !degisen.length && sira(adlar0) !== sira(adlar1)) sat.push('• Görev tablosunun satır sırası değişir');
   const kul = [...new Set(s1.personel.filter((p) => !E.blank(p.ad) && !E.blank(p.gorev) && adlar1.indexOf(p.gorev) < 0).map((p) => p.gorev))];
   const sonuc = `Norm kişi ${F(r0.norm.top.H, 'd2')} → ${F(r1.norm.top.H, 'd2')}; açık maliyeti ${F(r0.norm.top.P, 'int')} → ${F(r1.norm.top.P, 'int')} TL.`;
-  return { sat, kul, sonuc, bos: !sat.length };
+  const bos = !sat.length, duz = (p) => JSON.stringify([p.secim, p.okul, [p.duz, p.ozel].map((l) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => { const d = (l || [])[j] || {}; return Object.keys(d).filter((k) => !E.blank(d[k])).sort().map((k) => [k, d[k]]); }))]);
+  if (!bos && !pl.length && duz(s0.norm.plan) !== duz(s1.norm.plan)) sat.push('• Ders planı: seçili planda kullanılmayan kayıtlı saatler de dosyadakiyle değişir (bugünkü saatler aynı)');
+  const g = ekGiderFark(r0, r1);
+  return { sat, kul, sonuc: sonuc + (g ? ' ' + g : ''), bos };
 }
 function normIceAl(o) {         // o: dosyadan okunan nesne. Dönüş: yapılan iş ('calisma' / 'ana') ya da null
   try { normDosyaDenetle(o); } catch (x) { alert('Norm kadro dosyası alınamadı: ' + x.message + '\n\nAçık çalışmanız değişmedi.'); return null; }
@@ -278,7 +309,7 @@ document.addEventListener('change', (e) => {
   const f = el.files && el.files[0]; if (!f) return;
   const r = new FileReader(); r.onload = () => normIceAlMetin(String(r.result)); r.readAsText(f);
 });
-// ================================================================ Müdür yardımcıları için düzenleme dosyası (17.12.2026, onay)
+// ================================================================ Müdür yardımcıları için düzenleme dosyası
 // “Paylaşım dosyası” (salt okunur) yerine: bugünkü “dışarı al” verisi (normDisariVeri – personel adı, ücret, birim maliyet YOK) şablonla birlikte
 // TEK HTML'e gömülür (<script type="application/json" id="norm-kadro-verisi">). Dosya çift tıklanınca doğrudan norm kadro çalışması kipinde açılır
 // (içeri alma adımı yok); yalnız Norm Kadro (ve Yardım) sayfası görünür. “Değişiklikleri kaydet” dışarı al biçiminde dosya verir; ana çalışmada
@@ -334,8 +365,8 @@ RENDER.ogrenci = function () {
   if (!c && m) m.remove();
 };
 
-// ================================================================ Açıklamalar: kısa özet + açılır “Ayrıntılar” (karar 11.12.2026
-// seçimi “Kısa özet + açılır ayrıntı”). Yazdırırken kapalı ayrıntılar açık basılır, sonra eski hâline döner.
+// ================================================================ Açıklamalar: kısa özet + açılır “Ayrıntılar”
+// Yazdırırken kapalı ayrıntılar açık basılır, sonra eski hâline döner.
 // Yazdır düğmeleri ve tarayıcının kendi yazdırması (Ctrl+P) aynı çıktıyı verir (V.1.2): Ctrl+P'de sınıf, açık sayfanın düğmesinden bulunur
 const YAZDIR_SINIF = { veli: 'print-lp', ozet: 'print-oz', pano: 'print-pano', yonetim: 'print-yon', fiyat: 'print-ul' };
 let YAZDIR_KENDI = false;
@@ -345,7 +376,7 @@ window.addEventListener('afterprint', () => { if (YAZDIR_KENDI) { YAZDIR_KENDI =
 window.addEventListener('beforeprint', () => { $$('details.ayr').forEach((d) => { if (!d.open) { d.open = true; d.dataset.yazdir = '1'; } }); });
 window.addEventListener('afterprint', () => { $$('details.ayr[data-yazdir]').forEach((d) => { d.open = false; d.removeAttribute('data-yazdir'); }); });
 
-// ================================================================ İK için personel düzenleme dosyası (17.12.2026, onay)
+// ================================================================ İK için personel düzenleme dosyası
 // Norm kadro düzenleme dosyasının düzeni: şablon + gömülü veri, TEK HTML, doğrudan “personel çalışması” kipinde açılır; yalnız Personel (ve Yardım)
 // sayfası görünür. Fark: kişisel veri içerdiği için PAROLAYLA ŞİFRELİ – Web Crypto, PBKDF2-SHA256 (IK_TUR tur) + AES-GCM 256, rastgele tuz ve iv.
 // Dosyanın kaynağında yalnız kurum adı, bütçe yılı, tarih ve şifreli kap durur; kişi adı / tutar düz metin olarak YOK. Parola hiçbir yere yazılmaz
@@ -357,6 +388,63 @@ const IK_GOMULU_ID = 'ik-personel-verisi', IK_SAYFALAR = ['personel', 'yardim'],
 const IK_DOSYA_TUR = 'okulist-ik-personel', IK_AKTARIM_TUR = 'okulist-ik-aktarim';
 const IK_DERS = ['maasaDahil', 'ekDers', 'nobet', 'takviyeSaat'];            // ders saati alanları (çakışma denetimi)
 const IK_DERS_AD = { maasaDahil: 'maaşa dahil ders', ekDers: 'ek ders', nobet: 'nöbet', takviyeSaat: 'takviye' };
+const IK_ALAN_AD = { ad: 'ad soyad', sinif: 'personel sınıfı', gorev: 'görev / branş', tur: 'çalışma türü', dagitim: 'maliyet dağıtımı', pay: 'dağıtım oranları', mevcutNet: 'mevcut net maaş', ucretliSaat: 'ders saati net ücreti', yeniNetOverride: 'yeni net (elle)',
+  sonrakiNetOverride: 'bir sonraki net (elle)', ozelEkDers: 'özel ek ders ücreti', digerEk: 'diğer ek ödeme', basAy: 'başlama ayı', calismaOran: 'çalışma oranı', emekli: 'emekli', zamAyiOverride: 'zam ayı', zamSayisiOverride: 'zam sayısı', kira: 'kira', kiraAy: 'kira artış ayı', kiraBrut: 'kira brüte dahil mi',
+  odenek: 'hazırlık ödeneği', odenekTutar: 'hazırlık ödeneği tutarı', odenekOran: 'hazırlık ödeneği oranı', bransSaat: 'branş ders saati' };
+const ikDeger = (v) => (Array.isArray(v) ? v.map(ikDeger).join(' / ') : E.blank(v) ? 'boş' : typeof v === 'number' ? v.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : String(v));
+// Kartın yazısı. Fark ham değerle aranır (ikFarkli – uygulama yolunun karşılaştırması); yazı yalnız gösterir: oran yüzde, tutar kuruşluysa iki ondalık,
+// iki değer yuvarlanınca aynı görünüyorsa farkı gösterecek kadar ondalık. Alanın iç adı karta yazılmaz.
+const IK_KART_AD = { netOnay: 'net onayı' };
+const IK_PARA = ['mevcutNet', 'ucretliSaat', 'yeniNetOverride', 'sonrakiNetOverride', 'ozelEkDers', 'digerEk', 'kira', 'odenekTutar', 'netOnay'], IK_YUZDE = ['calismaOran', 'odenekOran'];
+const ikAlanAd = (k) => IK_ALAN_AD[k] || IK_DERS_AD[k] || IK_KART_AD[k] || (k.indexOf('gorevSaat.') === 0 ? (S.params.gorevDisi.find((g) => 'gorevSaat.' + g.id === k) || {}).ad || 'ders dışı görev' : 'diğer bilgi');
+const ikHam = (x) => (E.blank(x) ? 'null' : JSON.stringify(x)), ikFarkli = (a, b) => ikHam(a) !== ikHam(b);
+const ikSayi = (v, k) => (IK_YUZDE.includes(k) ? Number((v * 100).toPrecision(15)) : v);
+function ikYaz(v, k, d) {
+  if (Array.isArray(v)) return v.map((x) => ikYaz(x, k, d)).join(' / ');
+  if (E.blank(v) || typeof v !== 'number') return ikDeger(v);
+  const x = ikSayi(v, k), ond = d || 2;
+  return (k === 'pay' || IK_YUZDE.includes(k) ? '%' : '') + x.toLocaleString('tr-TR', { minimumFractionDigits: IK_PARA.includes(k) && !Number.isInteger(x) ? 2 : 0, maximumFractionDigits: ond });
+}
+function ikCift(a, b, k) {         // [eski, sonraki]: ham değerler farklıysa iki yazı da farklıdır
+  if (Array.isArray(a) && Array.isArray(b)) { const c = a.map((x, i) => ikCift(x, b[i], k)); return [0, 1].map((j) => c.map((x) => x[j]).join(' / ')); }
+  if (!ikFarkli(a, b)) return [ikYaz(a, k), ikYaz(b, k)];
+  let d = 2;
+  if (typeof a === 'number' && typeof b === 'number') { const x = ikSayi(a, k), y = ikSayi(b, k); while (d < 15 && x.toFixed(d) === y.toFixed(d)) d++; }
+  const e = ikYaz(a, k, d), y = ikYaz(b, k, d);
+  return ikBosluksuz(e) === ikBosluksuz(y) ? [e, y + (typeof a === 'string' && typeof b === 'string' ? ' (boşluk farkı)' : ' (yazım farkı)')] : [e, y];
+}
+const ikBosluksuz = (s) => String(s).replace(/\s+/g, ' ').trim();
+// Alınınca Fiyatlar sayfasında değişecek ücretler. Aday çalışma, sayfanın kullandığı hesapla (recalc: alt sınır, elle yazılan fiyat, “—” gizlemesi)
+// bir an için hesaplanır; canlı çalışma ve hesap geri konur. Karşılaştırılan, sayfada okunan yazıdır.
+function ikEkranHesap(n) {
+  const s0 = S, r0 = R, ek = [];
+  try {
+    S = clone(n);
+    Object.keys(SINIR).forEach((p) => { if (p.indexOf('personel.0.') === 0) for (let i = s0.personel.length; i < S.personel.length; i++) { const y = `personel.${i}.${p.slice(11)}`; if (!SINIR[y]) { SINIR[y] = SINIR[p]; ek.push(y); } } });      // sona eklenen satırların kutu sınırları
+    recalc(); return R;
+  } finally { S = s0; R = r0; ek.forEach((y) => { delete SINIR[y]; }); }
+}
+const IK_FIYAT_AD = ['Eğitim', 'Etüt', 'Takviye ders', 'Yemek', 'Kitap-kırtasiye (ilan)', 'Kitap uygulama fiyatı'];
+function ikFiyatEkran(r) {      // sınıf başına Fiyatlar tablosundaki yazılar: [toplam, altı kalem]; kutusuna fiyat yazılmış kalem değişmez (null)
+  const y = (v) => (v > 0 ? F(v, 'int') : '—');
+  return r.motor.map((o, i) => [F(o.R + o.Y + o.AO, 'int')].concat([o.R, o.E > 0 || o.U > 0 ? o.Y : 0, o.AG, o.AO, o.AW, r.fiyatKurali !== 'kademe' ? o.AWu : 0].map((v, j) => (E.blank(j < 5 ? (S.ucret.karar[i] || [])[j] : (S.ucret.kitapUyg || [])[i]) ? y(v) : null))));
+}
+function ikFiyatFark(r1) {
+  const a = ikFiyatEkran(R), b = ikFiyatEkran(r1), l = [];
+  a.forEach((x, i) => x.forEach((e, k) => {
+    const y = b[i][k]; if (e === y) return;
+    const ad = k ? IK_FIYAT_AD[k - 1] : 'Eğitim + Etüt + Yemek', m = y === '—' ? `${e} TL → —` : `${e} → ${y} TL`, alt = [1, 2, 4].includes(k) && x[0] !== b[i][0];          // toplamı yazılan sınıfta kalemler açılır listede
+    const v = l.find((z) => z[0] === ad && z[1] === m && z[3] === alt); if (v) v[2].push(R.motor[i].A); else l.push([ad, m, [R.motor[i].A], alt]);
+  }));
+  return l;
+}
+function ikFiyatHtml(l) {
+  const yaz = (d) => [...new Set(d.map((x) => x[0]))].map((ad) => `<li><b>${esc(ad)}:</b> ${d.filter((x) => x[0] === ad).map((x) => `<b>${esc(x[1])}</b> (${esc(x[2].length === R.motor.length ? 'bütün sınıflar' : x[2].join(', '))})`).join('; ')}</li>`).join(''), alt = l.filter((x) => x[3]);
+  return l.length ? `<div id="ikFiyat"><b>Fiyatlar sayfasında değişecek ücretler</b> (KDV dahil, yıllık):<ul>${yaz(l.filter((x) => !x[3]))}</ul>${alt.length ? `<details class="ayr"><summary>Kalem kalem</summary><ul>${yaz(alt)}</ul></details>` : ''}</div>` : '';
+}
+// İçeri alınırken ezilen ana çalışma değerleri (kişi, alan, eski, yeni): çalışmada durur, kullanıcı kapatana kadar Personel sayfasında görünür
+const ikEzilenListe = (l) => `<ul>${l.map((x) => `<li>${esc(x[0])} – ${esc(IK_KART_AD[x[1]] || x[1])}: ${esc(x[2])} → <b>${esc(x[3])}</b></li>`).join('')}</ul>`;
+const ikEzilenHtml = () => { const l = S.ui && Array.isArray(S.ui.ikEzilen) ? S.ui.ikEzilen : []; return l.length ? `<div class="msg w" id="ikEzilen"><b>İK dosyası ana çalışmadaki ${l.length} değerin yerine geçti.</b> Bu değerleri dosya oluşturulduktan sonra siz de değiştirmiştiniz; İK’nın yazdığı geçerli oldu.${ikEzilenListe(l)}<button class="btn sm noprint" data-act="ik-ezilen-tamam">Gördüm, kapat</button></div>` : ''; };
 const IK_MAAS = ['mevcutNet', 'ucretliSaat', 'yeniNetOverride', 'sonrakiNetOverride'];
 const IK_UYARI = 'Kişisel veri içerir; yalnız yetkili kişiyle paylaşın; parolayı dosyayla aynı kanaldan göndermeyin.';
 const IK_KURTARMA = 'Parola hiçbir yere kaydedilmez; unutulursa dosya açılamaz, kurtarma yolu yoktur.';
@@ -472,12 +560,12 @@ function ikDepoKaydet() {          // İK kipinde saveSoon yerine: şifreli tara
 function ikTaban(personel) {       // dosya oluşturulurken personel (adı dolu satırlar) – içeri almada çakışma denetimi için
   const t = {}; personel.forEach((p) => { if (p && p.id && !E.blank(p.ad)) { const k = clone(p); delete k.belge; t[p.id] = k; } }); return t;
 }
-// Dosyaya yalnız personel maliyeti ve norm kadro hesabının gerektirdiği varsayımlar girer (17.12.2026: fiyat, pazarlık, indirim, nakit,
+// Dosyaya yalnız personel maliyeti ve norm kadro hesabının gerektirdiği varsayımlar girer (fiyat, pazarlık, indirim, nakit,
 // gider bilgisi YOK). Öğrenciden yalnız norm kadro dosyasının taşıdığı en az alan: sınıf başına öğrenci, şube, kız öğrenci / kız şube.
 const IK_PARAM_KALIR = ['enflasyon', 'enflasyon2', 'tefeTufe', 'asgOcak0', 'asgOcak1', 'asgOcak2', 'maasEk', 'maasEkSinif', 'artisKurali',
   'sgkIsci', 'sgkIsveren', 'sgkIsverenUcretli', 'sgkIsciEmekli', 'sgkIsverenEmekli', 'damga', 'sgkTavanKat', 'gvOran', 'gvLimit1',
   'ekUcret', 'ekUcretYeni', 'ekUcretSonraki', 'ekArtis', 'ekKats', 'ekTakvim', 'ekDersMax', 'takUcret', 'takArtis', 'saatMax1', 'saatMax2',
-  'saatDuzeni', 'dersHaftasi', 'ayHafta', 'sinif', 'ucretli', 'ucretliZam', 'normAcikDahil', 'cinsiyetAyri', 'subeKap', 'subeBirles', 'subeKapat', 'atolyeOkutan', 'kulupGrup', 'atolyeKatsayi', 'gorevDisi'];
+  'saatDuzeni', 'dersHaftasi', 'ayHafta', 'sinif', 'ucretli', 'ucretliZam', 'normAcikDahil', 'cinsiyetAyri', 'subeKap', 'subeBirles', 'subeKapat', 'kulupGrup', 'atolyeKatsayi', 'ekDersKurali', 'ekDersMahsup', 'gorevDisi'];
 function ikDosyaVerisi() {
   const d = clone(DEFAULTS), s = normalize(d), P = S.params;
   s.meta = clone(S.meta); s.personel = clone(S.personel); s.norm = clone(S.norm);
@@ -531,10 +619,40 @@ ACT['ik-kaydet'] = async () => {
 const ikSay = (v) => (E.blank(v) ? null : E.N(v));
 // secim: { 'id|alan': 'ana' } (ders saati çakışmasında ana çalışmanın değeri), { 'ad|id': 'ayri' } (aynı adlı kişi ayrı kişidir; varsayılan aynı kişi)
 const ikAdEsit = (a, b) => !E.blank(a) && !E.blank(b) && String(a).trim() === String(b).trim();
+// Üç yönlü karşılaştırma (t: dosya oluşturulurkenki hâl): İK'nın dokunmadığı, ana çalışmada sonradan değişmiş değer ana çalışmadaki hâliyle kalır.
+// Ders dışı görevler görev görev karşılaştırılır. adla: kişi adıyla eşleşti (ana çalışmada satır yeniden yazılmış) – orada ana çalışmanın boş kutusu “silindi” sayılmaz.
+// bos: İK'nın boşalttığı alanlar – ana değer her durumda kalır (0 yazılmış kutu boş değildir). ez: iki tarafın da değiştirdiği, İK'nınki yazılan alanlar (ders saatleri ayrıca sorulur, burada yoktur).
+// Dağıtım oranı (pay) üç kutusuyla bir bütündür: İK üçünü de doldurduysa uygulanır, kutulardan biri bile boşsa hiçbiri uygulanmaz ve ana çalışmadaki üç
+// değer kalır (kutu kutu karıştırmak toplamı bozar). t: dosya oluşturulurkenki kişi (yoksa boş satır). Dönen: { pay, n: sessiz korunan, satir: kartta yazacak }.
+const ikPay = (p) => [0, 1, 2].map((i) => { const x = p && p.pay && p.pay[i]; return E.blank(x) ? null : x; });
+const ikPayBos = (b) => b.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0);
+function ikOran(eski, ip, t, adla) {
+  const a = ikPay(eski), b = ikPay(ip), o = ikPay(t), es = (x, y) => x.every((v, i) => v === y[i]), ayni = es(b, o), bos = ikPayBos(b);
+  if (es(a, b)) return { pay: a, n: 0 };
+  if (ayni && !(adla && a.every(E.blank))) return { pay: a, n: 1 };          // İK dokunmamış
+  return bos.length ? { pay: a, n: 0, satir: { ana: a, ik: b, bos } } : { pay: b, n: 0, satir: { ana: a, ik: b, bos, iki: !es(a, o) && !(adla && a.every(E.blank)) } };
+}
+function ikBirlestir(eski, ip, t, adla) {
+  const p = clone(ip), es = (x) => (E.blank(x) ? 'null' : JSON.stringify(x)), ez = [], bos = []; let n = 0;
+  const kalsin = (a, b, o) => es(b) === es(o) && es(a) !== es(o) && !(adla && E.blank(a));
+  new Set(Object.keys(eski).concat(Object.keys(ip))).forEach((k) => {
+    if (k === 'id' || k === 'belge' || k === 'gorevSaat' || k === 'pay') return;
+    if (E.blank(ip[k]) && !E.blank(eski[k])) { p[k] = clone(eski[k]); if (E.blank(t[k])) n++; else bos.push([k, eski[k]]); }
+    else if (kalsin(eski[k], ip[k], t[k])) { p[k] = eski[k] === undefined ? null : clone(eski[k]); n++; }
+    else if (!IK_DERS.includes(k) && es(eski[k]) !== es(t[k]) && es(ip[k]) !== es(eski[k]) && !(adla && E.blank(eski[k]))) ez.push([k, eski[k], ip[k]]);
+  });
+  const ga = eski.gorevSaat || {}, gb = ip.gorevSaat || {}, go = t.gorevSaat || {};
+  new Set(Object.keys(ga).concat(Object.keys(gb))).forEach((k) => {
+    if (E.blank(gb[k]) && !E.blank(ga[k])) { p.gorevSaat = p.gorevSaat || {}; p.gorevSaat[k] = ga[k]; if (E.blank(go[k])) n++; else bos.push(['gorevSaat.' + k, ga[k]]); }
+    else if (kalsin(ga[k], gb[k], go[k])) { p.gorevSaat = p.gorevSaat || {}; if (E.blank(ga[k])) delete p.gorevSaat[k]; else p.gorevSaat[k] = ga[k]; n++; }
+  });
+  const oran = ikOran(eski, ip, t, adla); p.pay = oran.pay; n += oran.n;
+  return { p, n, ez, bos, oran: oran.satir };
+}
 function ikFark(veri, secim) {     // aday çalışma + özet
   const T = veri.taban || {}, ik = (veri.personel || []).filter((p) => p && typeof p.id === 'string' && p.id && !E.blank(p.ad));
   const yeni = clone(S), idx = {}; yeni.personel.forEach((p, i) => { if (p.id) idx[p.id] = i; });
-  const ikIds = new Set(ik.map((p) => p.id)), ekl = [], cik = [], adDuz = [], maas = [], cak = [], adEs = [], kullanilan = new Set();
+  const ikIds = new Set(ik.map((p) => p.id)), silinen = [], ekl = [], cik = [], adDuz = [], maas = [], cak = [], adEs = [], ezilen = [], ezilenKart = [], bosalan = [], oranlar = [], eslesen = [], kullanilan = new Set(); let korunan = 0;
   ik.forEach((ip) => {
     let i = idx[ip.id];
     // aynı kimlik, dosya oluşturulduktan sonra iki tarafta ayrı ayrı eklenmiş farklı kişilerde olabilir (tabanda yok, ana tarafta ad dolu):
@@ -547,64 +665,107 @@ function ikFark(veri, secim) {     // aday çalışma + özet
       const j = S.personel.findIndex((p, k) => !kullanilan.has(k) && !ikIds.has(p.id) && ikAdEsit(p.ad, ip.ad));
       if (j >= 0) { const ayn = !(secim && secim['ad|' + ip.id] === 'ayri'); adEs.push({ id: ip.id, ad: ip.ad, ayni: ayn }); if (ayn) { hedef = j; kullanilan.add(j); } }
     }
+    // dosyada vardı, ana çalışmada sonradan silindi: İK bir değerini değiştirmiş olsa da kendiliğinden geri gelmez; istenirse eklenir
+    if (hedef < 0 && !ayri && T[ip.id] && (!eski || E.blank(eski.ad))) {
+      const ekle = !!secim && secim['sil|' + ip.id] === 'ekle';
+      silinen.push({ id: ip.id, ad: ip.ad, ekle }); if (!ekle) return;
+    }
     if (hedef >= 0) { i = hedef; eski = S.personel[hedef]; }
     else if (i === undefined || ayri) {   // yeni kişi: bütünüyle boş satıra (yoksa sona)
       i = yeni.personel.findIndex((p) => bosPersonelSatiri(p) && !ikIds.has(p.id));
       if (i < 0) { yeni.personel.push(clone(DEFAULTS.personel[0])); i = yeni.personel.length - 1; }
     }
-    const mp = yeni.personel[i], t = T[ip.id];
-    if (!eski || E.blank(eski.ad)) ekl.push(ip.ad);
-    else {
-      if (String(eski.ad).trim() !== String(ip.ad).trim()) adDuz.push([eski.ad, ip.ad]);
+    // iki tarafın ayrı ayrı eklediği aynı kişi: ortak başlangıç boş satırdır; İK'nın boş bıraktığı kutu ana değeri silmez
+    const mp = yeni.personel[i], t = T[ip.id] || (hedef >= 0 ? DEFAULTS.personel[0] : undefined);
+    if (!eski || E.blank(eski.ad)) {
+      ekl.push(ip.ad);
+      const a = ikPay(T[ip.id]), b = ikPay(ip);          // yeni (ya da yeniden eklenen) kişi: eksik oran burada da uygulanmaz
+      if (b.some(E.blank) && b.some((v, k) => v !== a[k])) { oranlar.push({ ad: ip.ad, ana: a, ik: b, bos: ikPayBos(b) }); ip = Object.assign({}, ip, { pay: a }); }
+    } else {
+      const yazili = new Set(['ad']);          // kartın başka bölümünde yazan alanlar
+      eslesen.push({ eski, i, ad: ip.ad, yazili });
+      if (t) { const b = ikBirlestir(eski, ip, t, hedef >= 0); ip = b.p; korunan += b.n; b.ez.forEach(([k]) => yazili.add(k)); if (b.oran) { if (!b.oran.bos.length) yazili.add('pay'); if (b.oran.iki) { ezilen.push([ip.ad, IK_ALAN_AD.pay, ikDeger(b.oran.ana), ikDeger(b.oran.ik)]); ezilenKart.push([ip.ad, IK_ALAN_AD.pay].concat(ikCift(b.oran.ana, b.oran.ik, 'pay'))); } else oranlar.push(Object.assign({ ad: ip.ad }, b.oran)); } b.bos.forEach(([k, a]) => bosalan.push([ip.ad, ikAlanAd(k), ikYaz(a, k)])); b.ez.forEach(([k, a, y]) => { ezilen.push([ip.ad, IK_ALAN_AD[k] || k, ikDeger(a), ikDeger(y)]); ezilenKart.push([ip.ad, ikAlanAd(k)].concat(ikCift(a, y, k))); }); }
+      if (eski.ad !== ip.ad) adDuz.push([eski.ad, ip.ad]);
       if (IK_MAAS.some((k) => ikSay(eski[k]) !== ikSay(ip[k]))) maas.push([ip.ad, ikSay(eski.mevcutNet), ikSay(ip.mevcutNet)]);
-      if (t) IK_DERS.concat(S.params.gorevDisi.map((g) => 'gorevSaat.' + g.id)).forEach((k) => { const gs = (x) => (k.indexOf('gorevSaat.') === 0 ? ikSay((x.gorevSaat || {})[k.slice(10)]) : ikSay(x[k])), a = gs(eski), b = gs(ip), o = gs(t); if (a !== o && b !== o && a !== b) cak.push({ id: ip.id, ad: ip.ad, alan: k, ana: a, ik: b }); });
+      if (ikSay(eski.mevcutNet) !== ikSay(ip.mevcutNet)) yazili.add('mevcutNet');
+      if (t) IK_DERS.concat(S.params.gorevDisi.map((g) => 'gorevSaat.' + g.id)).forEach((k) => { const gs = (x) => (k.indexOf('gorevSaat.') === 0 ? ikSay((x.gorevSaat || {})[k.slice(10)]) : ikSay(x[k])), a = gs(eski), b = gs(ip), o = gs(t); if (a !== o && b !== o && a !== b) yazili.add(k) && cak.push({ id: ip.id, ad: ip.ad, alan: k, ana: a, ik: b, gecerli: (secim && secim[ip.id + '|' + k]) || 'ik' }); });
     }
     const belge = mp.belge && eski && !E.blank(eski.ad) ? mp.belge : undefined;
     Object.keys(ip).forEach((k) => { if (k !== 'belge') mp[k] = clone(ip[k]); });
-    if (t && t.gorevSaat && !ip.gorevSaat) delete mp.gorevSaat;      // İK bütün görev saatlerini boşaltmış
     if (belge) mp.belge = belge; else delete mp.belge;
     if (hedef >= 0) mp.id = eski.id; else if (ayri) mp.id = persYeniId();
-    cak.filter((c) => c.id === ip.id && secim && secim[c.id + '|' + c.alan] === 'ana').forEach((c) => { sp(mp, c.alan, c.ana); });
+    cak.filter((c) => c.id === ip.id && c.gecerli === 'ana').forEach((c) => { sp(mp, c.alan, c.ana); });
   });
   S.personel.forEach((p, i) => {     // İK'nın listeden çıkardığı kişiler (dosya oluşturulduğunda vardı); sonradan ana çalışmada eklenen kişiye dokunulmaz
     if (p && p.id && !E.blank(p.ad) && T[p.id] && !ikIds.has(p.id) && !kullanilan.has(i)) { cik.push(p.ad); const b = clone(DEFAULTS.personel[0]); b.id = persYeniId(); yeni.personel[i] = b; }
   });
-  const n = normalize(yeni), r1 = E.compute(n);
-  return { yeni: n, ekl, cik, adDuz, maas, cak, adEs, y0: E.N(R.personelToplam.Y), y1: E.N(r1.personelToplam.Y), bos: !ekl.length && !cik.length && !adDuz.length && !maas.length && JSON.stringify(S.personel) === JSON.stringify(n.personel) };
+  const n = normalize(yeni), r1 = ikEkranHesap(n), bosKayit = [];
+  // İK'nın değiştirdiği öbür alanların hepsi: yazılacak kişi ana çalışmadakiyle alan alan karşılaştırılır (alan listesi tutulmaz)
+  const degisen = [], duz = (p) => { const d = Object.assign({}, p); delete d.id; delete d.belge; delete d.gorevSaat; if (ikPay(d).every(E.blank)) d.pay = null; Object.keys(p.gorevSaat || {}).forEach((k) => { d['gorevSaat.' + k] = p.gorevSaat[k]; }); return d; };
+  eslesen.forEach((x) => {
+    const a = duz(x.eski), b = duz(n.personel[x.i]);
+    new Set(Object.keys(a).concat(Object.keys(b))).forEach((k) => {
+      const pay = k === 'pay' && !E.blank(a[k] && b[k]), e = pay ? ikPay(a) : a[k], y = pay ? ikPay(b) : b[k];          // oranın boş kutuları tek biçimde
+      if (ikFarkli(e, y) && !x.yazili.has(k)) degisen.push([x.ad, ikAlanAd(k)].concat(ikCift(e, y, k)));
+    });
+    const ham = (p) => { const d = Object.assign({}, p); delete d.id; delete d.belge; delete d.gorevSaat; Object.keys(p.gorevSaat || {}).forEach((k) => { d['gorevSaat.' + k] = p.gorevSaat[k]; }); return d; }, h0 = ham(x.eski), h1 = ham(n.personel[x.i]);
+    new Set(Object.keys(h0).concat(Object.keys(h1))).forEach((k) => { if (JSON.stringify(h0[k]) !== JSON.stringify(h1[k])) bosKayit.push(`${x.ad} – ${ikAlanAd(k)}: boş → boş`); });          // yalnız kartta başka satır yokken yazılır
+  });
+  const kademe = (r) => [0, 1, 2].map((k) => r.pers.reduce((t, p) => t + E.N(p.Y) * E.N(p.pay && p.pay[k]), 0)), k0 = kademe(R), dagilim = kademe(r1).map((v, k) => v - k0[k]);
+  return { yeni: n, degisen, bosKayit, dagilim, ezilenKart, ek: ekGider(R, r1), fiyat: ikFiyatFark(r1), ekl, silinen, cik, adDuz, maas, cak, adEs, korunan, ezilen, bosalan, oranlar, y0: E.N(R.personelToplam.Y), y1: E.N(r1.personelToplam.Y), bos: !ekl.length && !cik.length && !adDuz.length && !maas.length && JSON.stringify(S.personel) === JSON.stringify(n.personel) };
 }
-function ikIceriHazirla(o, veri) {
+function ikUyari(o) {
   const uy = [];
   if (kurumAdiAnahtar(o.okul) !== kurumAdiAnahtar(S.meta.okul)) uy.push(`⚠ Dosya başka bir kurumun: “${o.okul || '(adı yok)'}” (bu çalışma: “${S.meta.okul || '(adı yok)'}”).`);
   if (E.N(o.butceYili) !== E.N(S.meta.butceYili)) uy.push(`⚠ Dosya başka bir bütçe yılının: ${donemYaz(E.N(o.butceYili))} (bu çalışma: ${donemYaz(E.N(S.meta.butceYili))}).`);
-  IK_BEKLEYEN = { o, veri, uy, secim: {} };
-  IK_BEKLEYEN.f = ikFark(veri, IK_BEKLEYEN.secim);
+  return uy;
+}
+// Kart hep o anki çalışmaya göredir: Personel sayfası her çizilişte bakar, çalışma değiştiyse kartı yeniler; b.html ekranda duran karttır
+const ikIz = (b) => JSON.stringify([S, b.secim]);
+const ikYenile = (b) => { b.uy = ikUyari(b.o); b.f = ikFark(b.veri, b.secim); b.iz = ikIz(b); };
+const ikKartCiz = () => { const k = $('#ikIceriKart'); if (k) k.outerHTML = ikBekleyenHtml(); };
+const ikPersonelCiz = RENDER.personel;
+RENDER.personel = function () {
+  ikPersonelCiz();
+  const b = IK_BEKLEYEN; if (!b || b.iz === ikIz(b)) return;
+  const h = b.html; ikYenile(b); if (ikBekleyenHtml() !== h) ikKartCiz();
+};
+function ikIceriHazirla(o, veri) {
+  IK_BEKLEYEN = { o, veri, secim: {} }; ikYenile(IK_BEKLEYEN);
   persYenidenCiz(); if (CUR !== 'personel') go('personel');
   const k = $('#ikIceriKart'); if (k) k.scrollIntoView && k.scrollIntoView({ block: 'start' });
+}
+// kartta dağıtım oranı satırları: uygulanan (eski → yeni) ve eksik bırakıldığı için uygulanmayan
+function ikOranHtml(l) {
+  const uyg = l.filter((x) => !x.bos.length), eksik = l.filter((x) => x.bos.length), kutu = (x) => (x.bos.length === 3 ? 'üç kutu da' : x.bos.map((i) => ['Anaokulu', 'İlkokul', 'Ortaokul'][i]).join(' ve ') + (x.bos.length > 1 ? ' kutuları' : ' kutusu')) + ' boş';
+  const kalan = (x) => (x.ana.every(E.blank) ? 'oran boş kaldı' : `<b>${esc(ikYaz(x.ana, 'pay'))}</b> korundu`);
+  return (uyg.length ? `<div class="msg i" id="ikOranDegisen">Dağıtım oranı değişen ${uyg.length} kişi (Anaokulu / İlkokul / Ortaokul):<ul>${uyg.map((x) => `<li>${esc(x.ad)} – dağıtım oranı: ${esc(ikCift(x.ana, x.ik, 'pay')[0])} → <b>${esc(ikCift(x.ana, x.ik, 'pay')[1])}</b></li>`).join('')}</ul></div>` : '')
+    + (eksik.length ? `<div class="msg w" id="ikOranEksik">Eksik bırakılan dağıtım oranı uygulanmaz (Anaokulu / İlkokul / Ortaokul):<ul>${eksik.map((x) => `<li>${esc(x.ad)} – dağıtım oranı: İK dosyasında eksik bırakılmış (${kutu(x)}), ${kalan(x)}${x.bos.length < 3 ? `; İK’nın yazdığı: ${esc(ikYaz(x.ik, 'pay'))}` : ''}</li>`).join('')}</ul></div>` : '');
 }
 function ikBekleyenHtml() {
   const b = IK_BEKLEYEN; if (!b) return '';
   const f = b.f, li = (a, fn) => (a.length ? `<ul class="eksik">${a.map(fn).join('')}</ul>` : '<p class="sub">Yok.</p>');
-  const tl = (v) => (v === null ? '—' : F(v, 'int'));
-  const fark = f.y1 - f.y0;
+  const cift = (a, b, k) => ikCift(a, b, k).map((x, i) => ((i ? b : a) === null ? '—' : x));
+  const fark = f.y1 - f.y0, satirYok = !f.bos && !f.ek && ![f.ekl, f.cik, f.adDuz, f.maas, f.degisen, f.ezilen, f.cak.filter((c) => c.gecerli !== 'ana'), f.oranlar.filter((x) => !x.bos.length)].some((x) => x.length);
   const cak = f.cak.length ? `<h3>Ders saati çakışması (${f.cak.length})</h3><p class="sub">Bu kişilerin ders saati dosya oluşturulduktan sonra ana çalışmada da (ör. norm kadro dosyasıyla) değişti ve İK başka bir değer gönderdi. Hangisi geçerli olsun?</p>
-<div class="tw"><table id="ikCakisma"><thead><tr><th>Kişi</th><th>Saat</th><th>Ana çalışma</th><th>İK dosyası</th><th>Geçerli olan</th></tr></thead><tbody>${f.cak.map((c) => { const ad = c.id + '|' + c.alan, ana = b.secim[ad] === 'ana'; return `<tr><td>${esc(c.ad)}</td><td>${esc(IK_DERS_AD[c.alan] || (S.params.gorevDisi.find((g) => 'gorevSaat.' + g.id === c.alan) || {}).ad || 'ders dışı görev')}</td><td class="n">${tl(c.ana)}</td><td class="n">${tl(c.ik)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ik"${ana ? '' : ' checked'}> İK dosyası</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ana"${ana ? ' checked' : ''}> Ana çalışma</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
+<div class="tw"><table id="ikCakisma"><thead><tr><th>Kişi</th><th>Saat</th><th>Ana çalışma</th><th>İK dosyası</th><th>Geçerli olan</th></tr></thead><tbody>${f.cak.map((c) => { const ad = c.id + '|' + c.alan, ana = c.gecerli === 'ana'; return `<tr><td>${esc(c.ad)}</td><td>${esc(IK_DERS_AD[c.alan] || (S.params.gorevDisi.find((g) => 'gorevSaat.' + g.id === c.alan) || {}).ad || 'ders dışı görev')}</td>${cift(c.ana, c.ik, c.alan).map((x) => `<td class="n">${x}</td>`).join('')}<td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ik"${ana ? '' : ' checked'}> İK dosyası</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ana"${ana ? ' checked' : ''}> Ana çalışma</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
   const adEs = f.adEs.length ? `<h3>Ana çalışmada aynı adlı kişi (${f.adEs.length})</h3><div class="msg w">⚠ Ana çalışmada aynı adlı kişi var; aynı kişiyse “Aynı kişi” seçin.</div>
-<div class="tw"><table id="ikAdEs"><thead><tr><th>Kişi</th><th>Seçim</th></tr></thead><tbody>${f.adEs.map((a) => { const ad = 'ad|' + a.id; return `<tr><td>${esc(a.ad)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayni"${a.ayni ? ' checked' : ''}> Aynı kişi (İK değerleri ana satıra yazılsın)</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayri"${a.ayni ? '' : ' checked'}> Ayrı kişi</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
-  return `<div class="card noprint" id="ikIceriKart"><h2>Personeli içeri al – özet</h2>
-<p class="sub">Dosya: ${esc(b.o.okul || '(kurum adı yok)')} · ${donemYaz(E.N(b.o.butceYili))}. Yalnız personel listesi değişir; öğrenci, ücret, gider ve norm kadro değişmez.</p>
+<div class="tw"><table id="ikAdEs"><thead><tr><th>Kişi</th><th>Seçim</th></tr></thead><tbody>${f.adEs.map((a) => { const ad = 'ad|' + a.id; return `<tr><td>${esc(a.ad)}</td><td><label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayni"${a.ayni ? ' checked' : ''}> Aynı kişi (İK’nın doldurduğu kutular ana satıra yazılsın)</label> <label><input type="radio" name="ikc|${esc(ad)}" data-ikc="${esc(ad)}" value="ayri"${a.ayni ? '' : ' checked'}> Ayrı kişi</label></td></tr>`; }).join('')}</tbody></table></div>` : '';
+  return b.html = `<div class="card noprint" id="ikIceriKart"><h2>Personeli içeri al – özet</h2>
+${b.yenilendi ? `<div class="msg w" id="ikYenilendi">Çalışma, dosya alındıktan sonra değişti; kart yenilendi.${f.bos ? '' : ' Yeniden bakıp “Onayla ve personeli al” düğmesine basın.'}</div>` : ''}
+<p class="sub">Dosya: ${esc(b.o.okul || '(kurum adı yok)')} · ${donemYaz(E.N(b.o.butceYili))}. Yalnız personel listesi değişir; öğrenci, ücret, ${f.ek ? 'işletme gideri' : 'gider'} ve norm kadro değişmez.</p>
 ${b.uy.map((u) => `<div class="msg w">${esc(u)}</div>`).join('')}
-${f.bos ? '<div class="msg i">Dosyadaki personel bu çalışmadakiyle aynı; değişecek bir şey yok.</div>' : ''}
-<div class="grid2"><div><h3>Eklenen kişiler (${f.ekl.length})</h3>${li(f.ekl, (a) => `<li>${esc(a)}</li>`)}</div><div><h3>Çıkan kişiler (${f.cik.length})</h3>${li(f.cik, (a) => `<li>${esc(a)}</li>`)}</div></div>
-<div class="grid2"><div><h3>Maaşı değişenler (${f.maas.length})</h3>${li(f.maas, (m) => `<li>${esc(m[0])}: mevcut net ${tl(m[1])} → ${tl(m[2])} TL</li>`)}</div><div><h3>Adı düzeltilen (aynı kişi) (${f.adDuz.length})</h3>${li(f.adDuz, (m) => `<li>${esc(m[0])} → ${esc(m[1])}</li>`)}</div></div>
-${adEs}${cak}
-<p id="ikIceriToplam"><b>Personel maliyeti (yıllık):</b> ${F(f.y0, 'int')} → ${F(f.y1, 'int')} TL; fark <b>${fark >= 0 ? '+' : '−'}${F(Math.abs(fark), 'int')} TL</b>.</p>
+${f.bos && !f.silinen.length ? `<div class="msg i">${f.cak.length ? 'Uygulanacak değişiklik yok; ders saati çakışmasında ana çalışmadaki değer kalır.' : f.oranlar.length || f.bosalan.length || f.korunan ? 'Uygulanacak değişiklik yok.' : 'Dosyadaki personel bu çalışmadakiyle aynı; değişecek bir şey yok.'}</div>` : ''}${satirYok ? '<div class="msg i">Kişi, bilgi ve tutar değişmiyor; dosya yalnız boş kutuların kaydını yeniler' + (f.bosKayit.length ? ` (${esc(f.bosKayit.join('; '))})` : '') + '.</div>' : ''}
+<div class="grid2"><div><h3>Eklenen kişiler (${f.ekl.length})</h3>${li(f.ekl, (a) => `<li>${esc(a)}</li>`)}${f.silinen.length ? `<div id="ikSilinen"><b>Ana çalışmada silinmişti (${f.silinen.length}):</b><ul class="eksik">${f.silinen.map((a) => { const ad = esc('sil|' + a.id); return `<li>${esc(a.ad)} <label><input type="radio" name="ikc|${ad}" data-ikc="${ad}" value="ekleme"${a.ekle ? '' : ' checked'}> Ekleme</label> <label><input type="radio" name="ikc|${ad}" data-ikc="${ad}" value="ekle"${a.ekle ? ' checked' : ''}> Yeniden ekle</label></li>`; }).join('')}</ul></div>` : ''}</div><div><h3>Çıkan kişiler (${f.cik.length})</h3>${li(f.cik, (a) => `<li>${esc(a)}</li>`)}</div></div>
+<div class="grid2"><div><h3>Maaşı değişenler (${f.maas.length})</h3>${li(f.maas, (m) => `<li>${esc(m[0])}: ${m[1] === m[2] ? 'mevcut net aynı; saat ücreti ya da elle yazılan net değişiyor' : `mevcut net ${cift(m[1], m[2], 'mevcutNet').join(' → ')} TL`}</li>`)}</div><div><h3>Adı düzeltilen (aynı kişi) (${f.adDuz.length})</h3>${li(f.adDuz, (m) => (ikBosluksuz(m[0]) === ikBosluksuz(m[1]) ? `<li>${esc(ikBosluksuz(m[1]))} – ad soyad: boşluk farkı</li>` : `<li>${esc(m[0])} → ${esc(m[1])}</li>`))}</div></div>
+${f.degisen.length ? `<div class="msg i" id="ikDegisenAlan">İK’nın değiştirdiği öbür bilgiler (${f.degisen.length}):${ikEzilenListe(f.degisen)}</div>` : ''}${f.korunan ? `<p class="sub" id="ikKorunan">Dosya oluşturulduktan sonra ana çalışmada değişen, İK’nın dokunmadığı ${f.korunan} değer ana çalışmadaki hâliyle kalır.</p>` : ''}${f.bosalan.length ? `<div class="msg w" id="ikBosalan">İK’nın boş bıraktığı ${f.bosalan.length} kutuda ana çalışmadaki değer kalır (kaldırmak isterseniz ana çalışmada siz silin):<ul>${f.bosalan.map((x) => `<li>${esc(x[0])} – ${esc(x[1])}: İK dosyasında boş bırakılmış, <b>${esc(x[2])}</b> korundu</li>`).join('')}</ul></div>` : ''}${ikOranHtml(f.oranlar)}${f.ezilen.length ? `<div class="msg w" id="ikEzilecek">⚠ İki tarafta da değişmiş ${f.ezilen.length} değerde İK’nınki yazılacak (ana çalışma → İK):${ikEzilenListe(f.ezilenKart)}</div>` : ''}${adEs}${cak}
+<p id="ikIceriToplam"><b>Personel maliyeti (yıllık${f.ek ? '; atölye / kulüp ek dersi hariç' : ''}):</b> ${F(f.y0, 'int')} → ${F(f.y1, 'int')} TL${f.ek && Math.abs(fark) < 0.5 ? '' : `; fark <b>${fark >= 0 ? '+' : '−'}${F(Math.abs(fark), 'int')} TL</b>`}.${Math.abs(fark) < 0.5 && f.dagilim.some((v) => Math.abs(v) >= 0.5) ? ` <b id="ikDagilim">${f.ek ? 'Bu tutar' : 'Toplam'} değişmiyor; kademelere dağılım değişiyor</b> (${f.dagilim.map((v, k) => [v, ['Anaokulu', 'İlkokul', 'Ortaokul'][k]]).filter(([v]) => Math.abs(v) >= 0.5).map(([v, ad]) => `${ad} ${v > 0 ? '+' : '−'}${F(Math.abs(v), 'int')} TL`).join(', ')}).` : ''}</p>${f.ek ? `<p id="ikEkDers"><b>Ek ders gideri:</b> ${f.ek.yaz}.</p><p id="ikToplamGider"><b>Toplam gider (yıllık):</b> ${F(f.ek.g0, 'int')} → ${F(f.ek.g1, 'int')} TL${Math.abs(f.ek.g1 - f.ek.g0) < 0.5 ? '; değişmiyor' : `; fark <b>${f.ek.g1 > f.ek.g0 ? '+' : '−'}${F(Math.abs(f.ek.g1 - f.ek.g0), 'int')} TL</b>`}.</p>` : ''}${ikFiyatHtml(f.fiyat)}
 <div class="row"><button class="btn pri" data-act="ik-uygula"${f.bos ? ' disabled' : ''}>Onayla ve personeli al</button><button class="btn" data-act="ik-vazgec">Vazgeç</button></div></div>`;
 }
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el && el.dataset && el.dataset.ikc !== undefined && IK_BEKLEYEN) {
-    IK_BEKLEYEN.secim[el.dataset.ikc] = el.value; IK_BEKLEYEN.f = ikFark(IK_BEKLEYEN.veri, IK_BEKLEYEN.secim);
-    const k = $('#ikIceriKart'); if (k) k.outerHTML = ikBekleyenHtml();
+    IK_BEKLEYEN.secim[el.dataset.ikc] = el.value; ikYenile(IK_BEKLEYEN); ikKartCiz();
     return;
   }
   if (!el || el.id !== 'ikDosya') return;
@@ -627,10 +788,13 @@ ACT['ik-iceri'] = () => { const f = $('#ikDosya'); if (!f) return; f.value = '';
 ACT['ik-vazgec'] = () => { IK_BEKLEYEN = null; persYenidenCiz(); };
 ACT['ik-uygula'] = () => {
   const b = IK_BEKLEYEN; if (!b || b.f.bos) return;
-  const f = ikFark(b.veri, b.secim), fark = f.y1 - f.y0;
-  IK_GERI = { s: clone(S), ozet: `${f.ekl.length} kişi eklendi, ${f.cik.length} kişi çıktı, ${f.maas.length} kişinin maaşı değişti, ${f.adDuz.length} ad düzeltildi${f.adEs.some((x) => x.ayni) ? `, ${f.adEs.filter((x) => x.ayni).length} aynı adlı kişinin değerleri ana satıra yazıldı` : ''}${f.cak.length ? `, ${f.cak.length} ders saati çakışması seçiminize göre` : ''}; personel maliyeti ${fark >= 0 ? '+' : '−'}${F(Math.abs(fark), 'int')} TL.` };
-  IK_BEKLEYEN = null; S = f.yeni; GST_GERI = null; buildAll(); touch(); go('personel');
+  const h = b.html; ikYenile(b);
+  if (ikBekleyenHtml() !== h) { b.yenilendi = true; ikKartCiz(); const k = $('#ikIceriKart'); if (k && k.scrollIntoView) k.scrollIntoView({ block: 'start' }); return; }          // görülmeyen değişiklik uygulanmaz
+  const f = b.f, fark = f.y1 - f.y0;
+  IK_GERI = { s: clone(S), ozet: `${f.ekl.length} kişi eklendi, ${f.cik.length} kişi çıktı, ${f.maas.length} kişinin maaşı değişti, ${f.adDuz.length} ad düzeltildi${f.degisen.length ? `, ${new Set(f.degisen.map((x) => x[0])).size} kişinin başka bilgisi değişti` : ''}${f.adEs.some((x) => x.ayni) ? `, ${f.adEs.filter((x) => x.ayni).length} aynı adlı kişinin değerleri ana satıra yazıldı` : ''}${f.cak.length ? `, ${f.cak.length} ders saati çakışması seçiminize göre` : ''}; personel maliyeti ${f.ek && Math.abs(fark) < 0.5 ? 'aynı' : `${fark >= 0 ? '+' : '−'}${F(Math.abs(fark), 'int')} TL`}${f.ek ? `; ek ders gideri: ${f.ek.yaz}; toplam gider ${F(f.ek.g0, 'int')} → ${F(f.ek.g1, 'int')} TL` : ''}.` };
+  IK_BEKLEYEN = null; S = f.yeni; GST_GERI = null; if (f.ezilen.length) { S.ui = S.ui || {}; S.ui.ikEzilen = (Array.isArray(S.ui.ikEzilen) ? S.ui.ikEzilen : []).concat(f.ezilen); } buildAll(); touch(); go('personel');
 };
+ACT['ik-ezilen-tamam'] = () => { if (S.ui) delete S.ui.ikEzilen; touch(); persYenidenCiz(); };
 ACT['ik-geri'] = () => {
   if (!IK_GERI || !confirm('İK dosyasını almadan önceki personel listesine dönülsün mü? Aldıktan sonra yaptığınız değişiklikler de geri alınır.')) return;
   S = IK_GERI.s; IK_GERI = null; buildAll(); touch(); go('personel');
@@ -646,5 +810,5 @@ function ikPersKartHtml() {        // Personel sayfasının başı
   const geri = IK_GERI ? `<div class="msg i" id="ikGeriMsg"><b>Personel İK dosyasından alındı.</b> ${esc(IK_GERI.ozet)} <button class="btn sm noprint" data-act="ik-geri">Geri al (önceki personel listesine dön)</button></div>` : '';
   return `<div class="card noprint" id="ikKart"><h2>İK ile personel çalışması</h2>
 <p class="sub">Personel listesini parolalı bir dosyayla İK'ya gönderip düzeltilmiş hâlini geri alırsınız.</p><details class="ayr"><summary>Ayrıntılar</summary><ul><li><b>İK için düzenleme dosyası oluştur:</b> tek başına açılan bir dosyadır; çift tıklanınca parola sorulur, doğru parolayla yalnız Personel sayfası açılır (bütün personel sütunları düzenlenir; personel maliyeti toplamı ve maaş artışı salt okunur). Ücret, fiyat, indirim, kayıt dönemi, gider ve nakit bilgisi dosyaya girmez; öğrenciden yalnız sınıf başına öğrenci, şube, kız öğrenci ve kız şube sayısı (norm kadro hesabı için) girer.</li><li><b>Parola:</b> en az 8 karakter; personel verisi parolayla şifrelenir, dosyanın içinde düz metin olarak durmaz. ${IK_KURTARMA} ${IK_UYARI}</li><li>İK “Değişiklikleri kaydet” ile aynı parolayla şifreli bir dosya (JSON) alıp size gönderir.</li><li><b>Personeli içeri al:</b> parola sorulur; önce eklenen / çıkan kişiler, maaşı değişenler, ders saati çakışmaları ve personel maliyetindeki fark gösterilir, onaydan sonra yalnız personel değişir; “Geri al” ile dönülebilir.</li><li>Kişiler kalıcı satır kimliğiyle eşleşir: ad düzeltmesi yeni kişi sayılmaz. İK'dan eklenen bir kişiyle ana çalışmadaki bir kişinin adı birebir aynıysa özette ayrıca sorulur (varsayılan “Aynı kişi”).</li></ul></details>
-<div class="row"><button class="btn pri" data-act="ik-olustur">İK için düzenleme dosyası oluştur</button><button class="btn" data-act="ik-iceri">Personeli içeri al</button><input type="file" id="ikDosya" accept=".json,application/json" hidden></div>${geri}</div>${ikBekleyenHtml()}`;
+<div class="row"><button class="btn pri" data-act="ik-olustur">İK için düzenleme dosyası oluştur</button><button class="btn" data-act="ik-iceri">Personeli içeri al</button><input type="file" id="ikDosya" accept=".json,application/json" hidden></div>${geri}</div>${ikEzilenHtml()}${ikBekleyenHtml()}`;
 }

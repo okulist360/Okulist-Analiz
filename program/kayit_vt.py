@@ -1238,7 +1238,8 @@ YENI_SUTUNLAR = [("gunluk", "anonim", "TEXT"),
                  ("gider_belgeleri", "pusula_turu", "TEXT"),
                  ("kr_krediler", "ertelenmis", "TEXT"), ("kr_krediler", "ertelenmis_hesabi", "TEXT"), ("kr_taksitler", "fatura_uuid", "TEXT"),
                  ("kr_taksitler", "fatura_no", "TEXT"), ("kr_taksitler", "fatura_hesap", "TEXT"), ("kr_taksitler", "fatura_birim", "TEXT"),
-                 ("kr_taksitler", "mahsup_id", "INTEGER")]
+                 ("kr_taksitler", "mahsup_id", "INTEGER"),
+                 ("ay_kapanis_izi", "gecen", "TEXT")]
 
 
 KAYIT_TABAN = 38
@@ -1733,6 +1734,12 @@ def _kur(con, anahtar):
     except Exception:
         con.rollback()
     _HAZIR.add(anahtar)
+    import birim_ad
+    try:
+        birim_ad.kayit_denetimi(con)
+    except vt.KapaliAy:
+        _HAZIR.discard(anahtar)
+        return con
     return con
 
 
@@ -2675,26 +2682,62 @@ def fis_satir_kodlari(ana_con, df):
     return mu._satir_kodlari(ana_con, df) if mu else None
 
 
-def sube_birimini_tasi(yol, adlar, vkn=None):
-    vt.sb.ad_zinciri_denetle(adlar)
-    if not Path(yol).exists():
-        return
-    con = sqlite3.connect(str(yol), timeout=30)
-    try:
-        if not con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'subeler'").fetchone():
-            return
-        for eski, yeni in adlar:
-            kosul = " AND sirket_id IN (SELECT id FROM sirketler WHERE TRIM(COALESCE(vkn, '')) IN ('', ?))" if vkn else ""
-            sirketler = [s for s, in con.execute("SELECT DISTINCT sirket_id FROM subeler WHERE birim = ?" + kosul, [eski] + ([vkn] if vkn else []))]
-            con.execute("UPDATE subeler SET birim = ? WHERE birim = ?" + kosul, [yeni, eski] + ([vkn] if vkn else []))
-            for a, d in con.execute("SELECT anahtar, deger FROM ayar WHERE anahtar LIKE 'fatura_birimleri|%'").fetchall():
-                liste = json.loads(d or "[]")
-                if eski in liste and (not vkn or int(a.split("|")[1]) in sirketler):
-                    con.execute("UPDATE ayar SET deger = ? WHERE anahtar = ?",
-                                [json.dumps(list(dict.fromkeys(yeni if b == eski else b for b in liste)), ensure_ascii=False), a])
-        con.commit()
-    finally:
-        con.close()
+def _var(con, tablo):
+    return bool(con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [tablo]).fetchone())
+
+
+def birim_hazir_mi(con):
+    return _var(con, "subeler") and any(r[1] == "birim" for r in con.execute("PRAGMA table_info(subeler)"))
+
+
+def _birim_sahipleri(con, ana, kart_yeter=False):
+    import birim_ad
+    bilinen = birim_ad.bilinen_vknler(ana)
+    kart = {s: str(v or "").strip() for s, v in con.execute("SELECT id, vkn FROM sirketler")}
+    onbellek = {}
+
+    def bul(s, birim):
+        if (s, birim) not in onbellek:
+            aylar = {}
+            alici = set().union(*aylar.values())
+            onbellek[s, birim] = (next(iter(alici)) if len(alici) == 1 else kart.get(s) or None if not alici and (kart_yeter or kart.get(s) in bilinen) else None,
+                                  {a: sorted(v) for a, v in aylar.items() if v} if len(alici) > 1 else None)
+        return onbellek[s, birim]
+    return bul
+
+
+def birim_izleri(con, ana, anahtar, kart_yeter=False):
+    sahip, sonuc = _birim_sahipleri(con, ana, kart_yeter), {}
+
+    def ekle(tablo, yer, s, ad, n=1):
+        if ad and vt.g.ad_anahtari(ad) == anahtar:
+            sonuc[tablo, yer, s, ad] = sonuc.get((tablo, yer, s, ad), 0) + n
+    for s, b, n in con.execute("SELECT sirket_id, birim, COUNT(*) FROM subeler WHERE birim IS NOT NULL GROUP BY 1, 2").fetchall():
+        ekle("subeler", "şube bağı", s, b, n)
+    for a, d in con.execute("SELECT anahtar, deger FROM ayar WHERE anahtar LIKE 'fatura_birimleri|%'").fetchall():
+        for b in json.loads(d or "[]"):
+            ekle("ayar", "hatırlanan şube seçimi", int(a.split("|")[1]), b)
+    return [{"tablo": t_, "yer": y, "ad": ad, "vkn": sahip(s, ad)[0], "alici": sahip(s, ad)[1], "adet": n, "sirket": s, "kayit": True} for (t_, y, s, ad), n in sonuc.items()]
+
+
+def birim_adlari(con):
+    adlar = {(s, b) for s, b in con.execute("SELECT DISTINCT sirket_id, birim FROM subeler WHERE birim IS NOT NULL AND birim <> ''")}
+    adlar |= {(int(a.split("|")[1]), b) for a, d in con.execute("SELECT anahtar, deger FROM ayar WHERE anahtar LIKE 'fatura_birimleri|%'") for b in json.loads(d or "[]") if b}
+    return adlar
+
+
+def birim_cakisan_aylar(con, eski, yeni, sirketler=None):
+    return []
+
+
+def birim_tasi(con, eski, yeni, sirketler=None):
+    icinde = "" if sirketler is None else f" AND sirket_id IN ({', '.join(str(int(s)) for s in sirketler) or 'NULL'})"
+    con.execute("UPDATE subeler SET birim = ? WHERE birim = ?" + icinde, [yeni, eski])
+    for a, d in con.execute("SELECT anahtar, deger FROM ayar WHERE anahtar LIKE 'fatura_birimleri|%'").fetchall():
+        liste = json.loads(d or "[]")
+        if eski in liste and (sirketler is None or int(a.split("|")[1]) in sirketler):
+            con.execute("UPDATE ayar SET deger = ? WHERE anahtar = ?",
+                        [json.dumps(list(dict.fromkeys(yeni if b == eski else b for b in liste)), ensure_ascii=False), a])
 
 
 def hareket_fatura_uuidleri(yol):

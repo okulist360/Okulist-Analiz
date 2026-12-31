@@ -61,6 +61,13 @@ console.log('Örnek 3 – ders dışı görevler: iki görev, iki kişi');
   ok(R.nakit.toplam.ekDers === 0 && R.nakit.toplam.net > R0.nakit.toplam.net && R.nakit.toplam.sgk > R0.nakit.toplam.sgk, 'nakitte net ücret, SGK ve muhtasar satırlarında; ayrı satır yok');
   ok(R.bordro[0][18].G === R0.bordro[0][18].G && R.bordro[0][19].G === R0.bordro[0][19].G, 'Temmuz ve Ağustos netinde görev ücreti yok');
   ok(R.norm.rows.every((r, i) => Math.abs(E.N(r.birim) - E.N(R0.norm.rows[i].birim)) < 0.01), 'açık kadronun birim maliyeti görevle artmaz');
+  // V.1.2.1: kirası brüte dahil kişi – artan oranlı dilimde kira ve görev aynı kişide olsa da açık kadronun birim maliyeti görevsiz ve kirasız bordrodur
+  const kirali = (gorev, kira, kural) => { const s = hazir(Object.assign({ gorevDisi: D }, kural ? { ekDersKurali: kural } : {}), gorev ? { a: 6, b: 2 } : null); s.params.gvOran = [0.15, 0.2, 0.27, 0.35, 0.4]; [1, 2].forEach((k) => { s.params['gvLimit' + k] = [190000, 400000, 1500000, 5300000, null]; }); s.params.sgkTavanKat = 9;
+    if (kira) { s.personel[0].kira = 20000; s.personel[0].kiraBrut = 'Brüte dahil'; } s.personel[1].ad = null; return E.compute(s); };
+  const dort = (kural) => [kirali(0, 0, kural), kirali(1, 0, kural), kirali(0, 1, kural), kirali(1, 1, kural)].map((r) => r.pers[0].Ykirasiz), kb = dort('bordro'), eski = dort('');
+  ok(kb.every((x) => x > 0) && Math.abs(kb[1] - kb[0]) < 0.01 && Math.abs(kb[3] - kb[2]) < 0.01, `görev, kirası brüte dahil kişide de açık kadronun birim maliyetini oynatmaz (${kb.map((x) => x.toFixed(2)).join(', ')})`);
+  // kural seçilmemiş kayıtlı çalışma V.1.2'nin rakamında kalır (956.883,89 ve 954.750,80 V.1.2 motorunun sonucudur)
+  ok(Math.abs(eski[2] - 956883.89) < 0.01 && Math.abs(eski[3] - 954750.80) < 0.01, `kural seçilmemiş kayıtlı çalışma V.1.2 ile aynı (${eski.map((x) => x.toFixed(2)).join(', ')})`);
   ok(y1(E.compute(hazir({ gorevDisi: [{ id: 'a', ad: 'x', katsayi: null }] }, { a: 2 })).ekDers.gorev, 9000), 'katsayı boşsa 1: 2 saat → 9.000');
   // SGK tavanını aşan kişide görev ücretinden SGK kesilmez: 68 ÷ (1 − 0,20) = 85 TL → 1 birim 85 × 36 = 3.060 TL
   const u = hazir({ gorevDisi: D }, { a: 1 }, null, 900000); u.params.sgkTavanKat = 3;

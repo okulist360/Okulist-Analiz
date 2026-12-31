@@ -21,7 +21,7 @@ const kisi = (ad, sinif, gorev, net, ek) => Object.assign({ ad, sinif, gorev, tu
 const EG = 'Eğitim personeli', DS = 'Destek personeli', DE1 = 'D. Eğitimi Öğretmeni Erkek', DE2 = 'D. Eğitimi Öğretmeni Hanım', HZ = 'Hizmetli / Temizlik Personeli';
 const satir = (ad) => J(`(() => { const i = S.norm.gorevler.findIndex((g) => g.ad === ${JSON.stringify(ad)}); return Object.assign({ birim: S.norm.gorevler[i].birim, i }, R.norm.rows[i]); })()`);
 setTimeout(() => {
-  console.log('A1) kişi bazlı görevde birim maliyet');
+  console.log('kişi bazlı görevde birim maliyet');
   // asgari ücretli: brüt 42.966,00 / 62.352,94; işveren payı %21,75 → 4 × 52.311,105 + 8 × 75.914,706 = 816.562,07
   kur([]);
   const T = 4 * 42966 * 1.2175 + 8 * (53000 / 0.85) * 1.2175;
@@ -95,7 +95,7 @@ setTimeout(() => {
   kur([]); ev(`(() => { const s = JSON.parse(JSON.stringify(S)); delete s.params.gvLimit1; delete s.params.dilimKurali; delete s.params.birimKurali; delete s.norm; loadObj(s); })()`);
   ok(J('S.params.gvLimit1')[0] === 228000 && satir(DE2).birim === 1000, 'dilimi ve görev listesi olmayan kayıt eski varsayılanlarla açılır');
 
-  console.log('Y9) kâr gösterilemezken birim sorusunun etkisi: hesaplanabilen rakamla, hesaplanamayan nedeniyle');
+  console.log('kâr gösterilemezken birim sorusunun etkisi: hesaplanabilen rakamla, hesaplanamayan nedeniyle');
   const ornek = (k) => ev(`ACT.sample(); (() => { const s = clone(S); delete s.params.birimKurali; s.norm.gorevler.forEach((g) => { if (BIRIM_ESKI[g.ad] !== undefined) g.birim = BIRIM_ESKI[g.ad]; }); S = s; ${k || ''}; buildAll(); touch(); go('baslangic'); })()`);
   const sayilar = (t) => (t.match(/[+-]?\d{1,3}(?:\.\d{3})+(?= TL)/g) || []).join();
   ornek(); m = msg('#birimMsg'); const acik = m.match(/norm açığı (\+[\d.]+ TL), vergi öncesi kâr (-[\d.]+ TL)/), li = (t) => t.slice(0, t.indexOf('Toplam etkisi'));
@@ -109,7 +109,7 @@ setTimeout(() => {
   bas('birim-uygula').click(); ok(!msg('#birimMsg') && satir(DE1).birim === null && ev('S.params.birimKurali') === 'hesapla', 'kapı kapalıyken “uygula” çalışır');
   ornek('S.params.kdv = null'); bas('birim-kalsin').click(); ok(!msg('#birimMsg') && satir(DE1).birim === 1000 && ev('S.params.birimKurali') === 'kalsin', 'kapı kapalıyken “kalsın” çalışır');
 
-  console.log('A2) yıl devri: devirden önce Ocak–Ağustos 2028 bordrosu = devirden sonra');
+  console.log('yıl devri: devirden önce Ocak–Ağustos 2028 bordrosu = devirden sonra');
   // asgari ücretli: 2026 Aralık 28.075,50 → 2027 36.521 → 2028 53.000 → 2029 53.000 × 53.000 ÷ 36.521,10 = 76.914
   const AY = ['Ocak', 'Şubat', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Aralık'];
   kur(AY.map((a, i) => kisi('Hizmetli ' + i, DS, HZ, 28075.5, { zamAyiOverride: a })).concat([
@@ -139,7 +139,7 @@ setTimeout(() => {
   kur([kisi('Hizmetli', DS, HZ, 28075.5)]); ev(`S.ogr[0].yeni[0] = 40; touch(); go('yildevri');`);
   ok(/Aralık 2027 maaşına/.test(msg('#v-yildevri')), 'devir ekranının açıklaması yeni kuralla');
 
-  console.log('B1) Ocak zamlı net');
+  console.log('Ocak zamlı net');
   kur([kisi('Hizmetli 1', DS, HZ, 36521.1), kisi('Hizmetli 2', DS, HZ, 28075.5), kisi('Hizmetli 3', DS, HZ, 45000), kisi('Öğretmen', EG, 'Sınıf Öğretmeni', 36521.1)]);
   const u = J('R.pers.slice(0, 4).map((o) => o.uyari)'); k = kontrol('Mevcut net maaşı Ocak');
   ok(k.v === 1 && /ÖNCEKİ \(Aralık\) maaş olmalı; zamlı maaş yazılırsa zam iki kez hesaplanır/.test(u[0]) && !/ÖNCEKİ/.test(u[1] + u[2] + u[3]), 'yalnız asgari ücret bandındaki Ocak zamlı kişide (45.000 ve Eylül zamlıda yok)');
@@ -157,14 +157,14 @@ setTimeout(() => {
   let fm = ''; try { fm = F('2027-01'); } catch (e) { fm = 'HATA ' + e.message; }
   ok(/beyanname ayı 2027-01/.test(fm), 'Ocak 2027 beyannamesi uygulanırken not: ' + String(fm).slice(0, 120));
 
-  console.log('B2) adı boş satır');
+  console.log('adı boş satır');
   kur([kisi('Öğretmen A', EG, 'Sınıf Öğretmeni', 45000), kisi(null, EG, 'Sınıf Öğretmeni', 45000)]);
   const sn = satir('Sınıf Öğretmeni'); k = kontrol('adı boş ama görevi');
   ok(sn.I === 1 && ev('R.pers[1].Y') === 0 && k.v === 1 && /^HATA.*norm kadroda mevcut sayılmadı; açık 1 kişi arttı \(norm açığı —, vergi öncesi kâr —\)/.test(k.ad) && /açık 1 kişi arttı \(norm açığı \+[\d.]+ TL, vergi öncesi kâr [-+]?[\d.]+ TL\)/.test(ev('(() => { const g = R.gecersiz; R.gecersiz = []; const x = adsizEtki(); R.gecersiz = g; return x; })()')) && ev('R.pers[1].sev') === 'hata' && /Ad yazılmadı/.test(ev('R.pers[1].uyari')), 'norm mevcut 1, maliyet 0; Kontroller HATA, satır işaretli');
   ev(`S.personel[1].ad = 'Yeni öğretmen 1'; touch();`);
   ok(satir('Sınıf Öğretmeni').I === 2 && ev('R.pers[1].Y') > 0 && kontrol('adı boş ama görevi').ok, 'ad yazılınca ikisine de girer, uyarı kalkar');
 
-  console.log('B3, B8, B10) öğrenci indirimleri ve diğer gelir');
+  console.log('öğrenci indirimleri ve diğer gelir');
   ev(`S.ogr[5].burslu = 18; S.ogr[5].bursOran = null; touch();`); k = kontrol('burs oranı boş');
   ok(k.v === 1 && k.ad.includes(ev('S.ogr[5].ad')), 'burslu 18, oran boş: sınıf adıyla uyarı');
   ev(`Object.assign(S.ogr[5], { burslu: 45, bursOran: 1, kardes: 10, personelCocuk: 4 }); touch();`);
@@ -200,7 +200,7 @@ setTimeout(() => {
   ok(k.v === 1 && k.ad.includes('Yaz okulu'), 'fiyat 30.000, adet boş: uyarı');
   ev(`S.params.digerGelir[0].adet = 10; touch();`); ok(kontrol('Diğer gelirlerde').ok, 'adet yazılınca kalkar');
 
-  console.log('B4) boş ana varsayım');
+  console.log('boş ana varsayım');
   const ze = () => J('R.zorunluEksik');
   const z0 = ze().length;
   for (const [a, m] of [['asgOcak0', '2026 asgari ücreti'], ['asgOcak1', '2027 asgari ücreti'], ['asgOcak2', '2028 asgari ücreti'], ['enflasyon', '2027 enflasyon tahmini'], ['tefeTufe', '(ÜFE + TÜFE) / 2 oranı']]) {
@@ -208,7 +208,7 @@ setTimeout(() => {
   }
   ev(`window.__x = S.params.enflasyon2; S.params.enflasyon2 = null; touch();`); ok(ze().length === z0, '2028 enflasyonu boş kalabilir'); ev('S.params.enflasyon2 = window.__x; touch();');
 
-  console.log('B5, B6) ek ödeme anlatımı, asgari ücret altı');
+  console.log('ek ödeme anlatımı, asgari ücret altı');
   // kadrolu 5.000: Eyl–Oca 5 ay + Şubat yarım + Mar–May 3 ay + Haziran yarım = 9 aylık
   kur([kisi('Öğretmen A', EG, 'Sınıf Öğretmeni', 60000), kisi('Öğretmen B', EG, 'Sınıf Öğretmeni', 60000, { digerEk: 5000 })]);
   const ek = J('R.bordro[1].slice(8).map((x, i) => x.G - R.bordro[0][8 + i].G)');

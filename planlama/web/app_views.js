@@ -74,7 +74,7 @@ function eksikVeriler() {
   if (!R.ig.rows.some((r) => r.tip === 'veri' && r.J > 0)) ek('İşletme giderleri girilmemiş (mizanı yapıştırın ya da tutarları girin)', 'ig');
   const olc = S.norm.gorevler.filter((g, i) => !E.blank(g.ad) && g.yontem === 'Ders saati' && R.norm.rows[i].G > 0 && !(E.N(g.olcut) > 0)).map((g) => g.ad); if (olc.length) ek('Norm ölçütü (öğretmen haftalık ders saati) girilmemiş: ' + adlar(olc), 'norm');
   const kadOgr = [R.og[0].R, R.og.slice(1, 5).reduce((a, o) => a + o.R, 0), R.og.slice(5).reduce((a, o) => a + o.R, 0)];
-  const okt = S.norm.cizelge.filter((cz, i) => i < 16 && [[0], [1, 2, 3, 4], [5, 6, 7, 8]].some((js, k) => kadOgr[k] > 0 && js.some((j) => R.norm.cizelge[i].saat[j] > 0) && E.blank(cz['okutan' + (k + 1)]))).map((cz, i) => PLAN_LIB_DATA.courses[S.norm.cizelge.indexOf(cz)]);
+  const okt = S.norm.cizelge.filter((cz, i) => i < 16 && [[0], [1, 2, 3, 4], [5, 6, 7, 8]].some((js, k) => kadOgr[k] > 0 && js.some((j) => R.norm.cizelge[i].saat[j] > 0) && E.blank(cz['okutan' + (k + 1)]) && !ekKutusu(cz, i, k + 1))).map((cz, i) => PLAN_LIB_DATA.courses[S.norm.cizelge.indexOf(cz)]);
   const nv = S.norm.native, nS = R.plan && R.plan.native;
   if (nv && nS && [[0], [1, 2, 3, 4], [5, 6, 7, 8]].some((js, k) => kadOgr[k] > 0 && js.some((j) => nS[j] > 0) && E.blank(nv['okutan' + (k + 1)]))) okt.push('İngilizce – Native öğretmen');
   if (okt.length) ek('Dersi okutan görev seçilmemiş: ' + adlar(okt), 'norm');
@@ -105,7 +105,7 @@ RENDER.baslangic = function () {
   ];
   const mark = { ok: '✔', no: '◻', bad: '⚠', opt: '—' };
   const diger = digerCalismalar();
-  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${devirNotuHtml('devirNotu')}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${asgariHtml()}${birimHtml('birimMsg')}${dilimHtml()}${indirimHtml()}${bursHtml()}${ogrTabanHtml()}${tahsilHtml()}${ayrilisHtml()}${kiraHtml()}${veliHtml()}${oncesiHtml()}${tahminHtml()}${odenekHtml()}
+  $('#v-baslangic').innerHTML = `${FATURA_MSG ? `<div class="msg ${FATURA_MSG.hata ? 'e' : 'i'}" id="faturaMsg">${FATURA_MSG.metin}</div>` : ''}${depoNotuHtml()}${devirNotuHtml('devirNotu')}${mebKuralHtml()}${ekTakvimHtml()}${etutMsgHtml()}${norm24Html()}${gorevMsgHtml()}${cinsMsgHtml()}${ingMsgHtml()}${nkBaslangicHtml()}${kitapMsgHtml()}${kiraMsgHtml()}${igTemizMsgHtml()}${giderMsgHtml()}${mizanKipMsgHtml()}${asgariHtml()}${birimHtml('birimMsg')}${dilimHtml()}${indirimHtml()}${bursHtml()}${ogrTabanHtml()}${ekDersHtml()}${tahsilHtml()}${ayrilisHtml()}${kiraHtml()}${veliHtml()}${oncesiHtml()}${tahminHtml()}${odenekHtml()}
 ${diger.length ? `<div class="msg i" id="depoMsg">Bu dosya <b>${esc((S.fatura && S.fatura.kurum) || S.meta.okul || 'bu')}</b> çalışmasını açtı. Bu tarayıcıda kayıtlı diğer çalışmalar: ${diger.map(esc).join(', ')} – her biri kendi kurumunun dosyasıyla açılır, birbirine karışmaz.</div>` : ''}
 <div class="card"><h2>${esc(S.meta.okul || 'Okul')} – ${R.V.yil}-${String(R.V.yil + 1).slice(2)} Eğitim-Öğretim Yılı</h2>
 <div class="msg ${u ? 'e' : 'i'}" style="font-size:15px;font-weight:600">${R.zorunluEksik.length ? `Eksik veri: ${R.zorunluEksik.length} (${R.zorunluEksik.join(', ')}) – girilince kâr / zarar hesaplanır${u ? `; ${u} kontrol uyarısı var` : ''}` : u ? `⚠ ${u} kontrol UYARI veriyor – <a class="lnk" data-go="ozet">Sonuç (ayrıntı) › Kontroller ▸</a>` : '✔ Tüm kontroller TAMAM'}</div>${girisKontrolHtml()}
@@ -195,7 +195,7 @@ RENDER.yonetim = function () {
 
 // ---------------------------------------------------------------- Özet
 function trOz(t, i) { return `<tr><td class="l">${esc(t.sinif)}</td>${td(F(t.ogr, 'int'))}${td(F(t.sube, 'int'))}${td(F(t.gecenYil, 'z'))}${td(F(t.tavan, 'z'))}${td(F(t.gerekli, 'int'))}${td('<b>' + F(t.uygulanan, 'int') + '</b>')}${td(F(t.artis, 'pct'))}<td class="c${String(t.durum).indexOf('TAVAN') >= 0 ? ' amber' : ''}">${esc(t.durum)}</td>${td(F(t.etut, 'z'))}${td(F(t.takviye, 'z'))}${td(F(t.yemek, 'z'))}${td(F(t.kitap, 'z'))}${td('<b>' + F(t.paket, 'int') + '</b>')}${td(F(t.paketArtis, 'pct'))}</tr>`; }
-// Tek kâr oranı (karar 09.12.2026): tek paket kipinde Varsayımlar'da yalnız okul geneli hedef kâr oranı; kalem oranları ve diğer gelir payı gizli
+// Tek kâr oranı: tek paket kipinde Varsayımlar'da yalnız okul geneli hedef kâr oranı; kalem oranları ve diğer gelir payı gizli
 RENDER.varsayim = function () {
   const on = $('#odenekNot'), od = R.odenek, ek = R.ek, rs = $('#riskSonuc');
   if (on) on.innerHTML = E.N(S.params.odenekNet) > 0 ? ` <b>Hesap:</b> brüt ${F(od.brut0, 'd2')} TL × (1 + ${F(od.artis, 'pct')}) = ${F(od.brut, 'd2')} TL; ${F(od.kisi, 'int')} kişi, yıllık maliyet ${F(od.maliyet, 'int')} TL.${od.vergi > 0.005 ? ` Açıklanan tutarı aşan kısmın gelir vergisi ${F(od.vergi, 'int')} TL; bu vergi yüzünden brüt büyür (kişi başı ortalama ${F(od.brutTop / od.kisi, 'd2')} TL).` : ''}` : '';
@@ -223,7 +223,7 @@ ${k.map((x) => satir(esc(x.kal === 'Eğitim' ? 'Eğitim + etüt' : x.kal), x.gid
 RENDER.ozet = function () {
   const oz = R.ozet, t = oz.tabloTop, g = oz.gosterge, gz = gecersizMi() ? ' style="display:none"' : '';
   const brow = (l, v, o) => `<tr class="${o || ''}"><td>${l}</td>${td(F(v, 'int'))}${td(F(oz.perOgr(v), 'int'))}</tr>`;
-  // Kurumlar vergisi hesabı (27.11.2026): 25x alımları matraha geri eklenir, yalnız amortisman düşülür (VUK md. 313/315)
+  // Kurumlar vergisi hesabı: 25x alımları matraha geri eklenir, yalnız amortisman düşülür (VUK md. 313/315)
   const kvSatirlari = () => {
     const k = oz.kvDetay, omur = k.satir.map((a) => `${esc(a.kod)}: ${F(a.omur, 'int')} yıl`).join(', ');
     return `<tr class="sec" id="kvHesap"><td colspan="3">KURUMLAR VERGİSİ HESABI</td></tr>${brow('Vergi öncesi kâr / zarar', k.vok)}${brow('Eklenen: 253–255 sabit kıymet alımları (vergide gider yazılmaz)', k.alim)}${brow(`Düşülen: bu yılın alımlarının amortismanı (${omur}; Varsayımlar)`, -k.amortYeni)}${brow('Düşülen: önceki yıllarda alınanların bu yılki amortismanı', -k.amortOnceki)}${k.kkeg > 0.5 ? brow('Eklenen: tahsil edilemeyen alacak (kanunen kabul edilmeyen gider)', k.kkeg) : ''}${brow('Kurumlar vergisi matrahı', k.matrah, 'tot')}${R.ek.tahsil > 0.5 && !(k.kkeg > 0.5) ? `<tr id="supheliNot"><td colspan="3" class="l o"><small>Matrahta tahsil edilemeyen alacak (${F(R.ek.tahsil, 'int')} TL) gider sayılmıştır: şüpheli alacak karşılığının gider yazılması koşullara bağlıdır; mali müşavirinizden teyit edin.</small></td></tr>` : ''}`;
@@ -258,7 +258,7 @@ ${oz.kontrol.map((k) => `<tr><td style="white-space:normal">${esc(k.ad)}</td>${t
 };
 
 // ---------------------------------------------------------------- Ücret Hesabı
-// 3.3 Karar tablosuna “Kitap uygulama fiyatı” sütunu (yalnız tek paket kipinde görünür; karar 11.12.2026)
+// 3.3 Karar tablosuna “Kitap uygulama fiyatı” sütunu (yalnız tek paket kipinde görünür)
 function kararGrid(h) {
   let n = 0;
   return h.replace('</th></tr></thead>', '</th><th class="inh kitapUygSut">Kitap uygulama fiyatı</th></tr></thead>')
@@ -384,7 +384,7 @@ function viewMizan() {
 <div class="tw st sbt s3" style="max-height:68vh"><table id="tblmizan"><thead><tr><th>#</th><th class="inh">Hesap kodu</th><th class="inh">Hesap adı</th><th class="inh">Geçen yıl tam dönem (Eylül–Ağustos)</th><th class="inh">Geçen yıl Eylül–Kasım (3 ay)</th><th class="inh">Bu yıl Eylül–Kasım (3 ay)</th><th class="inh">Geçen yıl Ağustos</th><th class="inh">Bu yıl Ağustos</th><th>Eşleşme</th><th class="noprint">Düzeltme</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // Fatura verisinin gider kalemi kodları; mizan satırının ait olduğu kalem (alt hesap dahil). Fatura verili kalemde Ağustos sütunları
-// kullanılmadığından düzeltme yalnız c / d / e'de aranır (İşletme Giderleri ile aynı kural – 14.12.2026).
+// kullanılmadığından düzeltme yalnız c / d / e'de aranır (İşletme Giderleri ile aynı kural).
 const faturaKodlari = (fg) => ((fg && Array.isArray(fg.kalemler)) ? fg.kalemler : []).map((k) => (!k || typeof k !== 'object' || E.blank(k.kod) ? '' : String(k.kod))).filter(Boolean);   // bozuk kalem atlanır
 const mizanEfKod = (m) => { const k = E.blank(m.kod) && m.orj ? m.orj.kod : m.kod; return E.blank(k) ? '' : String(k); };
 const kodaAit = (kod, kodlar) => !!kod && kodlar.some((f) => String(kod).indexOf(f) === 0);
@@ -451,7 +451,7 @@ function mizanGeri(a) {        // satırı programdan gelen değere döndürür;
   MIZAN_SUT.forEach((k, c) => { const el = document.querySelector(`[data-g="mz"][data-r="${i}"][data-c="${c}"]`); if (el) el.value = dispBlur(yeni[k], c < 2 ? 'text' : 'tl'); });
   touch();
 }
-// “Programın mizanına dön” (karar 14.12.2026): bütün tablo programın son verisiyle yeniden kurulur, kip 'program'. Tek onay.
+// “Programın mizanına dön”: bütün tablo programın son verisiyle yeniden kurulur, kip 'program'. Tek onay.
 const MIZAN_SATIR = 500;
 const mizanBosMu = (m) => !m || (!m.orj && MIZAN_SUT.every((k) => E.blank(m[k])));
 function mizanProgramaDon(sor) {
@@ -476,7 +476,7 @@ function kisalt(ad) {
 }
 function kadroKarsilastir() {
   const kp = S.fatura && S.fatura.personel; if (!kp || !Array.isArray(kp.kisiler)) return null;
-  // Adı boş beyanname kaydı eşleştirilemez ve listeye eklenmez (28.11.2026).
+  // Adı boş beyanname kaydı eşleştirilemez ve listeye eklenmez.
   const kisiler = kp.kisiler.filter((b) => b && typeof b === 'object' && !E.blank(b.ad) && String(b.ad).trim() !== '');
   // bagli: beyannameden eklenmiş (mavi) satır – adı hâlâ beyannamedeki kısaltma
   const plan = S.personel.map((p, i) => ({ i, ad: p.ad, k: kisalt(p.ad), grup: p.sinif, bagli: !!(p.belge && p.belge.ad === p.ad), brut: p.belge ? E.N(p.belge.brut) : null })).filter((p) => !E.blank(p.ad));
@@ -579,7 +579,7 @@ function planVerisi(S0, R0) {
   if (banka && ek.pos > 0.005) Object.assign(banka, { tutar: r2(banka.tutar + ek.pos), aylik: banka.aylik.map((x, m) => r2(x + ek.pos * n.kdvPay[m])) }, posNot);
   else ekKalem('780.01', 'POS komisyonu / taksit maliyeti', ek.pos, n.kdvPay, posNot);
   ekKalem('654.01', S.params.tahsilKurali === 'kkeg' ? 'Tahsil edilemeyen alacak (kanunen kabul edilmeyen gider)' : 'Tahsil edilemeyen (şüpheli) alacak – hesap için mali müşavir teyidi gerekir', ek.tahsil, n.kdvPay, TAHMINI);
-  // Yıl içi ayrılış (karar 26.12.2026): faturalar aylık kesildiği için ayrılan öğrencinin kalan aylarında gelir kaydı oluşmaz, 610 kullanılmaz.
+  // Yıl içi ayrılış: faturalar aylık kesildiği için ayrılan öğrencinin kalan aylarında gelir kaydı oluşmaz, 610 kullanılmaz.
   // Kalem planın toplamında durur ama hesap kodu taşımaz (params.ayrilisKurali 'faturasiz'; boş / 'kalsin' = önceki 610.01 satırı).
   if (S.params.ayrilisKurali === 'faturasiz') ekKalem('AYRILIS', 'Yıl içi ayrılış: kesilmeyecek faturalar − azalan gider', ek.ayrilis, n.ayrPay, TAHMINI);
   else ekKalem('610.01', 'Yıl içi ayrılış (alınmayan ücret − azalan gider) – hesap için mali müşavir teyidi gerekir', ek.ayrilis, n.ayrPay, TAHMINI);
@@ -637,7 +637,7 @@ function planHatalari(p) {
   return h;
 }
 
-// ---------------------------------------------------------------- Okulist Analiz verisi (satış + gider;  – Satış Faturası)
+// ---------------------------------------------------------------- Okulist Analiz verisi (satış + gider)
 const FATURA_TUR = 'fatura-okuyucu/kayit-ucreti';
 let FATURA_MSG = null;
 const trk = (s) => String(s === null || s === undefined ? '' : s).toLocaleLowerCase('tr-TR');
@@ -646,7 +646,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   if (!F || F.tur !== FATURA_TUR) throw new Error('Bu dosya Okulist Analiz programının Kayıt Ücreti verisi değil.');
   const sy = (x) => { if (x === null || x === undefined || x === '') return null; const n = Number(x); return isFinite(n) ? n : null; };
   const ms = [];
-  // gerçek veri aktarımı (17.12.2026): örnek veriden kalan İşletme Giderleri deneme tutarları temizlenir (birebir eşleşme), şerit kalkar
+  // gerçek veri aktarımı: örnek veriden kalan İşletme Giderleri deneme tutarları temizlenir (birebir eşleşme), şerit kalkar
   const nOi = ornekIgTemizle(S);
   if (nOi) ms.push(`örnek veriden kalan ${nOi} gider satırının deneme tutarı temizlendi (satırlar fatura / mizan verisini kullanıyor)`);
   const nOm = ornekMizanTemizle(S);       // örnek verinin mizan satırları kendi mizanınız sayılmasın (programın mizanını engellemesin)
@@ -656,11 +656,11 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   }
   if (S.ui) delete S.ui.ornekVeri;
   if (Array.isArray(F.mizan)) {
-    // 'program' kipinde program değeri m.orj'da saklanır (istek 14.12.2026: mizanda elle düzeltme işletme giderlerine yansır). Yeniden yüklemede HÜCRE
+    // 'program' kipinde program değeri m.orj'da saklanır (mizanda elle düzeltme işletme giderlerine yansır). Yeniden yüklemede HÜCRE
     // bazında: yalnız eski program değerinden farklı hücre (ve elle değiştirilen hesap adı) korunur, öbür hücreler ve orj yeni veriden gelir;
     // korunan hücrede programın değeri de değiştiyse iletide yazılır. Kodu yeni veride olmayan düzeltilmiş satır ve elle eklenen satır sona eklenir.
     const deger = (m) => ({ kod: E.blank(m.kod) ? null : String(m.kod), ad: E.blank(m.ad) ? null : String(m.ad), c: sy(m.c), d: sy(m.d), e: sy(m.e), da: sy(m.da), ea: sy(m.ea) });
-    // Tablo kipi (karar 14.12.2026; engine.js mizanKip): fatura verisi yokken tabloya yazılmışsa 'kendi', boşsa 'program'; fatura verisi
+    // Tablo kipi (engine.js mizanKip): fatura verisi yokken tabloya yazılmışsa 'kendi', boşsa 'program'; fatura verisi
     // varken kayıtlı kip korunur – yeniden yükleme kipi DEĞİŞTİRMEZ. 'kendi' kipinde tabloya hiç dokunulmaz.
     const kalemKod = faturaKodlari(F.gider), pre = kodaAit;
     const eskiSatir = (S.mizan || []).filter((m) => !mizanBosMu(m));
@@ -679,7 +679,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
     const SUTAD = { c: 'geçen yıl tam dönem', d: 'geçen yıl Eylül–Kasım', e: 'bu yıl Eylül–Kasım', da: 'geçen yıl Ağustos', ea: 'bu yıl Ağustos' };
     let korunan = 0, elleSatir = 0; const notlar = [], kodYok = [];
     eski.forEach((m) => {
-      // yalnız adı değişen satır korunur ama “düzeltilen” sayılmaz; fatura verili kalemde Ağustos sütunu da sayılmaz (sınama)
+      // yalnız adı değişen satır korunur ama “düzeltilen” sayılmaz; fatura verili kalemde Ağustos sütunu da sayılmaz
       const sayilir = E.mizanSatirDegisti(m, mizanSutunlari(m, kalemKod));
       const ok = m.orj ? m.orj.kod : null, j = ok === null ? -1 : S.mizan.findIndex((x, xi) => x.orj && x.orj.kod === ok && !dolu.has(xi));
       if (j < 0) {                                                              // kodu yeni veride yok ya da elle eklenmiş: elle satır olarak kalır
@@ -729,7 +729,7 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
   if (personel) ms.push(`kesinleşen kadro (${personel.kisiler.length} kişi)`);
   const mizanProg = PROGRAM_MIZAN || (S.fatura && Array.isArray(S.fatura.mizan) ? S.fatura.mizan : null); PROGRAM_MIZAN = null;
   S.fatura = { kimlik: F.kimlik || null, kurum: F.kurum || null, butceYili: F.butceYili || null, olusturma: F.olusturma || null, yuklenme: new Date().toISOString().slice(0, 10), satis: F.satis || null, gider, personel,
-    mizan: mizanProg,     // programın son mizanı (“Programın mizanına dön” için; karar 14.12.2026)
+    mizan: mizanProg,     // programın son mizanı (“Programın mizanına dön” için)
     vukSinir: F.vukSinir && E.N(F.vukSinir.sinir) > 0 ? { yil: E.N(F.vukSinir.yil), sinir: E.N(F.vukSinir.sinir) } : null,   // demirbaş sınırı (Okulist Analiz'in tablosu)
     ufeTufe: ufeTufeGecerli(F.ufeTufe) ? F.ufeTufe : null };   // son açıklanan ÜFE / TÜFE on iki aylık ortalamaları (BTSO; yalnız öneri)
   if (personel) {    // beyannamede olup planda olmayan kişiler boş satırlara eklenir (bir kez; silinen yeniden eklenmez)
@@ -739,14 +739,14 @@ function faturaUygula(F) {      // yalnız faturadan gelen alanlar değişir: mi
     const k = kadroKarsilastir(), ekl = ((S.ui && S.ui.belgeEklenen) || []).slice(), eklSay = {}, beySay = {}; let n = 0, ng = 0;
     ekl.forEach((a) => { eklSay[a] = (eklSay[a] || 0) + 1; });
     personel.kisiler.forEach((b) => { if (b && !E.blank(b.ad)) beySay[b.ad] = (beySay[b.ad] || 0) + 1; });
-    // önceden eklenmiş (mavi) satırların beyanname bilgisi yeni veriyle tazelenir (brüt, gün, kısmi süreli – 05.12.2026 düzeltmesi
+    // önceden eklenmiş (mavi) satırların beyanname bilgisi yeni veriyle tazelenir (brüt, gün, kısmi süreli –
     // eski kayıtlara da yansısın); elle yazılan alanlar değişmez
     (k ? k.eslesen : []).forEach((e) => { const p = S.personel[e.plan.i]; if (e.plan.bagli && p && p.belge) Object.assign(p.belge, { ay: personel.ay || p.belge.ay || null, brut: E.N(e.b.brut), gun: E.N(e.b.gun), grup: e.b.grup || null, kismi: !!e.b.kismi, net: E.blank(e.b.net) ? null : E.N(e.b.net), nobet: E.N(e.b.nobet) > 0 ? E.N(e.b.nobet) : null }); });
     (k ? k.eslesen : []).forEach((e) => { if (e.plan.bagli && belgeGoreviUygula(e.plan.i, e.b)) ng++; });   // önceden eklenmiş, görevi boş satırlar
     (k ? k.beyanda : []).forEach((b) => {
       if ((eklSay[b.ad] || 0) >= beySay[b.ad]) return;
       // yalnız BÜTÜNÜYLE boş satır kullanılır: adı silinmiş ama sınıfı / görevi / saati kalmış satıra eklenen kişi o satırın
-      // eski seçimlerini alıyordu (05.12.2026: hizmetli “Eğitim personeli / D. Eğitimi” göründü); yoksa yeni satır açılır.
+      // eski seçimlerini alıyordu (hizmetli “Eğitim personeli / D. Eğitimi” göründü); yoksa yeni satır açılır.
       let i = S.personel.findIndex(bosPersonelSatiri);
       if (i < 0) { S.personel.push(clone(DEFAULTS.personel[0])); i = S.personel.length - 1; }
       Object.assign(S.personel[i], { ad: b.ad, id: persYeniId(), tur: E.blank(S.personel[i].tur) ? 'Kadrolu' : S.personel[i].tur,
@@ -823,7 +823,7 @@ const NAKIT_SATIR = [['b', 'GİRİŞLER'], ['pesin', 'Peşin tahsilat (KDV hari�
   ['b', 'KDV DURUMU'], ['kdvSatis', 'Hesaplanan satış KDV’si (fatura ayında)'], ['kdvAlis', 'Alış KDV’si'], ['kdvDevIn', 'Önceki aydan devreden KDV'], ['kdvOdenecek', 'Ay sonu: ödenecek KDV'], ['kdvDevOut', 'Ay sonu: devreden KDV']];
 // ek ders satırı yalnız tutarı varken, norm açığının üstünde görünür
 const nakitSatirlari = () => NAKIT_SATIR.flatMap((x) => (x[0] === 'norm' && R.nakit.toplam.ekDers > 0.5 ? [['ekDers', 'Ek ders: atölye / kulüp'], x] : [x])).filter(([k]) => !['g26', 'ayrilis', 'tahsilKayip', 'pos', 'tasarruf'].includes(k) || Math.abs(R.nakit.toplam[k]) > 0.5);
-// Eylül öncesi tahsilat (V.1.2, karar 24.12.2026)
+// Eylül öncesi tahsilat (V.1.2)
 function oncekiTablo(n) {
   const o = n.onceki, ekli = S.params.nakitOncesi === 'ekle'; if (!o.aylar.length) return '';
   const st = [['pesin', 'Peşin tahsilat (KDV hariç)'], ['taksit', 'Taksit tahsilatı (KDV hariç)'], ['kdv', 'Tahsil edilen satış KDV’si'], ['kesinti', 'Tahsil edilemeyen alacak ve POS komisyonu'], ['toplam', 'EYLÜL ÖNCESİ TAHSİLAT', 'tot']].filter(([k]) => k !== 'kesinti' || Math.abs(o.kesinti) > 0.5);
@@ -854,7 +854,7 @@ ${oncekiTablo(n)}<div class="tw st sbt s1"><table class="nakit"><thead><tr><th>K
 };
 
 // ---------------------------------------------------------------- Veli ücret listesi
-// Dönem fiyatları (istek 09.12.2026: erken kayıt dönemlerindeki veli fiyatları):
+// Dönem fiyatları (erken kayıt dönemlerindeki veli fiyatları):
 // erken kayıt indirimi motordaki gibi eğitime, seçime göre etüde ve yemeğe uygulanır (app_ozet.js donemKalemi – Fiyatlar sayfasıyla tek hesap);
 // kitap-kırtasiye indirimsiz eklenir, takviye pakete dahil değildir. Kişiye bağlı indirimler (sadakat, kardeş, personel çocuğu, burs,
 // peşin) tabloya girmez. Motor yuvarlamaz; tutar kuruşlu çıkarsa kuruşuyla yazılır. Yalnız gösterim – hesap değişmez.
@@ -899,21 +899,21 @@ function yearRollover(S0, R0) {
   const n = clone(S0), P = n.params, d = R0.derived;
   n.meta.butceYili = E.N(S0.meta.butceYili) + 1;
   P.asgOcak0 = S0.params.asgOcak1; P.asgOcak1 = S0.params.asgOcak2;
-  if (!E.blank(S0.params.enflasyon2)) { P.enflasyon = S0.params.enflasyon2; P.enflasyon2 = null; }   // sonraki yılın tahmini (26.11.2026)
+  if (!E.blank(S0.params.enflasyon2)) { P.enflasyon = S0.params.enflasyon2; P.enflasyon2 = null; }   // sonraki yılın tahmini
   P.asgOcak2 = E.N(S0.params.asgOcak2) && E.N(S0.params.asgOcak1) ? Math.round(E.N(S0.params.asgOcak2) * E.N(S0.params.asgOcak2) / E.N(S0.params.asgOcak1)) : S0.params.asgOcak2;
   P.gvLimit1 = d.lim2.slice(0, 4);
   P.mezunOgr = E.N(R0.og[R0.og.length - 1].R);      // sınıf atlayanlar “mevcut”a geçer, bu yılın son sınıfı mezun olur (öğrenci artışının tabanı)
   P.donem = P.donem.map((x) => ({ bas: yilEkle(x.bas), bit: yilEkle(x.bit), indirim: x.indirim }));
   P.ekUcret = d.ekUcret[2]; P.ekUcretYeni = null; P.ekUcretSonraki = null;
   P.takUcret = E.blank(S0.params.takUcret) ? null : d.takUcret[2];   // takviye ücreti ek ders gibi devreder (boşsa boş kalır: ek ders ücreti kullanılır)
-  // takvim kuralında (09.12.2026) ekUcret[2] / takUcret[2] bütçe yılının Aralık ücretidir (Temmuz basamağı) → yeni yılın “mevcut”u
+  // takvim kuralında ekUcret[2] / takUcret[2] bütçe yılının Aralık ücretidir (Temmuz basamağı) → yeni yılın “mevcut”u
   const enfA = E.N(S0.params.enflasyon), enfB = E.blank(S0.params.enflasyon2) ? enfA : E.N(S0.params.enflasyon2);
   const ozelAralik = (u) => E.xround(E.xround(u * (1 + enfA / 2), 0) * (1 + enfB / 2), 0);
   n.ucret.ilan = hamMotor(R0).map((o) => [o.R, o.E === 0 ? 0 : o.Y, o.F === 0 ? 0 : o.AG, o.AO, o.AW]);
   n.ucret.karar = n.ucret.karar.map(() => [null, null, null, null, null]);
   n.ucret.kitapUyg = (n.ucret.kitapUyg || []).map(() => null);
   n.ogr = n.ogr.map((o, i) => ({ ad: o.ad, kademe: o.kademe, giris: o.giris, mevcut: i === 0 ? 0 : R0.og[i - 1].R, yen: [null, null, null, null, null], yeni: [null, null, null, null, null], sube: o.sube, kardes: null, personelCocuk: null, idariCocuk: null, pesin: null, burslu: null, bursOran: o.bursOran, muaf: null, etutAlan: null, takviyeAlan: null }));
-  // Motorun “mevcut net”i bütçe yılından önceki Aralık'ın maaşıdır (24.12.2026): devreden değer bu yılın Aralık maaşıdır (bordronun 12. ayı). Eylül–
+  // Motorun “mevcut net”i bütçe yılından önceki Aralık'ın maaşıdır: devreden değer bu yılın Aralık maaşıdır (bordronun 12. ayı). Eylül–
   // Aralık zamlıda Ağustos maaşıyla aynıdır; Ocak–Ağustos zamlıda Ağustos maaşı sonraki yılın zammını içerir, yeni yılda ikinci kez uygulanırdı. Elle
   // yazılmış “bir sonraki net” bu bütçe dönemine düşüyorsa yeni yılın “net maaş (elle)” alanına geçer. Ücretlide saat ücreti aynı kuralla.
   n.personel = n.personel.map((p, i) => {
@@ -925,8 +925,8 @@ function yearRollover(S0, R0) {
     const kira = mat > 0 && o.kiraAy && o.kiraBrut ? o.kiraAy[11] : 0;
     return Object.assign({}, p, { mevcutNet: mat ? mat + kira : null }, elle);
   });
-  n.personel.forEach((p, i) => { const k = R0.pers[i] && R0.pers[i].kiraAy; if (!E.blank(p.ad) && k) p.kira = k[11]; });   // kira (09.12.2026)
-  if (S0.params.ekTakvim === 'enflasyon') n.personel.forEach((p) => { if (!E.blank(p.ad) && E.N(p.ozelEkDers) > 0) p.ozelEkDers = ozelAralik(E.N(p.ozelEkDers)); });   // 09.12.2026
+  n.personel.forEach((p, i) => { const k = R0.pers[i] && R0.pers[i].kiraAy; if (!E.blank(p.ad) && k) p.kira = k[11]; });   // kira
+  if (S0.params.ekTakvim === 'enflasyon') n.personel.forEach((p) => { if (!E.blank(p.ad) && E.N(p.ozelEkDers) > 0) p.ozelEkDers = ozelAralik(E.N(p.ozelEkDers)); });
   // hazırlık ödeneği: bütçe yılının tutarı yeni yılın “bu yıl ödenen”i olur; başladığı ay ve yıl içi oranı yeni yılda boş başlar (V.1.2)
   const od = (v) => (E.blank(v) ? v : Math.round(E.N(v) * (1 + R0.odenek.artis) * 100) / 100);
   if (!E.blank(P.odenekNet)) P.odenekNet = od(P.odenekNet);
@@ -949,7 +949,7 @@ function yearRollover(S0, R0) {
   n.mizan = n.mizan.map(MIZAN_BOS);
   n.dagilim = (n.dagilim || []).map(DAGILIM_BOS); P.nakitBaslangic = null;    // nakit: dağılım ve 1 Eylül nakit her yıl yeniden girilir
   if (S0.basit) { const b = basitFromDetail(n); b.dagYen = S0.basit.dagYen.slice(); b.dagYeni = S0.basit.dagYeni.slice(); n.basit = b; n.ui = clone(S0.ui); }
-  if (n.ui) { delete n.ui.mizanProgram; delete n.ui.mizanYerine; delete n.ui.mizanTemiz; delete n.ui.kuralGeri; }      // kuralGeri: “uygulandı – Geri al” satırı önceki yılın kararıdır (V.1.2)
+  if (n.ui) { delete n.ui.mizanProgram; delete n.ui.mizanYerine; delete n.ui.mizanTemiz; delete n.ui.kuralGeri; delete n.ui.ikEzilen; }      // kuralGeri: “uygulandı – Geri al” satırı önceki yılın kararıdır (V.1.2)
   n.ui = n.ui || {}; delete n.ui.devirDayanaksiz; const dy = dayanaksizDevir(n, R0); if (dy.length) n.ui.devirDayanaksiz = dy;
   n.ui.mizanKip = 'program';      // tablo boş, fatura verisi yok: ilk yüklemede tabloya yazılmışsa 'kendi' olur (faturaUygula)
   return n;
@@ -982,7 +982,7 @@ function csv(rows) { return '\ufeff' + rows.map((r) => r.map((c) => { c = Number
 function loadObj(obj) {
   if (!obj || typeof obj !== 'object' || !obj.params || !obj.ogr || !obj.personel) throw new Error('Bu dosya bir Kayıt Ücreti Planlama yedeği gibi görünmüyor.');
   // Yedek önce GEÇİCİ bir durumda açılır, onarılır ve hesaplanır; ancak hatasız hesaplanırsa çalışmanın yerine geçer. Bozuk dosya
-  // açık çalışmayı ve tarayıcı kaydını bozmaz (28.11.2026: yarım yüklenen dosya uygulamayı kilitliyordu).
+  // açık çalışmayı ve tarayıcı kaydını bozmaz (yarım yüklenen dosya uygulamayı kilitliyordu).
   let yeni;
   try {
     yeni = kayittanYukle(clone(obj));
@@ -994,7 +994,7 @@ function loadObj(obj) {
   S = yeni; GST_GERI = null; NORM_GERI = null; PERS_GERI = null; PERS_SEC.clear(); buildAll(); touch(); go('baslangic');      // başka çalışma açılınca göstergenin “Geri al”ı geçersiz
 }
 // Yıl devri yapılabilir mi? Bu yılın öğrencisi ya da hesaplanan ücreti yoksa devir, yeni yılın “geçen yıl ücretleri”ni ve mevcut
-// öğrencilerini sıfır yazar (ikinci kez basılan devir bütün ücretleri siliyordu – 28.11.2026): devir yapılmaz, nedeni söylenir.
+// öğrencilerini sıfır yazar (ikinci kez basılan devir bütün ücretleri siliyordu): devir yapılmaz, nedeni söylenir.
 function yilDevriEngeli() {
   if (!(E.N(R.ogrToplam) > 0)) return 'Bu bütçe yılında öğrenci sayısı girilmemiş (toplam 0). Yıl devri, yeni yılın başlangıcını bu yılın öğrenci sayılarından ve uygulanan ücretlerinden hazırlar; önce Öğrenci ekranını doldurun.';
   if (R.fiyatEksikSon.length) return `Bu yılın ücretleri hesaplanamıyor: ${R.fiyatEksikSon.join(', ')} boş. Yıl devri bu ücretleri yeni yılın “geçen yıl ilan edilen ücretleri” yapar; önce Fiyatlar sayfasında doldurun.`;
@@ -1025,6 +1025,10 @@ const ACT = {
     L.splice(i, 1);
     if (S.ui && S.ui.okunamadi) Object.keys(S.ui.okunamadi).forEach((k) => { if (/^params\.gorevDisi\./.test(k) || k.endsWith('.gorevSaat.' + g.id)) delete S.ui.okunamadi[k]; });      // satırlar kaydı
     gorevDisiCiz();
+  },
+  'gorevtoplu-sil'() {
+    if (!confirm('Ders dışı görevlerde toplu yazılmış öğretmen ve saat değerleri silinsin mi? Hesaba girmedikleri için sonuç değişmez.')) return;
+    S.params.gorevDisi.forEach((g) => { delete g.ogretmen; delete g.saat; }); gorevDisiCiz();
   },
   'fatura-yukle'() { const f = $('#file'); f.value = ''; f.click(); },
   'ogr-fatura'() {
@@ -1060,6 +1064,10 @@ const ACT = {
   'ogrtaban-uygula'() { ogrTabanUygula(S); kuralKaydet('ogrtaban'); buildAll(); touch(); },
   'ogrtaban-kalsin'() { S.params.ogrTabanKurali = 'kalsin'; buildAll(); touch(); },
   'tahsil-uygula'() { tahsilUygula(S); kuralKaydet('tahsil'); buildAll(); touch(); },
+  'ekders-uygula'() { ekDersUygula(S); kuralKaydet('ekders'); buildAll(); touch(); },
+  'mahsup-uygula'() { mahsupUygula(S); kuralKaydet('mahsup'); buildAll(); touch(); },
+  'mahsup-kalsin'() { S.params.ekDersMahsup = 'kalsin'; buildAll(); touch(); },
+  'ekders-kalsin'() { S.params.ekDersKurali = 'kalsin'; buildAll(); touch(); },
   'ayrilis-uygula'() { ayrilisUygula(S); kuralKaydet('ayrilis'); buildAll(); touch(); },
   'ayrilis-kalsin'() { S.params.ayrilisKurali = 'kalsin'; buildAll(); touch(); },
   'tahsil-kalsin'() { S.params.tahsilKurali = 'kalsin'; buildAll(); touch(); },
@@ -1094,7 +1102,7 @@ const ACT = {
   'print-pano'() { yazdir('print-pano'); },
   'csv-ozet'() { const t = R.ozet.tablo; download(`Ucret_Onerisi_${stamp()}.csv`, csv(fiyatEksikCsv().concat([['Sınıf', 'Öğrenci', 'Şube', 'Geçen yıl eğitim', 'MEB tavanı', 'Gerekli', 'Uygulanan eğitim', 'Artış', 'Durum', 'Etüt', 'Takviye', 'Yemek', 'Kitap-kırtasiye', 'Toplam paket', 'Paket artışı']].concat(t.map((r) => [r.sinif, r.ogr, r.sube, r.gecenYil, r.tavan, Math.round(r.gerekli), r.uygulanan, r.artis === '' ? '' : fix(r.artis, 4), r.durum, r.etut, r.takviye, r.yemek, r.kitap, r.paket, r.paketArtis === '' ? '' : fix(r.paketArtis, 4)])))), 'text/csv'); },
   'csv-veli'() { download(`Veli_Ucret_Listesi_${stamp()}.csv`, csv(fiyatEksikCsv(true).concat([['Sınıf', 'Eğitim', 'Etüt', 'Eğitim + Etüt', 'Yemek', 'Kitap-Kırtasiye', 'Takviye Ders', 'Toplam Paket (Takviye hariç)']].concat(R.ozet.tablo.map((r) => [r.sinif, r.uygulanan, r.etut, r.uygulanan + r.etut, r.yemek, r.kitap, r.takviye, r.paket]))
-    // dönem fiyatları (09.12.2026): boş satırdan sonra dönem başına eğitim + etüt ve paket
+    // dönem fiyatları: boş satırdan sonra dönem başına eğitim + etüt ve paket
     .concat([[], ['Kayıt dönemlerine göre uygulanacak ücretler (erken kayıt indirimi: eğitim' + (veliIndirim('etut') ? ', etüt' : '') + (veliIndirim('yemek') ? ', yemek' : '') + '; kişiye bağlı indirimler hariç)'],
       ['Sınıf'].concat(...S.params.donem.map((d, i) => [`${i + 1}. dönem (${donemAralik(i)}; indirim %${(E.N(d.indirim) * 100).toLocaleString('tr-TR')}${indDegisir('d' + i) ? ', sınıfa göre değişir' : ''}) Eğitim + Etüt`, `${i + 1}. dönem Paket`]))])
     .concat(donemFiyatlari().map((r) => [r.sinif].concat(...r.donem.map((x) => [Math.round(x.egEt * 100) / 100, Math.round(x.paket * 100) / 100])))).concat(indCsv()))), 'text/csv'); },
@@ -1112,7 +1120,7 @@ const ACT = {
 };
 // ---------------------------------------------------------------- Norm Kadro paylaşım dosyası (salt okunur, tek başına HTML)
 const TELIF = "Tüm hakları Dijital Eğitim'e aittir.";
-// paylaşım dosyasında da Eğitim Birimi ortak saatlerinden farklı hücreler listelenir (istek 09.12.2026)
+// paylaşım dosyasında da Eğitim Birimi ortak saatlerinden farklı hücreler listelenir
 function ortakFarkShare() {
   const l = ortakFarklar().map(ortakFarkYaz);
   return l.length ? `<div class="card" style="background:#fff4c2;border:1px solid #e0b400"><b>⚠ Eğitim Birimi ortak saatlerinden farklı bir uygulama yapıldı; Eğitim Birimi ile görüşülmesi gerekir.</b><ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : '';
@@ -1132,7 +1140,7 @@ function normShareHtml(withCost) {
     if (!plan && E.blank(ad) && saat.every((x) => !x)) return '';
     const nv = S.norm.native, nr = n.cizelge[S.norm.cizelge.length];
     const natTr = (i === 6 && nv && nr && nr.M > 0) ? `<tr><td class="l">İngilizce – Native öğretmen</td><td class="l">${e(nv.okutan1 || '')}</td><td class="l">${e(nv.okutan2 || '')}</td><td class="l">${e(nv.okutan3 || '')}</td>${saatler(nr.saat, S.norm.cizelge.length).map((x) => `<td>${z(x)}</td>`).join('')}<td class="r">${NF0.format(nr.M)}</td></tr>` : '';
-    return `<tr><td class="l">${e(natTr ? 'İngilizce – Türk öğretmen' : (ad || ''))}</td><td class="l">${e(c.okutan1 || '')}</td><td class="l">${e(c.okutan2 || '')}</td><td class="l">${e(c.okutan3 || '')}</td>${saatler(saat, i).map((x) => `<td>${z(x)}</td>`).join('')}<td class="r">${NF0.format(n.cizelge[i].M)}</td></tr>` + natTr;
+    return `<tr><td class="l">${e(natTr ? 'İngilizce – Türk öğretmen' : (ad || ''))}</td>${[1, 2, 3].map((k) => `<td class="l">${e(ekKutusu(c, i, k) ? EK_YAZI : c['okutan' + k] || '')}</td>`).join('')}${saatler(saat, i).map((x) => `<td>${z(x)}</td>`).join('')}<td class="r">${NF0.format(n.cizelge[i].M)}</td></tr>` + natTr;
   }).join('');
   const gor = S.norm.gorevler.map((g, i) => {
     if (E.blank(g.ad)) return '';
@@ -1176,12 +1184,12 @@ function normShareSave(withCost) {
   const ad = String(S.meta.okul || 'Okul').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü]+/g, '_').replace(/^_+|_+$/g, '') || 'Okul';
   download(`Norm_Kadro_${ad}_${E.N(S.meta.butceYili)}${withCost ? '_maliyetli' : ''}.html`, normShareHtml(withCost), 'text/html');
 }
-ACT['takviye-temizle'] = () => {               // 8. sınıf dışına yazılmış takviye adetleri (karar 09.12.2026: takviye yalnız 8. sınıfta)
+ACT['takviye-temizle'] = () => {               // 8. sınıf dışına yazılmış takviye adetleri (takviye yalnız 8. sınıfta)
   if (!confirm('Ortaokulun son sınıfı dışındaki sınıflara yazılmış takviye ders alan öğrenci adetleri silinsin mi? (Hesaba zaten katılmıyorlar.)')) return;
   const t = E.takviyeSinifi(S.ogr); S.ogr.forEach((r, i) => { if (i !== t) r.takviyeAlan = null; });
   touch(); buildAll();
 };
-ACT['gst-sifirla'] = () => { gstSifirla(); GST.hesaplanan = null; GST.ulasilamaz = false; gstCiz(); };   // gösterge ekranı: plana dön (09.12.2026)
+ACT['gst-sifirla'] = () => { gstSifirla(); GST.hesaplanan = null; GST.ulasilamaz = false; gstCiz(); };   // gösterge ekranı: plana dön
 ACT['gst-uygula'] = () => {                     // gösterge ekranı: plana uygula (onaylı, geri alınabilir)
   if (GST.ulasilamaz) { alert('Göstergede hesaplanamayan bir değer var (“ulaşılamaz”); önce değerleri düzeltin.'); return; }
   const h = gstUygulaHesap();
@@ -1196,8 +1204,8 @@ ACT['gst-geri'] = () => {
   S = GST_GERI.s; GST_GERI = null; buildAll(); touch();
 };
 [-0.15, -0.10, -0.05, 0, 0.05, 0.10].forEach((d) => { ACT['sen:' + d] = () => { S.params.senDelta = d; const el = $('[data-path="params.senDelta"]'); if (el) el.value = dispBlur(d, 'pct'); touch(); }; });
-// Basit girişe geçmek ayrıntılı adetleri DEĞİŞTİRMEZ (karar 09.12.2026
-// önceden geçişte dönem ve indirim adetleri okul geneli oranlarla yeniden dağıtılıyordu). Basit ekranın toplamları ve yüzdeleri
+// Basit girişe geçmek ayrıntılı adetleri DEĞİŞTİRMEZ
+// (önceden geçişte dönem ve indirim adetleri okul geneli oranlarla yeniden dağıtılıyordu). Basit ekranın toplamları ve yüzdeleri
 // ayrıntıdan türetilir; sınıflara dağıtım ancak basit ekranda bir değer değiştirilince yapılır.
 ACT['ogr-basit'] = () => {
   if (S.ui.ogrMod === 'basit') return;
@@ -1344,7 +1352,7 @@ function init() {
   $('#nav').innerHTML = `<div class="brand">Kayıt Ücreti Planlama<small id="ttl"></small></div>` + NAV.map((n) => (n[0] === 'g' ? `<div class="grp">${n[1]}</div>` : `<a href="#${n[0]}" data-v="${n[0]}"><span class="ic">${n[2]}</span>${n[1]}<span class="bd" style="display:none"></span></a>`)).join('') + `<div class="foot"><span id="savest">Henüz kaydedilmedi</span><br>Verileriniz yalnızca bu tarayıcıda saklanır.</div>`;
   $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); go(a.dataset.v); }));
   nkNavSadelestir();
-  // yardım metnindeki {} / {Y} / {Y+1} / {} / {D} çalışmanın bütçe yılıyla yazılır (açık yıl etiketleri, karar 09.12.2026)
+  // yardım metnindeki yıl yer tutucuları çalışmanın bütçe yılıyla yazılır (açık yıl etiketleri)
   $('#v-yardim').innerHTML = HELP_HTML.replace(/\{([YD])([+-]\d)?\}/g, (m, t, k) => (t === 'Y' ? YIL(Number(k || 0)) : DONEM(Number(k || 0))));
   recalc(); buildAll();
   $('#file').addEventListener('change', (e) => {
@@ -1365,7 +1373,7 @@ function init() {
 function oz_mizanEs() { return null; }
 window.addEventListener('DOMContentLoaded', init);
 
-// ---------------------------------------------------------------- Personel listesi filtresi (karar 09.12.2026).
+// ---------------------------------------------------------------- Personel listesi filtresi.
 // Başlığın altında bir satır: Ad soyad araması; Personel sınıfı, Görev / branş,
 // Grup, Çalışma türü seçimi; “Kontrol ve uyarılar”da yalnız uyarısı olanlar. Filtre yalnız satırları gizler – hesap, toplam satırı ve veri
 // değişmez; seçim çalışma dosyasına yazılmaz (PERS_FILTRE bellekte). Satırlar yalnız filtre değişince ya da ekran yeniden kurulunca

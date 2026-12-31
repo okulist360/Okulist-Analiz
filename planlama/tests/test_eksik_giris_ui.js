@@ -117,9 +117,9 @@ if (!tur) {
     b = bak('S.personel[1].ekDers = null; S.personel[2].ekDers = null; S.personel[0].ekDers = null'); ok(b.u.some((x) => /ek ders saati/.test(x)), 'hiçbir öğretmende yazılı olmayan ek ders de sorulur');
     b = bak('S.personel[4].ekDers = null; S.personel[5].takviyeSaat = null'); ok(!b.u.length, 'öğretmen olmayan personelin boş saat kutusu sorulmaz: ' + b.u.join());
     b = bak('S.norm.plan.secim[5] = null'); ok(!b.g && b.u.some((x) => /ders programı/.test(x)), '5. sınıfın boş ders programı uyarıda');
-    // 8c) M5: görev adı ve mizan hesap kodu boşken ücret değişiyorsa ücret sayfalarında not
+    // 8c) görev adı ve mizan hesap kodu boşken ücret değişiyorsa ücret sayfalarında not
     [['norm.gorevler', 'ad'], ['mizan', 'kod']].forEach(([d, k]) => { const n = ev(`S = JSON.parse(window.__T), gp(S, '${d}').length`); for (let i = 0; i < n; i++) { if (ev(`E.blank(gp(JSON.parse(window.__T), '${d}.${i}.${k}'))`)) continue; bak(`S.${d}[${i}].${k} = null`); if (ev('!gecersizMi() && !window.__ayniF(window.__ham(clone(S)), window.__D)')) ok(J('R.fiyatNot').length > 0, `${d}.${i}.${k} boş, ücret değişti: not yok`); } });
-    // 8d) M2: tek kademenin öğrencisi boşken yalnız o satırlar “—”
+    // 8d) tek kademenin öğrencisi boşken yalnız o satırlar “—”
     [[1, 4], [5, 8]].forEach(([a, z]) => { bak(`for (let i = ${a}; i <= ${z}; i++) { S.ogr[i].yen = [null,null,null,null,null]; S.ogr[i].yeni = [null,null,null,null,null]; S.ogr[i].mevcut = null; }`);
       ok(J('R.tavanKontrol.map((x) => [x.uygulanan, x.artis])').every(([u, r], j) => (j + 1 >= a && j + 1 <= z ? u === null && r === null : u > 0)), `${a}.–${z}. sınıf boş: tavan tablosunda yalnız o satırlar “—”`); ok(!/−%?100,0|-100,0/.test(metin('senaryo').split('sözleşme tavanı')[1] || ''), `${a}.–${z}. sınıf boş: −%100 yazmaz`); });
     // 9) ücret notu, okunduğu andaki değil hesaplandığı andaki çalışmaya göredir

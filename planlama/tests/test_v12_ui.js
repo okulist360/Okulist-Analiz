@@ -19,7 +19,7 @@ const kur = (kod) => ev(`(() => { ACT.reset(); S.ogr.forEach((r, i) => { r.mevcu
 // V.1.1.9 kaydı: V.1.2'nin alanları yok
 const eski = (kod) => ev(`(() => { const s = JSON.parse(JSON.stringify(S)); ['bursKurali', 'nakitOncesi'].forEach((k) => { delete s.params[k]; }); ${kod || ''}; loadObj(s); go('baslangic'); })()`);
 setTimeout(() => {
-  console.log('A1) burs: liste fiyatı üzerinden toplam indirim');
+  console.log('burs: liste fiyatı üzerinden toplam indirim');
   const G = () => J('R.motor[1]'), dk = () => J('R.indirimDokum');
   kur('S.ogr[1].burslu = 40; S.ogr[1].bursOran = 0.4');
   ok(y(400000 * G().G, 240000), 'liste 400.000, erken kayıt %35, burs %40 → 240.000');
@@ -56,7 +56,7 @@ setTimeout(() => {
   ok(msg('#bursMsg') === '' && J('S.params.bursKurali') === 'kalsin' && msg('#bursKural').includes('ayrıca'), 'yeniden açılınca sorulmaz; Varsayımlar’da değiştirilebilir');
   kur(); eski(); ok(J('S.params.bursKurali') === 'toplam' && msg('#bursMsg') === '', 'burslusu olmayan kayıtta kural sorulmadan açılır (sonuç aynı)');
 
-  console.log('A2) hazırlık ödeneği');
+  console.log('hazırlık ödeneği');
   // iki kişi: aktif ve emekli kadrolu öğretmen; ödenek neti 7.299,75 → brüt 7.299,75 ÷ (1 − 0,15 − 0,00759) = 8.665,32
   const kadro = (kod) => kur(`S.personel.forEach((p) => Object.keys(p).forEach((k) => { if (k !== 'id') p[k] = Array.isArray(p[k]) ? p[k].map(() => null) : null; }));
     const ogrt = S.norm.gorevler.find((g) => g.grup === 'Eğitim' && !/D\\. Eğitimi/.test(g.ad)).ad, kisi = (i, o) => Object.assign(S.personel[i], { ad: 'Hayali Kişi ' + (i + 1), sinif: S.params.sinif[0].ad, gorev: ogrt, tur: 'Kadrolu', maasaDahil: 20, mevcutNet: 60000 }, o || {});
@@ -82,7 +82,7 @@ setTimeout(() => {
   // SGK tavanı: maaş brütü tavandaysa ödenekten SGK kesilmez, işveren payı 0
   kadro('S.params.odenekNet = 7299.75; S.params.odenekArtis = 0; kisi(0, { mevcutNet: 900000 })'); o = od(); ok(y(o[0].isveren, 0) && y(o[0].net, 8665.32 * (1 - ev('S.params.damga'))), 'SGK tavanı dolmuşsa yalnız damga vergisi');
 
-  console.log('B4) yıl içinde başlayan / yarım zamanlı');
+  console.log('yıl içinde başlayan / yarım zamanlı');
   kadro("kisi(0); kisi(1, { basAy: 'Mart' }); kisi(2, { calismaOran: 0.5 })");
   let p3 = per(), a0 = J('R.bordro[0].filter((r) => r.b >= 15).reduce((t, r) => t + r.AA, 0)'), a1 = J('R.bordro[1].filter((r) => r.b < 15).reduce((t, r) => t + r.AA, 0)');
   ok(y(a1, 0) && p3[1] > 0 && p3[1] <= a0, 'Mart’ta başlayan: Eylül–Şubat maliyeti 0 (vergi matrahı baştan başladığı için kalan ay maliyeti en çok aynı)');
@@ -90,7 +90,7 @@ setTimeout(() => {
   ok(y(J('R.norm.rows').find((r, i) => ev(`S.norm.gorevler[${i}].ad === S.personel[0].gorev`)).I, 1 + 0.5 + 0.5), 'norm sayımı: 1 + 6/12 + 0,50 = 2,00');
   ok(!/asgari/.test(ev('R.pers[2].uyari')), 'asgari ücret denetimi tam çalışma karşılığına göre');
 
-  console.log('A3) kira: yalnız “Net” seçilen satır brüte çevrilir');
+  console.log('kira: yalnız “Net” seçilen satır brüte çevrilir');
   const adlar3 = (L) => J(`${JSON.stringify(L)}.filter((a) => E.kiraAdi(a))`);
   const evet = ['Bina kirası', 'BINA KIRASI', 'BİNA KİRASI', 'KİRA', 'Kira', 'Okul kirası (ek bina)', 'İşyeri kira bedeli', 'Kampüs kirası', 'Arsa kirası', 'LOJMAN KİRASI', 'Depo kirası', 'İş yeri kirası', 'Anaokulu kirası', 'Aylık kira ödemesi 2027'];
   const hayir = ['Araç kirası', 'ARAÇ KİRASI', 'Servis kirası', 'Makine kirası', 'Bilgisayar kirası', 'Projeksiyon kirası', 'Yazılım kirası', 'Sunucu kirası', 'Jeneratör kirası', 'Minibüs kirası', 'Halı saha kirası', 'Kirasız bina gideri', 'Kira geliri', 'Halısaha kirası', 'Oto kiralama', 'Okul araç kiralama', 'Kostüm kirası', 'Printer kirası', 'Yazıcı kirası', 'Okul fotokopi makinesi kirası', 'Masa sandalye kirası', 'Sahne kirası', 'Ses sistemi kirası', 'Konteyner kirası', 'Çadır kirası', 'Okul organizasyon kirası', 'Piyano kirası', 'Kiraz festivali', 'Sigorta'];
@@ -115,7 +115,7 @@ setTimeout(() => {
   let pk = J("planVerisi(S, R).gider.find((g) => g.kod === '740.07')"); ok(pk.aylik[0] === 5000000 && pk.aylik.slice(1).every((x) => x === 0) && pk.tutar === 5000000, 'plan dosyası: gider tahakkuk ayında brüt – Eylül 5.000.000, Ekim 0');
   kur(`S.ig[${ik}].karar = 960000`); const kOnce = ev('R.ozet.vok'); eski(); ok(y(ev('R.ozet.vok'), kOnce) && msg('#kiraMsg') === '', 'kayıtlı çalışma aynı, soru yok');
 
-  console.log('B1–B3) tahsilat kaybı, POS, ayrılış');
+  console.log('tahsilat kaybı, POS, ayrılış');
   // 1. sınıf: 40 öğrenci × 400.000 vb. karar yazılı; fiyat sabit
   const sabit = "S.ucret.karar[1] = [400000, 40000, 0, 55000, 20000]";
   kur(sabit); const T0 = J('[R.motorTop.BF, R.motorTop.BH, R.ozet.topGider, R.ozet.vok]'), brutG = T0[0] + T0[1];

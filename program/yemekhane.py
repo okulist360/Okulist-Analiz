@@ -1942,6 +1942,11 @@ def _kesin_gunu(con, sirket_id, gun, ne="Faturanın işleneceği gün"):
     return gun
 
 
+def _acilmaz_ay():
+    return ("Bu ay hiç kapatılmadı ama sonraki Ağustos kapandığı için kapalı sayılır ve ayrıca açılamaz. Düzeltme gerekiyorsa ilk açık ayın tarihiyle düzeltme "
+            "fişi yapılır.")
+
+
 def _fatura_fis_gunu(con, sirket_id, uuid, tarih, ana_con=None):
     import stok
     acilan = None
@@ -1953,6 +1958,8 @@ def _fatura_fis_gunu(con, sirket_id, uuid, tarih, ana_con=None):
         if acilan is not None:
             acilan.close()
     if kv.ay_kapali_mi(con, sirket_id, gun):
+        if gun[:7] not in kv.DonemKilidi(con, sirket_id).kendi:
+            raise Hata(f"Bu fatura {gun[5:7]}/{gun[:4]} ayının muhasebe fişinde gider olarak duruyor; eşleştirme o ayın mizanını değiştirir. {_acilmaz_ay()}")
         raise Hata(f"Bu fatura {gun[5:7]}/{gun[:4]} ayının muhasebe fişinde gider olarak duruyor ve o ay kapatıldı. Eşleştirme fatura satırını gider hesabından "
                    f"stok hesabına taşır, yani kapalı ayın mizanını değiştirir. Önce yöneticiden {gun[5:7]}/{gun[:4]} ayının kilidini açmasını isteyin, "
                    "eşleştirin, sonra ayı yeniden kapatın.")
@@ -1974,6 +1981,9 @@ def _bag_yaz(con, k, sirket_id, f, sira, satir_id, deger, fatura_gun, fatura_mik
                          "WHERE kt.satir_id = ? AND h.ters_id IS NULL AND h.tur <> 'ters' AND h.tarih > ? ORDER BY h.tarih", [satir_id, kesin_tarih]).fetchall():
         if kv.ay_kapali_mi(con, sirket_id, c["tarih"]):
             a = c["tarih"][:7]
+            if a not in kv.DonemKilidi(con, sirket_id).kendi:
+                raise Hata(f"Bu maldan {a[5:7]}/{a[:4]} ayında çıkış yapılmış; fatura şimdi eşleşirse o tüketim hiçbir ayın fişine giremez (gider yazılmadan "
+                           f"kalır). {_acilmaz_ay()}")
             raise Hata(f"Bu maldan {a[5:7]}/{a[:4]} ayında çıkış yapılmış ve o ay kapatılmış; fatura şimdi eşleşirse o tüketim hiçbir ayın fişine giremez "
                        f"(gider yazılmadan kalır). Önce yöneticiden {a[5:7]}/{a[:4]} ayının kilidini açmasını isteyin, eşleştirin, sonra ayları yeniden kapatın.")
     con.execute("INSERT INTO ym_fatura_bag (sirket_id, satir_id, fatura_uuid, fatura_sira, fatura_no, fatura_tarih, fatura_gun, fatura_miktar, fatura_tutar, fatura_fiyat, "

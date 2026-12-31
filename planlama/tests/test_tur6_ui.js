@@ -13,7 +13,7 @@ const eski = (kod) => ev(`(() => { const s = JSON.parse(JSON.stringify(SAMPLE));
 const satir = () => J(`(go('veli'), Array.from(document.querySelectorAll('#tblDonemFiyat tbody tr')[0].cells).map((c) => c.textContent))`);
 const tr = (x) => { const r = Math.round(x * 100) / 100; return r.toLocaleString('tr-TR', { minimumFractionDigits: r % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 setTimeout(() => {
-  console.log('N2) Veli Ücret Listesi dönem fiyatları');
+  console.log('Veli Ücret Listesi dönem fiyatları');
   ok(ev('DEFAULTS.params.veliKurali') === 'secim' && ev('SAMPLE.params.veliKurali') === 'secim', 'çalışma ve örnek veri seçime uyan listeyle başlar');
   eski(`s.params.erkenEtut = 0; s.params.erkenYemek = 0; s.params.donem[0].indirim = 0.35`);
   const t = J('R.ozet.tablo[0]'), d = 0.35, diger = t.paket - t.uygulanan - t.etut;
@@ -39,14 +39,14 @@ setTimeout(() => {
   eski(`s.params.erkenEtut = 1; s.params.erkenYemek = 1`); const o = J('R.ozet.tablo[0]'), i0 = ev('S.params.donem[0].indirim');
   ok(satir()[2] === tr(o.paket - (o.uygulanan + o.etut) * i0) && msg('#veliMsg').includes(tr(o.paket - (o.uygulanan + o.etut + o.yemek) * i0)), 'yemeğe indirim seçili kayıtta da liste önceki değerde, soru TL etkisini yazar');
 
-  console.log('N6) hedefe göre fark ve mezun öğrenci kutusu');
+  console.log('hedefe göre fark ve mezun öğrenci kutusu');
   const fark = () => J(`(go('ucret'), Array.from(document.querySelectorAll('#r-kademe tr')).filter((r) => /TOPLAM FARK|– fark|karşılama oranı/.test(r.cells[0].textContent)).map((r) => Array.from(r.cells).slice(1).map((c) => c.textContent.trim())))`);
   ev(`ACT.sample()`); ok(fark().length === 6 && fark().every((r) => r.every((x) => /\d|—/.test(x))) && !msg('#r-kademe .hesapGecersiz'), 'doğru veride fark satırları rakam');
   for (const k of ['kdv', 'sgkIsveren']) { ev(`ACT.sample(); S.params.${k} = null; buildAll(); touch()`); ok(fark().every((r) => r.every((x) => x === '–')) && /hedef kâra göre fark gösterilmiyor/.test(msg('#r-kademe .hesapGecersiz')), `${k} boş: hedefe göre fark yazılmaz, nedeni yazar`); }
   ev(`ACT.sample(); go('ogrenci'); S.params.mezunOgr = 7.5; touch()`); ok(J('R.gecersiz').some((x) => /kesirli sayı/.test(x.neden)), 'mezun öğrenci 7,5: kesirli sayı uyarısı, kâr gizlenir');
   ev(`S.params.mezunOgr = 8; touch()`); ok(J('R.gecersiz').length === 0, 'mezun öğrenci 8: uyarı yok');
 
-  console.log('P5) Ctrl+P sayfanın yazdır düğmesiyle aynı');
+  console.log('Ctrl+P sayfanın yazdır düğmesiyle aynı');
   ev(`ACT.sample()`); const olay = (a) => ev(`window.dispatchEvent(new Event('${a}'))`), cl = () => ev('document.body.className');
   for (const [v, c] of [['sonuc', 'print-cur'], ['ig', 'print-cur'], ['senaryo', 'print-cur'], ['nakit', 'print-cur'], ['veli', 'print-lp'], ['ozet', 'print-oz'], ['pano', 'print-pano'], ['yonetim', 'print-yon'], ['fiyat', 'print-ul']]) {
     ev(`go('${v}')`); olay('beforeprint'); const a = cl(); olay('afterprint'); ok(a === c && cl() === '', `${v}: ${a}; sonra ekran eski hâline döner`);

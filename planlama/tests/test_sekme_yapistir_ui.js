@@ -1,4 +1,4 @@
-// V.1.1.7 – B1: aynı çalışma iki sekmede: başka sekme yazdıysa üstüne yazılmaz, kullanıcıya sorulur; tek sekmede davranış aynı.
+// Aynı çalışma iki sekmede: başka sekme yazdıysa üstüne yazılmaz, kullanıcıya sorulur; tek sekmede davranış aynı.
 // “280.000 TL”, “₺190.000”, boşluklu rakam; yapıştırma sonunda alınan / alınamayan hücre sayısı; alınamayan hücre yenilemede de belli.
 // Nakit Akışı / Sonuç / Özet yatay sayfada; giriş ekranlarında üstteki Yazdır görünmez. Veriler HAYALİDİR.
 const { JSDOM, VirtualConsole } = require('jsdom');
@@ -16,7 +16,7 @@ async function ac(depo) {
   return { w, errors, ev: (c) => w.eval(c), al: () => w.localStorage.getItem(BASE), $: (s) => w.document.querySelector(s) };
 }
 (async () => {
-  console.log('B1) iki sekme');
+  console.log('iki sekme');
   const a = await ac();
   a.ev(`S.meta.okul = 'Deneme Okulu'; S.ogr[3].mevcut = 20; touch();`); await bekle(550);
   const ilk = a.al();
@@ -39,7 +39,7 @@ async function ac(depo) {
   ok(!!a.$('#depoCakisma'), 'öbür sekme yazdığı anda uyarı çıkar (yazmaya başlamadan)');
   ok(a.errors.length === 0, 'hata ve ağ çağrısı yok ' + JSON.stringify(a.errors.slice(0, 2)));
 
-  console.log('B3) rakam okuma ve yapıştırma');
+  console.log('rakam okuma ve yapıştırma');
   const c = await ac(), P = (x) => c.ev(`parseNum(${JSON.stringify(x)}, false)`);
   [['280.000 TL', 280000], ['₺190.000', 190000], ['₺ 190.000,50', 190000.5], ['1 250 000', 1250000], ['1\u00a0250\u00a0000 TL', 1250000], ['280.000,25 TL', 280000.25],
     ['-1.500', -1500], ['12,5', 12.5], ['1234', 1234], ['', null]].forEach(([m, v]) => ok(P(m) === v, `“${m}” → ${v}`));
@@ -65,7 +65,7 @@ async function ac(depo) {
   const f = await ac({ [BASE]: d.al() });
   ok(f.$(`[data-path="${p0}"]`).value.replace(/,00$/, '') === '120.000' && !f.$(`[data-path="${p0}"]`).classList.contains('bad'), 'yeniden açılışta düzeltilen değer: ' + f.$(`[data-path="${p0}"]`).value);
 
-  console.log('B2) yazdırma');
+  console.log('yazdırma');
   const css = fs.readFileSync(path.join(__dirname, '..', 'web', 'style.css'), 'utf8');
   ok(/@page yatay\{size:A4 landscape/.test(css) && /#v-nakit,#v-ozet,#v-sonuc\{page:yatay/.test(css), 'Nakit Akışı, Sonuç ve Özet yatay A4');
   c.ev(`go('nakit')`);

@@ -1,4 +1,4 @@
-// Personel turu (17.12.2026, onay): (A) personel listesi yazarken / yapıştırırken büyür, “＋ 10 satır ekle”, kalıcı satır kimliği;
+// Personel ekranı (17.12.2026): (A) personel listesi yazarken / yapıştırırken büyür, “＋ 10 satır ekle”, kalıcı satır kimliği;
 // (B) İK için parolalı personel düzenleme dosyası: tek HTML, parola olmadan kişi verisi yok, yalnız Personel sayfası, “Değişiklikleri kaydet”
 // aynı parolayla şifreli; ana çalışmada “Personeli içeri al”: parola → özet (eklenen / çıkan, adı düzeltilen, maaşı değişen, ders saati çakışması,
 // maliyet farkı) → onay → Geri al; yalnız personel değişir. Bütün adlar hayalidir.
@@ -155,13 +155,14 @@ const ADLAR = ['Hayali Ayşe Deneme', 'Hayali Can Örnek', 'Hayali Ece Sınama']
 
   // aynı İK dosyası iki sekmede (V.1.1.7): son yazan öbürünü sessizce ezmez
   const ikAnahtar = Object.keys(I2.w.localStorage).find((k) => /\|ik\|/.test(k)), ikKap = () => I2.w.localStorage.getItem(ikAnahtar);
-  I2.ev(`S.personel[1].mevcutNet = 55001; touch();`); await uyu(1300);
+  const olunca = (kosul) => bekle(kosul).catch(() => {}), ilkKap = ikKap();          // kayıt gecikmeli ve şifrelidir: süre değil sonuç beklenir
+  I2.ev(`S.personel[1].mevcutNet = 55001; touch();`); await olunca(() => ikKap() !== ilkKap && /Şifreli kaydedildi/.test(I2.q('#savest').textContent));
   const kendi = ikKap(); ok(!I2.q('#depoCakisma') && /Şifreli kaydedildi/.test(I2.q('#savest').textContent), 'tek sekme: kayıt eskisi gibi, uyarı yok');
   const obur = JSON.stringify({ ...JSON.parse(kendi), obur: 1 });          // öbür sekmenin kaydı
   I2.w.localStorage.setItem(ikAnahtar, obur);
-  I2.ev(`S.personel[1].mevcutNet = 55002; touch();`); await uyu(1300);
+  I2.ev(`S.personel[1].mevcutNet = 55002; touch();`); await olunca(() => !!I2.q('#depoCakisma')); await uyu(300);
   ok(ikKap() === obur && !!I2.q('#depoCakisma') && !I2.q('#depoCakisma [data-act="backup"]'), 'başka sekme yazdıysa şifreli kayıt ezilmez, uyarı çıkar (şifresiz yedek önerilmez)');
-  I2.ev(`ACT['depo-yaz']()`); await uyu(1300);
+  I2.ev(`ACT['depo-yaz']()`); await olunca(() => ikKap() !== obur && !I2.q('#depoCakisma'));
   ok(ikKap() !== obur && !I2.q('#depoCakisma'), '“Bu sekmedekini kaydet” onayla yazar');
   I2.w.localStorage.setItem(ikAnahtar, obur);
   I2.w.dispatchEvent(new I2.w.StorageEvent('storage', { key: ikAnahtar, newValue: obur }));

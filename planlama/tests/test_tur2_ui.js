@@ -13,14 +13,14 @@ const msg = (s) => ev(`$('${s}') ? $('${s}').textContent.replace(/\\s+/g, ' ') :
 const kontrol = (bas) => J('R.ozet.kontrol').find((k) => k.ad.indexOf(bas) >= 0);
 const ornek = (kod) => ev(`(() => { ACT.sample(); ${kod || ''}; buildAll(); touch(); })()`);
 setTimeout(() => {
-  console.log('P1) denemede görülen fiyat = uygulanan fiyat');
+  console.log('denemede görülen fiyat = uygulanan fiyat');
   for (const tur of ['mebbis', 'paket', 'kademe']) for (const [ad, dn] of [['ücret +%5', 'ucret: 0.05'], ['ücret −%7', 'ucret: -0.07'], ['ücret +%5, maaş +%10', 'ucret: 0.05, maas: 0.1'], ['ücret +%3, öğrenci −%10', 'ucret: 0.03, ogr: -0.1'], ['üçü birden', 'ucret: -0.04, ogr: 0.08, maas: 0.05']]) {
     ornek(`S.params.fiyatKurali = '${tur}'; S.ui.deneme = Object.assign({}, S.ui.deneme, { ${dn} })`);
     const g = J('denemeHesap().u.sinif'), k = ev('denemeHesap().kar'); ev(`ACT['deneme-uygula']()`);
     const m = J('R.motor.map((o) => [o.R, o.E > 0 ? o.Y : 0, o.AO])'), fark = g.reduce((a, s) => a + Math.abs(s.egitim - m[s.i][0]) + Math.abs(s.etut - m[s.i][1]) + Math.abs(s.yemek - m[s.i][2]), 0);
     ok(g.length > 0 && fark < 0.005 && y(k, ev('R.ozet.vok'), 0.5), `${tur}, ${ad}: ${g.length} sınıfta fark ${fark.toFixed(2)} TL; kâr da aynı`);
   }
-  console.log('P2) Veli Ücret Listesi = Fiyatlar');
+  console.log('Veli Ücret Listesi = Fiyatlar');
   for (const eE of [1, 0]) for (const eY of [1, 0]) {
     ornek(`S.params.erkenEtut = ${eE}; S.params.erkenYemek = ${eY}; S.params.listeEtut = 1; S.params.listeYemek = 1; S.params.listeKitap = 0; S.params.listeTakviye = 0`);
     const a = J('ucretListesi().map((x) => x.yeni)'), b = J('donemFiyatlari().map((x, i) => x.donem.map((d) => d.paket - R.ozet.tablo[i].kitap))'), o = J('[R.motor[1].R, R.motor[1].Y, R.motor[1].AO, S.params.donem[0].indirim]');
@@ -29,7 +29,7 @@ setTimeout(() => {
   }
   ev(`window.__d = []; window.download = (a, m) => window.__d.push([a, m]); ACT['csv-veli']()`); ok(/erken kayıt indirimi: eğitim; kişiye/.test(J('window.__d')[0][1]), 'CSV başlığı seçime göre yazar');
 
-  console.log('P3, P4, P8) geçersiz hesap kapısı');
+  console.log('geçersiz hesap kapısı');
   const kapali = (ad) => {
     ev(`['pano', 'yonetim', 'sonuc', 'ozet', 'senaryo'].forEach((v) => go(v)); go('sonuc')`);
     const vok = ev(`fmt(R.ozet.vok, 'int')`), t = ['#v-pano', '#v-yonetim', '#v-sonuc', '#v-senaryo'].map(msg).join(' ') + ev(`$$('#v-ozet .card').filter((c) => c.style.display !== 'none' && !(c.parentNode.style || {}).display).map((c) => c.textContent).join(' ')`);
@@ -44,7 +44,7 @@ setTimeout(() => {
   ornek(`okunamadiYaz('ig.${ig}.karar', '12,3,4')`); kapali('okunamayan gider'); ok(kontrol('okunamayan').v === 1, 'okunamayan değer Kontroller’de');
   ornek('S.ui.deneme.ucret = 9'); ok(!ev('gecersizMi()'), 'hızlı deneme kutusu planı geçersiz kılmaz');
 
-  console.log('P5) öğrenci artışının tabanı');
+  console.log('öğrenci artışının tabanı');
   // El hesabı: 9 sınıf × 45 = 405 öğrenci bu yıl da gelecek yıl da. “Geçecek” = 8 × 45 = 360 (Ana sınıfına kimse geçmez); mezun olacak 8. sınıf 45.
   // Önceki taban 360 → 405 ÷ 360 − 1 = %12,5; doğru taban 360 + 45 = 405 → %0.
   const okul = (kural, s) => ornek(`S.params.giderYontem = 'endeks'; S.params.ogrTabanKurali = ${kural}; S.params.mezunOgr = null; S.ogr.forEach((r, i) => { const x = (${s})(i); r.mevcut = x[0]; r.yen = [x[0], null, null, null, null]; r.yeni = [x[1], null, null, null, null]; r.sube = x[0] + x[1] > 0 ? 2 : null; r.etutAlan = r.takviyeAlan = r.kiz = r.kizSube = null; ['kardes', 'personelCocuk', 'idariCocuk', 'pesin', 'burslu', 'muaf'].forEach((k) => { r[k] = null; }); if (x[2]) S.ucret.ilan[i] = [null, null, null, null, null]; })`);
@@ -64,7 +64,7 @@ setTimeout(() => {
   ok(ev('DEFAULTS.params.ogrTabanKurali') === 'toplam' && ev('SAMPLE.params.ogrTabanKurali') === 'toplam', 'yeni çalışma ve örnek veri toplam öğrenciyle');
   okul("'toplam'", tam); ok(ev('yearRollover(S, R).params.mezunOgr') === 45, 'yıl devrinde mezun olacak sayısı bu yılın 8. sınıfından gelir');
 
-  console.log('P6, P7) yazım koruması, kayıt tarihleri');
+  console.log('yazım koruması, kayıt tarihleri');
   ornek('S.params.enflasyon = 0.0027'); ev(`go('baslangic')`); ok(/%0,27 yazılı – %27 mi demek istediniz/.test(msg('#girisKontrol')), 'enflasyona 0,27 yazılınca sorulur');
   ev(`$('#girisKontrol [data-act="oran-duzelt"]').click()`); ok(y(ev('S.params.enflasyon'), 0.27, 1e-9) && ev('R.kucukOran.length') === 0, '“%27 yap” düzeltir');
   ornek(`S.ig[${ig}].karar = Math.round(R.ig.rows[${ig}].H * 10)`); ev(`go('baslangic')`); ok(/programın tahmini/.test(msg('#girisKontrol')) && !/maaşı/.test(msg('#girisKontrol')), 'gidere bir basamak fazla: “programın tahmini”yle karşılaştırır');
@@ -74,7 +74,7 @@ setTimeout(() => {
   ornek('S.params.donem[2].bit = null'); ok(/3\. dönemin bitişi boş/.test(J('R.donemUyari').join()), 'boş tarih uyarı');
   ornek('S.meta.butceYili = Number(S.meta.butceYili) + 1'); ok(/uymuyor/.test(J('R.donemUyari').join()), 'bütçe yılı değişip tarihler eski kalınca uyarı');
 
-  console.log('P9–P13, P15, P17)');
+  console.log('devamı');
   ornek(`S.params.bursKurali = null; S.ogr[1].burslu = 2; S.ogr[1].bursOran = 0.5`); const b0 = ev('R.ozet.vok'); ev(`ACT['burs-uygula'](); go('baslangic')`);
   ok(/uygulandı/.test(msg('#bursGeriMsg')), 'burs: uygulandıktan sonra “Geri al”'); ev(`$('#bursGeriMsg [data-act="kural-geri"]').click()`); ok(y(ev('R.ozet.vok'), b0) && !!msg('#bursMsg'), 'geri alınca önceki kâr, soru yeniden gelir');
   ornek(`S.params.indirimKurali = null; S.ogr[1].kardes = R.og[1].R; S.params.kardesIndirim = 0.7; S.ogr[1].personelCocuk = R.og[1].R; S.params.personelIndirim = 0.6`); const i0 = ev('R.ozet.vok'); ev(`ACT['indirim-uygula'](); go('baslangic')`); ok(!!msg('#indirimGeriMsg'), '%100’ü aşan indirim: “Geri al”'); ev(`ACT['kural-geri']({ dataset: { kural: 'indirim' } })`); ok(y(ev('R.ozet.vok'), i0), 'geri alınca önceki kâr');
@@ -95,7 +95,7 @@ setTimeout(() => {
   ornek(`S.params.etutKurali = 'doldur'; S.params.kitapKurali = null; S.params.giderYontem = 'eski'`); ev(`Object.keys(TITLES).forEach((v) => go(v))`);
   ok(ev(`$$('[id^="v-"]').length`) > 10 && !ev(`$$('[id^="v-"]').some((x) => /yeni kural|yeni yöntem/i.test(x.textContent))`), 'hiçbir sayfada “yeni kural / yeni yöntem” sözü yok');
 
-  console.log('P16) plan dosyası denetimi');
+  console.log('plan dosyası denetimi');
   ok(J('planHatalari(planVerisi(S, R))').length === 0, 'örnek planda sorun yok ' + JSON.stringify(J('planHatalari(planVerisi(S, R))').slice(0, 2)));
   const bozuk = (k) => J(`(() => { const p = planVerisi(S, R), g = p.gider[0]; ${k}; return planHatalari(p); })()`).join();
   ok(/yıllık tutar eksi/.test(bozuk('g.tutar = -100; g.aylik = g.aylik.map(() => -100 / 12)')) && /sayı olmayan/.test(bozuk('g.tutar = NaN')) && /tutmuyor/.test(bozuk('g.tutar += 5')) && /12 ay değil/.test(bozuk('g.aylik.pop()')), 'eksi, sayı olmayan, 12 ay ≠ yıllık, eksik ay');

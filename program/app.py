@@ -99,6 +99,7 @@ if not getattr(_DG.dataframe, "_tek_tik", False):
 
 import analiz
 import arayuz
+import birim_ad
 import butce
 import butce_takip
 import demirbas
@@ -538,6 +539,14 @@ def donem_secimi(yillar, anahtar, kutu=st):
     return None if secim is None else str(secim)
 
 
+def kapali_liste_notu(con, f, yil=None, grup=None):
+    """Seçimde kapalı ay varsa: liste canlıdır, kapanmış ayın bütçe rakamı saklıdır; iki tutar farklıysa fark (V.1.2.1)."""
+    kb = vt.kapali_butce()
+    metin = kb.liste_notu(con, f[0], *(dn.aralik(yil, BAS_AY) if yil else (None, None)), grup=grup) if kb else None
+    if metin:
+        (st.info if " TL" in metin or "(TL)" in metin else st.caption)(metin)
+
+
 def kapsam_notu(durum, f):
     olcu = f[1]
     notlar = []
@@ -796,13 +805,16 @@ def sayfa_yukle(con, surum, durum, f):
             _kurum_sorusu(con, sonuc["kurum_sorusu"])
         if sonuc.get("yon_duzeltme"):
             st.info(sube_sayfa.yon_duzeltme_metni(sonuc["yon_duzeltme"], yapildi=True))
+        for _unvan, _kisa, _ad in sonuc.get("farkli_adlar") or ():
+            st.warning(f"“{arayuz.md_kacis(_unvan)}” kurumuna **{arayuz.md_kacis(_ad)}** adı verildi, çünkü “{arayuz.md_kacis(_kisa)}” adını başka bir kurum "
+                       "kullanıyor. Adı değiştirmek için: Veri ve ayarlar › Kurum bilgileri › kurumun kutusu › Kurumun adını değiştir.")
         c1, c5, c2, c3, c4 = st.columns(5)
         c1.metric("Yeni eklenen alış faturası", sonuc["yeni"])
         c5.metric("Yeni satış faturası", sonuc.get("satis", 0))
         c2.metric("Zaten kayıtlı (atlandı)", sonuc["mukerrer"] + sonuc.get("satis_mukerrer", 0))
         c3.metric("Fatura olmayan dosya", sonuc["fatura_degil"])
         c4.metric("Okunamayan dosya", len(sonuc["hatalar"]))
-        # (21.12.2026): yükleme özetinin altında sonraki adımın düğmeleri; açık ikaz yoksa ikinci düğme yok
+        # 21.12.2026: yükleme özetinin altında sonraki adımın düğmeleri; açık ikaz yoksa ikinci düğme yok
         _ikaz_n = acik_ikazlar(surum, f)[0] if durum["fatura"] else 0
         y1, y2, _ = st.columns([1.3, 1.3, 2.4])
         if "harcama" in SAYFA and y1.button("Harcama analizine git", icon=":material/bar_chart:", width="stretch", key="yukle_harcama"):
@@ -1095,7 +1107,7 @@ def sayfa_kurum(con, surum, durum, f):
                     if st.button("Adı değiştir", key=f"kurum_ad_kaydet_{birim}",
                                  disabled=not yeni_ad.strip() or yeni_ad.strip() == birim):
                         hata = vt.kurum_adi_degistir(con, birim, yeni_ad)
-                        if hata:
+                        if hata and not birim_ad.yarim_planlar(con):          # yarım kaldıysa sayfanın başındaki uyarı söyler
                             st.error(hata)
                         else:
                             st.session_state.pop("birim_secimi", None)
@@ -1337,6 +1349,7 @@ def sayfa_harcama(con, surum, durum, f):
     be = birim_etiketi(f)
     tum = vt.tum_gruplar(con)
     yil = donem_secimi(durum["yillar"], "harcama_donem")
+    kapali_liste_notu(con, f, yil)
 
     sayilar = a(surum, "ozet_sayilar", f, yil)
     ozet = a(surum, "grup_ozeti", f, yil)
@@ -1764,6 +1777,7 @@ def sayfa_firma(con, surum, durum, f):
         yil = donem_secimi(durum["yillar"], "firma_donem")
     siralama = k2.radio("Sıralama", ["Tutara göre", "Fatura sayısına göre"], horizontal=True)
     kac = k3.selectbox("Gösterilecek firma", [10, 20, 50, "Tümü"], index=1)
+    kapali_liste_notu(con, f, yil)
 
     firmalar = a(surum, "firma_ozeti", f, yil)
     if firmalar.empty:
@@ -2329,6 +2343,7 @@ def sayfa_gruplar(con, surum, durum, f):
             "Elle atadıklarım", "Tüm kalemler"], key="grup_goster")
         grup_suzgeci = f2.selectbox("Grup", ["Tümü"] + tum)
         kelime = f3.text_input("Mal / hizmet adında ara", key="grup_arama")
+        kapali_liste_notu(con, ((), "TL", None), grup=None if grup_suzgeci == "Tümü" else grup_suzgeci)
 
         kosul, deger = ["1=1"], []
         if gosterim == "Gruplanmamış kalemler":
@@ -2446,6 +2461,7 @@ def sayfa_faturalar(con, surum, durum, f):
     yil = donem_secimi(yillar, "fatura_donem", f1)
     satici = f2.selectbox("Firma", ["Tümü"] + list(saticilar))
     arama = f3.text_input("Fatura no ara")
+    kapali_liste_notu(con, f, yil)
 
     kosul, deger = ["1=1"], []
     if f[0]:
@@ -2985,6 +3001,7 @@ def arama_fatura_sekmeleri(con, q, f):
         if kalemler.empty:
             st.caption("Eşleşen kalem yok.")
             return
+        kapali_liste_notu(con, f)
         st.dataframe(kalemler, hide_index=True, width="stretch", column_config={"Gider (TL)": PARA, "Miktar": PARA})
         if len(kalemler) >= 300:
             st.caption("En yeni 300 sonuç gösteriliyor; aramayı daraltın.")
@@ -3000,6 +3017,7 @@ def sayfa_kalemler(con, surum, durum, f):
     kelime = k1.text_input("Mal / hizmet adında ara", placeholder="Örnek: akıllı tahta")
     grup = k2.selectbox("Grup", ["Tümü"] + tum)
     yil = donem_secimi(yillar, "kalem_donem", k3)
+    kapali_liste_notu(con, f, yil, None if grup == "Tümü" else grup)
 
     kosul, deger = ["1=1"], []
     if f[0]:
@@ -3762,6 +3780,8 @@ def sayfa_butce_takip(con, surum, durum, f):
                 hide_index=True, width="stretch", column_config={"Tutar (TL)": TAM})
             st.caption("Plandaki kişi sayısı planlamadaki personel listesidir; gerçek kişi sayısı beyannamedeki kişilerdir "
                        "(kısmi çalışanlar dahil).")
+    if ed_notu := butce_takip.ek_ders_notu(pr):
+        st.caption(ed_notu)
     if k.get("kira_cift"):
         st.warning("Şu aylarda hem faturalı kira hem beyannamede kira stopajı var; Bina kirası çift sayılmış olabilir: "
                    + ", ".join(satis.ay_adi(x) for x in k["kira_cift"]) + ".")
@@ -4658,6 +4678,8 @@ def sayfa_ayarlar(con, surum, durum, f):
     y2.caption("Otomatik yedekler: " + (", ".join(vt.yedek_adi(p) for p in dosyalar[:7])
                                         + (" …" if len(dosyalar) > 7 else "") if dosyalar
                                         else "henüz yok (elle girilmiş bilgi olunca oluşur)."))
+    if st.session_state.get("_yedek_notu"):
+        st.warning("Yedek geri yüklendi. " + arayuz.md_kacis(st.session_state["_yedek_notu"]))
     with st.expander("Yedekten geri yükle"):
         st.caption("Seçtiğiniz yedekteki bilgiler şu anki elle girilmiş bilgilerin **yerine geçer**. "
                    "Faturalara dokunulmaz.")
@@ -4692,7 +4714,7 @@ def sayfa_ayarlar(con, surum, durum, f):
                     _yedek = None
                 if not isinstance(_yedek, dict):
                     raise ValueError("dosya Okulist yedeği (.json) değil ya da bozuk. Şu anki bilgiler değişmedi.")
-                vt.geri_yukle(con, _yedek, kapali_onay=bool(_ky_uyari))
+                st.session_state["_yedek_notu"] = vt.geri_yukle(con, _yedek, kapali_onay=bool(_ky_uyari))
             except ValueError as e:
                 st.error(f"Geri yüklenemedi: {e}")
             except (KeyError, TypeError, AttributeError, IndexError):
@@ -4784,7 +4806,7 @@ def guncelleme_bolumu(con):
         if _ac != _sh.acik_mi(con):
             _sh.acik_yaz(con, _ac)
     st.caption(f"Kurulu sürüm: **{vt.PROGRAM_SURUMU}**. Güncelleme paketi yalnız program dosyalarını içerir; verilerinize dokunmaz.",
-               help="Paket (Guncelleme_….zip) burada denetlenip hazırlanır; program kapatılıp açılırken kurulur. Önce bütün verilerin (veri klasörü) kopyası "
+               help="Paket burada denetlenip hazırlanır; program kapatılıp açılırken kurulur. Önce bütün verilerin (veri klasörü) kopyası "
                     "alınır, değişen program dosyalarının eski hâli saklanır; sorun olursa program eski sürümle açılır. Veri tabanı yapısı değiştiyse yeni "
                     "sürüm ilk açılışta veriyi adım adım, kaybetmeden yükseltir.")
     import surum_notlari as _sn
@@ -4814,10 +4836,10 @@ def guncelleme_bolumu(con):
         if st.button("Bekleyen güncellemeyi iptal et", key="gn_iptal"):
             gn.bekleyeni_iptal()
             st.rerun()
-    paket = st.file_uploader("Güncelleme paketi (Okulist_<Ürün>_Guncelleme_V<sürüm>.zip)", type=["zip"], key="gn_paket",
-                             help=("Okulist Analiz, Kayıt ve Kampüs aynı paketle güncellenir (ör. Okulist_Analiz_Guncelleme_V1.2.zip); bölümleri modül "
+    paket = st.file_uploader(("Güncelleme paketi (Okulist_Guncelleme_V<sürüm>.zip)" if gn.kurulu_duzey() < 3 else "Güncelleme paketi (Okulist_Tam_Guncelleme_V<sürüm>.zip)"), type=["zip"], key="gn_paket",
+                             help=("Okulist Analiz, Kayıt ve Kampüs aynı paketle güncellenir; bölümleri modül "
                                    "anahtarı açar. Okulist Tam'ın (Muhasebe) paketi ayrıca verilir." if gn.kurulu_duzey() < 3 else
-                                   "Bu bilgisayarda Okulist Tam kurulu: Okulist Tam paketini seçin (ör. Okulist_Tam_Guncelleme_V1.2.zip). "
+                                   "Bu bilgisayarda Okulist Tam kurulu: Okulist Tam paketini seçin. "
                                    "Muhasebe bölümlerini içermeyen paket, yalnız modül anahtarınız Okulist Kayıt ya da Kampüs anahtarıysa kurulur."))
     if paket is not None and st.button("Paketi denetle ve kuruluma hazırla", type="primary", key="gn_hazirla"):
         try:
@@ -5242,6 +5264,30 @@ def sinir_esasi_notu(con):
         st.rerun()
 
 
+def ad_tamamlama_notu(con):
+    """Yarım kalıp açılışta tamamlanan ad değişikliği: yöneticiye bir oturumda, tek satır (V.1.2.1)."""
+    if kys and KAYIT_ACIK and (KULLANICI or {}).get("rol") != "yonetici":
+        return
+    if metin := birim_ad.bilgi_al(con):
+        st.session_state["_ad_tamamlama"] = metin
+    if st.session_state.get("_ad_tamamlama"):
+        st.info(arayuz.md_kacis(st.session_state["_ad_tamamlama"]))
+
+
+def yedek_sahip_notu(con):
+    """Eski biçimli yedekten dönüşte sahibi denetlenemeyen adlar: yönetici “Anladım” diyene kadar durur."""
+    if kys and KAYIT_ACIK and (KULLANICI or {}).get("rol") != "yonetici":
+        return
+    metin = birim_ad.sahip_notu(con)
+    if not metin:
+        return
+    c1, c2 = st.columns([5, 1], vertical_alignment="center")
+    c1.warning(arayuz.md_kacis(metin))
+    if not st.session_state.get(arayuz.SALT_OKUNUR_ANAHTAR) and c2.button("Anladım", key="yedek_sahip_notu", width="stretch"):
+        birim_ad.sahip_notu_kapat(con)
+        st.rerun()
+
+
 def sayfa_ana(con, surum, durum, f):
     if ORNEKTE:         # örnek okul: yalnız harcama özeti (sürüm haberi, yönetici penceresi ve kayıt özeti gerçek veriye aittir)
         st.title("Örnek okul")
@@ -5253,6 +5299,8 @@ def sayfa_ana(con, surum, durum, f):
     surum_haberi_kutusu(con)
     saat_uyari_kutusu(con)
     sinir_esasi_notu(con)
+    ad_tamamlama_notu(con)
+    yedek_sahip_notu(con)
     if kys:             # 18.12.2026: anahtar girildi, yönetici hesabı yok – modül açılana kadar her açılışta pencere
         if kys.yonetici_penceresi_gerekli(con):
             if not st.session_state.get("myp_ertele"):
@@ -6016,6 +6064,8 @@ def _sayfa_calistirici(anahtar, fonk):
                 # ek süre uyarısı oturumun ilk sayfasında o sayfa açık kaldıkça durur (bir çalıştırmada görünüp sonrakinde kalkarsa
                 # altındaki öğelerin sırası kayar, sayfa baştan kurulur – 14.12.2026)
                 ao.modul_durum_iletisi(_md)
+        if _yarim := birim_ad.yarim_notu(con):          # yarım kalmış ad değişikliği: tamamlanana kadar her sayfada (V.1.2.1)
+            st.error(arayuz.md_kacis(_yarim))
         if anahtar not in VERISIZ_ACILAN and not durum["fatura"]:
             st.info("Henüz fatura yüklenmedi. Sol menüden “Fatura yükle” sayfasına geçin.")
         else:

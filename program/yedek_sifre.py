@@ -161,6 +161,7 @@ def coz(icerik, sifre, con=None):
 
 
 def disa_yedek(con, k, sifre):
+    import kayit_yedek as ky
     kv.izin_iste(k, "yonetim")
     d = json.loads(kv.ayar(con, AYAR) or "null") if sifre_durumu(con) else None
     if not d:
@@ -174,6 +175,7 @@ def disa_yedek(con, k, sifre):
         h = sqlite3.connect(yol)
         try:
             con.backup(h)
+            ky.izi_yaz(h)
         finally:
             h.close()
         veri = _paketle(yol.read_bytes())

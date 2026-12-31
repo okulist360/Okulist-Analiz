@@ -1250,5 +1250,73 @@
       }
     ],
     "kaldirilan": []
+  },
+  "1.2.1": {
+    "tarih": "2026-12-31",
+    "eklenen": [
+      {
+        "metin": "Kurulum yönergesinin ilk adımı: indirilen ZIP dosyası açılmadan önce sağ tıklanır, Özellikler'de “Engellemeyi kaldır” işaretlenip Tamam'a basılır. OKUBENİ'deki “Program açılmıyorsa” başlığı aynı adımı anlatır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: ek ders gideri, ilgili öğretmenlerin kendi bordrosundan (vergi dilimi ve SGK tavanıyla) hesaplanır. Kayıtlı çalışmanın rakamı kendiliğinden değişmez: Başlangıç'ta tutar farkı yazar, “Uygula” derseniz geçerli olur, sonra “Geri al” ile dönebilirsiniz.",
+        "duzey": 0
+      },
+      {
+        "metin": "Bütçe – Gerçekleşen'de plandaki personel giderinin içinde ne kadar ek ders olduğu yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Norm Kadro: atölye / kulüp dersini kimin okutacağı, ders planı tablosunda her dersin Anaokulu, İlkokul ve Ortaokul kutusunda ayrı ayrı seçilir. “Mevcut öğretmenler (ek ders)” seçilen kademede saatler ek ders olarak ödenir. Kayıtlı çalışmadaki seçim kutulara taşınır, tutar değişmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Norm Kadro: dışarıdan gelen atölye / kulüp öğretmeninin maaşa dahil ders saati ek dersten düşülür; kart gereken, dışarıdan gelen ve ek ders saatini kademe kademe yazar. Sayılacak görevi görev tablosundaki “Atölye / kulüp” kutusu belirler; adında atölye ya da kulüp geçen görev kendiliğinden işaretlenir, işareti siz değiştirebilirsiniz. Norm kadro dosyasının özeti ve İK dosyasının kartı, ek ders gideri değişiyorsa saati, tutarı ve toplam gideri yazar. Kayıtlı çalışmanın rakamı kendiliğinden değişmez: kartta fark yazar, “Uygula” derseniz geçerli olur, “Geri al” ile dönebilirsiniz.",
+        "duzey": 0
+      }
+    ],
+    "degisen": [
+      {
+        "metin": "Kurum ya da şube adı değişince o ada bağlı bütün kayıtlar birlikte taşınır. Başka bir kurumun ya da şubenin adı, benzer yazımıyla da verilemez; böylece iki kurumun rakamları birleşmez. “Kampüs 1-2” ile “Kampüs 12” ayrı ad sayılır. Yarıda kalan ad değişikliği ekranda yazar, neyin beklediğini söyler ve kendiliğinden tamamlanır.",
+        "duzey": 0
+      },
+      {
+        "metin": "Veri ve ayarlar yedeği geri yüklenince her kurum ve şube bugünkü adında kalır, yedekteki bilgileri de bu adla gelir; bugünkü karşılığı kesin bulunamayan ad, bugün başka bir kurum ya da şube kullanıyorsa ya da yedekte iki kurum aynı adı taşıyorsa “(2)” ekiyle kaydedilir, öbür durumda olduğu gibi kalır. Hangi adın neden değiştiği ekranda yazar; önceki sürümde alınmış yedekte adların sahibinin denetlenemediği anlaşılırsa program bunu ve bilgilerin hangi kuruma bağlandığını söyler. Başka bilgisayarda önceki sürümle alınmış yedekten sonra kurum bilgilerini gözden geçirin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: İK dosyası içeri alınırken İK'nın dokunmadığı, sizin sonradan değiştirdiğiniz değerler korunur; İK'nın boş bıraktığı kutu ana çalışmadaki değeri silmez, kişi ve alan adıyla listelenir. Üç kutusundan biri boş bırakılan dağıtım oranı uygulanmaz. İK'nın değiştirdiği her bilgi (görev ve maliyet dağıtımı dahil) kartta eski ve sonraki hâliyle yazar; toplam aynı kalıp maliyetin kademelere dağılımı değişiyorsa kart bunu, Fiyatlar sayfasındaki ücretler değişecekse eski ve sonraki ücreti de söyler; elle yazdığınız fiyat ya da alt sınır yüzünden değişmeyen ücret yazılmaz. Kart açıkken çalışma değişirse kart yenilenir, son hâli görülmeden uygulanmaz. İki tarafta da değişen değerler eski ve sonraki hâliyle listelenir. Ana çalışmada sildiğiniz kişi siz seçmedikçe geri gelmez.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: atölye / kulüp grup büyüklüğü tam sayı yazılır. Seçilen görev ek grubun öğretmen ihtiyacını artırmıyorsa ve toplu yazılmış görev saati hesaba girmiyorsa uyarı çıkar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama: kirası brüte dahil personelin ders dışı görevi, açık kadronun birim maliyetini değiştirmez. Kayıtlı çalışmada bu da “Uygula” ile geçerli olur.",
+        "duzey": 0
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Personel: Excel'den yapıştırılan satırda “Emekli mi?” ile “Kira brüte dahil mi?” arasındaki sütunlar kendi başlığının altına yazılır; önceden bir sütun kayıyordu (aylık kira, elle yazılan net maaş kutusuna düşüyordu). Bu sütunları yapıştırdıysanız kutuları gözden geçirin.",
+        "duzey": 0
+      },
+      {
+        "metin": "Güncelleme dosyalarının adı ürüne göre ayrıdır; Ayarlar › Program güncelleme hangi dosyanın seçileceğini yazar.",
+        "duzey": 0
+      },
+      {
+        "metin": "Hatırlatma yazısında takip, yasal işlem, öğrenciye yaptırım ve ceza anlamına gelen sözler daha geniş kapsamda reddedilir; makbuz, takip formu, iş yeri adresi gibi sözler tek başına ret nedeni değildir. Olağan bir cümle reddedilirse ileti hangi sözün neden olduğunu yazar; cümleyi değiştirin.",
+        "duzey": 1
+      },
+      {
+        "metin": "Sözleşme değişikliği özetinde indirimin önceki ve sonraki hâli görünür.",
+        "duzey": 1
+      },
+      {
+        "metin": "Kayıt Ücreti Planlama › Personel: ders dışı görev sütunları “Takviye ders saati”nin hemen sağındadır.",
+        "duzey": 0
+      }
+    ],
+    "kaldirilan": []
   }
 }

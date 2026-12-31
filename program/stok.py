@@ -486,7 +486,7 @@ def faturadan_al(con, k, ana_con, sirket_id, secimler, kaydedilmis_onay=False):
             kv.donem_denetle(con, sirket_id, giris_tarihi, f"{r[6]} numaralı faturanın tarihi")
             ay = kv.vt.butce_ayi_kapali(ana_con, [uuid]).get(uuid)
             if ay:
-                raise Hata(kv.vt.kapali_ay_iletisi(ay, "stok girişi", "bütçe rakamı"))
+                raise Hata(kv.vt.kapali_ay_iletisi(ay, "stok girişi", "bütçe rakamı", hic=ay not in kv.DonemKilidi(con, sirket_id).kendi))
         if urun_id is not None and not kaydedilmis_onay:
             try:
                 islenmis = ana_con.execute("SELECT kaydedildi FROM fatura_kayit WHERE uuid = ?", [uuid]).fetchone()

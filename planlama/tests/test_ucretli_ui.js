@@ -1,4 +1,4 @@
-// Ders saat ücretli öğretmen (kararlar 07.12.2026)
+// Ders saat ücretli öğretmen (kararlar 07.12.2026).
 // Elle hesaplanmış örnek: asgari ücret 20.000 → 25.000 → 30.000 (asgari artış %25, sonraki %20); sınıfın ek puanı %5 →
 // ilk zam %30, ikinci zam %25. Saat ücreti 350 → 350 × 1,30 = 455 → 455 × 1,25 = 568,75 ≈ 569 (tam TL).
 // 10 maaşa dahil ders saati (ücretlide derse girdiği saat, 09.12.2026 düzeni) × ayda 4 hafta × katsayı 1: aylık ödenecek net 14.000 (mevcut) → 18.200 (zam ayından) → 22.760 (12 ay sonra).

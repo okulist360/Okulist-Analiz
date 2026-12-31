@@ -12,7 +12,7 @@ let TEMEL = null;      // örnek veri bir kez kurulur, her deneme onun kopyasıy
 const kur = (kod) => { if (!TEMEL) { ev('ACT.sample(); S.params.kitapUygulamaOran = 0.9;'); TEMEL = ev('JSON.stringify(S)'); } w.__T = TEMEL; ev(`(() => { S = JSON.parse(window.__T); ${kod || ''}; recalc(); })()`); }, ze = () => J('R.zorunluEksik');
 const uyar = () => J('R.ozet.kontrol.filter((k) => !k.ok).map((k) => k.ad)').filter((a) => /0 yazılmış – hesap 0 ile/.test(a));
 setTimeout(() => {
-  console.log('R3) boş varsayım kârı milyonlarca TL değiştirmez');
+  console.log('boş varsayım kârı milyonlarca TL değiştirmez');
   kur(); const vok = ev('R.ozet.vok'), vsk = ev('R.ozet.vsk');
   ok(!ze().length && !uyar().length && !ev('gecersizMi()'), 'tam veride eksik ve 0 uyarısı yok');
   for (const [k, ad, sifir] of [['sgkIsci', 'SGK işçi payı', 1], ['damga', 'damga vergisi oranı', 1], ['ayHafta', 'aylık hafta katsayısı', 1], ['dersHaftasi', 'yıllık ders haftası', 1],
@@ -29,7 +29,7 @@ setTimeout(() => {
     kur(`S.params.${k.replace(/\.(\d+)/, '[$1]')} = null`); ok(ze().join() === ad && ev('gecersizMi()'), `${k} boş: “${ad}” eksik`);
   }
   kur('S.params.gvOran[2] = 0'); ok(!ze().length && /gelir vergisi dilim oranı/.test(uyar()[0] || ''), 'dilim oranı 0: geçerli, uyarı yazar');
-  console.log('S2) yemek ve kitap marjı, ilan ücreti, boş sayılan kutular');
+  console.log('yemek ve kitap marjı, ilan ücreti, boş sayılan kutular');
   const bosU = () => J('R.ozet.kontrol.filter((k) => !k.ok).map((k) => k.ad)').filter((a) => /^Boş bırakılmış kutu/.test(a)).join(), KD = "S.params.fiyatKurali = 'kademe';";
   kur(KD); const kv = ev('R.ozet.vok'); ok(!ze().length && !bosU(), 'kademe bazında tür, tam veri: eksik yok');
   for (const [k, ad] of [['yemekMarj', 'hedef kâr marjı – yemek'], ['kitapMarj', 'hedef kâr marjı – kitap-kırtasiye']]) {
@@ -59,7 +59,7 @@ setTimeout(() => {
   ok(!ze().some((x) => /SGK işçi|damga|tavan|dilim/.test(x)), 'personel yokken bordro oranları istenmez');
   const p = ev('performance.now()'); kur(); for (let i = 0; i < 20; i++) ev('eksikGiris()'); ok(ev('performance.now()') - p < 3000, 'dolu çalışmada kapı ek hesap yapmaz');
 
-  console.log('U2–U4) geçen yıl ücreti boş sınıf');
+  console.log('geçen yıl ücreti boş sınıf');
   const uy = () => J("eksikAd(R.eksik.uyari.filter((x) => x.go === 'fiyat'))").join('|'), gor = (v) => { ev(`go('${v}')`); const e = w.document.querySelector(`#v-${v}`); return e.textContent + Array.from(e.querySelectorAll('input')).map((i) => ` ${i.value} ${i.placeholder}`).join(''); };
   const TUR = (t) => `S.params.fiyatKurali = '${t}';`;
   for (const t of ['mebbis', 'paket']) {

@@ -152,12 +152,12 @@ table.nakit td:first-child{white-space:normal;min-width:240px}table.nakit tr.kum
 .gz tr.kullanilmaz{display:none}details.tumpar{margin-top:14px}details.tumpar>summary{cursor:pointer;font-weight:700;color:var(--navy);padding:8px 2px;font-size:14px}
 ul.eksik{margin:4px 0 12px;padding-left:20px;line-height:1.7;font-size:13.5px}
 #fiyatPolitikasi select{min-width:340px}
-/* tek tablo ders saati hücresi (27.11.2026): belgedeki saat yer tutucu olarak koyu ve ortalı görünür; yazılan saat onun yerine geçer */
+/* tek tablo ders saati hücresi: belgedeki saat yer tutucu olarak koyu ve ortalı görünür; yazılan saat onun yerine geçer */
 .pdin{text-align:center;min-width:44px}.pdin::placeholder{color:#1f2937;opacity:1}
 tfoot.yapisik td{position:sticky;bottom:0;z-index:2;background:var(--card,#fff);box-shadow:0 -1px 0 #94a3b8}
 td.inc.kapali{background:#e5e7eb}td.inc.mzElle input.in{background:#fde68a;border-color:#d97706}
 .kapali input.in{background:#e5e7eb;border-color:#d1d5db;cursor:not-allowed}
-/* Personel tablosu: sağa kaydırınca S. No ve Ad soyad solda sabit kalır (istek 09.12.2026). İkinci sütunun left değeri birinci
+/* Personel tablosu: sağa kaydırınca S. No ve Ad soyad solda sabit kalır. İkinci sütunun left değeri birinci
    sütunun genişliğidir (--pc1; ekranda RENDER.personel gerçek genişliği yazar). Satır uyarı renkleri (!important) sabit hücrelerde de görünür. */
 #tblpers{--pc1:84px}
 #persPerde .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -167,7 +167,7 @@ td.inc.kapali{background:#e5e7eb}td.inc.mzElle input.in{background:#fde68a;borde
 #tblpers tr.tot td:first-child,#tblpers tr.tot td:nth-child(2){background:var(--light)}
 #tblpers thead th:nth-child(2){background:var(--green)}
 @media (max-width:600px){#tblpers td:nth-child(2) input.in.txt{min-width:110px}}
-/* Norm kadro: satır Durum'a göre (karar 09.12.2026) – EKSİK açık kırmızı, FAZLA açık sarı */
+/* Norm kadro: satır Durum'a göre – EKSİK açık kırmızı, FAZLA açık sarı */
 #tblnorm tr.nk-eksik td{background:#ffe1e4}#tblnorm tr.nk-fazla td{background:#fff4c7}
 #tblnorm td.nk-24 input{background:#ffd966;font-weight:600}#tblnorm td.nk-30 input{background:#ff8f8f;color:#600;font-weight:700}
 /* Personel filtre satırı: başlığın altında yapışık (top = ilk başlık satırının yüksekliği, --ph1), ilk iki sütunu sabit */
@@ -176,7 +176,7 @@ td.inc.kapali{background:#e5e7eb}td.inc.mzElle input.in{background:#fde68a;borde
 #tblpers thead tr.filtre th select.pf,#tblpers thead tr.filtre th input.pf{width:100%;min-width:70px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid #b6c2d2;border-radius:4px;background:#fff;box-sizing:border-box}
 #tblpers .pf-x{border:none;background:none;cursor:pointer;font-size:13px;color:#b91c1c;padding:0;visibility:hidden}#tblpers .pf-s{border:none;background:none;cursor:pointer;font-size:13px;line-height:1;color:var(--navy,#1f4e79);padding:1px 3px}#tblpers .pf-s:hover,#tblpers .pf-s:focus-visible{background:#dbeafe;border-radius:4px}#tblpers .pf-say{font-size:10.5px;color:#374151;white-space:nowrap}
 #tblpers .kiraNet{display:block;font-size:10.5px;color:#374151;white-space:nowrap;text-align:right}#tblpers .kiraNet:empty{display:none}
-/* İngilizce toplam (bilgi): tek satır, öbür ders satırlarıyla aynı yükseklik; gri, italik ad, normal ağırlıkta rakam (karar 11.12.2026) */
+/* İngilizce toplam (bilgi): tek satır, öbür ders satırlarıyla aynı yükseklik; gri, italik ad, normal ağırlıkta rakam */
 tr.ingTop td{color:#777;font-weight:normal;white-space:nowrap}tr.ingTop td i{font-weight:normal}tr.ingTop td .o,tr.ingTop td.o{color:#777;font-weight:normal}
 .ornek-serit{background:#fff2cc;border:1px solid #e6c34a;border-radius:7px;padding:8px 12px;margin:6px 14px 0;font-size:13px}.ornek-serit .btn{margin-left:8px}
 .kyn{color:#6b7a8a;font-size:11px;white-space:nowrap}.kyn-elle{color:#9a5b00}.kyn-uyari{color:#b45309;font-weight:600}
@@ -199,7 +199,7 @@ thead th .thust{font-size:10.5px;font-weight:400;opacity:.85;border-bottom:1px s
 /* Telefon (V.1.2): yalnız başlık satırı sabit; dar ekranda sabit ilk sütun tablonun çoğunu kaplıyordu */
 @media (max-width:600px){.st:not(.igTw)>table>tbody>tr:not(.igSabit)>td:nth-child(-n+3){position:static!important;box-shadow:none!important}.st:not(.igTw)>table>thead>tr>th:nth-child(-n+3){left:auto!important;z-index:5}.st:not(.igTw)>table>tfoot>tr>td:first-child{left:auto!important}}
 @media print{.sbt{max-height:none!important}.sbt th,.sbt td,.sbt tr.igSabit td{position:static!important;box-shadow:none!important}}
-/* İşletme Giderleri: sütun başlığı ve içinde bulunulan grubun başlığı üstte, Hesap ile Gider kalemi solda sabittir (25.12.2026).
+/* İşletme Giderleri: sütun başlığı ve içinde bulunulan grubun başlığı üstte, Hesap ile Gider kalemi solda sabittir.
    Katman sırası: köşe 6 > sütun başlığı 5 > grup başlığının sabit hücreleri 4 > grup başlığı 3 > sabit sütunlar 1. --ic1, --igb, --igit: igSabitle(). */
 .igTw{max-height:70vh}
 #tblig{--ic1:76px;--igb:0px;--igit:0px;border-collapse:separate;border-spacing:0}   /* ayrı kenarlık: sabit hücrelerin arasından kayan hücre görünmez */

@@ -1,7 +1,7 @@
-// ================================================================ İsteğe bağlı iki kutu (istek 26.12.2026, V.1.2)
+// ================================================================ İsteğe bağlı iki kutu (V.1.2)
 // 1) Fiyatlar › “Sınıfa özel indirim oranı gir”: S.ucret.indSinif = { acik, oran[9]: { d0…d4, sadakat, kardesIndirim, personelIndirim, idariIndirim, finansalOran } }
 // 2) Norm Kadro › “Anasınıfını yaş gruplarına ayır (4 – 5 – 6 yaş)”: S.norm.yas = { acik, sube[3], duz[3], ozel[3], native[3], yedek[3] }
-// karar İkisi de kapalı gelir;
+// İkisi de kapalı gelir;
 // kapalıyken ekranda yalnız kutunun kendisi görünür ve hesap bu alanları okumaz (engine.js indirimOran, plan.yas). Kapatınca yazılan değerler saklanır.
 const YASLAR = ['4 yaş', '5 yaş', '6 yaş'];
 const ozelSurumNotu = '<p class="sub noprint ozelSurum">Bu değerler Okulist’in önceki sürümünde (V.1.1.9 ve öncesi) hesaba girmez.</p>';

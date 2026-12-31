@@ -52,7 +52,7 @@ setTimeout(() => {
   kisi(0, ''); const h0 = J('[R.ozet, R.bordro, R.motor]'); kisi(0, 'S.params.odenekIstisna = null;'); ok(JSON.stringify(h0) === JSON.stringify(J('[R.ozet, R.bordro, R.motor]')), 'boş kutu: bütün sonuçlar birebir aynı');
   kisi(0, 'S.params.odenekIstisna = 10000; S.params.odenekArtis = 0.35;'); ok(y(J('yearRollover(S, R)').params.odenekIstisna, 13500), 'yıl devri: 10.000 → 13.500');
   ev(`buildAll(); go('varsayim')`); ok(/Brüt; mali müşavirinizle teyit edin/.test(msg('#v-varsayim')) && /aşan kısmın gelir vergisi/.test(msg('#odenekNot')), 'Varsayımlar’da kutu, teyit notu ve hesap satırı');
-  console.log('J9) yıl içi ayrılış plan dosyasında 610 hesabında gösterilmez; rakam değişmez');
+  console.log('yıl içi ayrılış plan dosyasında 610 hesabında gösterilmez; rakam değişmez');
   const OZ = () => J("[R.ozet, R.motor, R.nakit, R.gosterge || null, R.ek]"), pk = () => { const p = J('planVerisi(S, R)'); return { p, k: (kod) => p.gider.find((g) => g.kod === kod), oz: JSON.stringify([p.sonuc, p.gelir, p.personel, p.gider.reduce((t, g) => t + g.tutar, 0)]) }; };
   const kay = `ACT.sample(); { const s = JSON.parse(JSON.stringify(S)); s.params.ayrilisOran = [0.02, 0.02, 0.02]; s.params.ayrilisAy = 'Ocak'; delete s.params.ayrilisKurali; loadObj(s); go('baslangic'); }`;
   ev(kay); const o1 = JSON.stringify(OZ()), e1 = pk();

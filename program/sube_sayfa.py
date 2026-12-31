@@ -192,25 +192,29 @@ def duzenleme(con):
     c1, c2 = st.columns(2)
     if c1.button("Kaydet", type="primary" if not liste else "secondary", key=f"{k}|kaydet", disabled=kapali):
         try:
-            sb.tanim_yaz(con, vkn, satirlar)
+            not_ = sb.tanim_yaz(con, vkn, satirlar)
         except ValueError as e:
             st.error(str(e))
         else:
             _yenile("Kaydedildi. Kayıtlı faturalara uygulamak için **Şubelere ayır**'a basın; yeni yüklenen faturalar zaten bu "
-                    "tanımlarla ayrılır.")
+                    "tanımlarla ayrılır." + (f" {arayuz.md_kacis(not_)}" if not_ else ""))
     if c2.button("Şubelere ayır", type="primary" if liste else "secondary", key=f"{k}|ayir", disabled=kapali or not liste,
                  help="Bu kurumun kayıtlı faturaları şube tanımlarına göre yeniden ayrılır. Elle atadığınız faturalara dokunulmaz."):
-        kaydedildi = False
+        kaydedildi, not_ = False, ""
         if _degisti(satirlar, liste):                  # Kaydet'e basılmamış değişiklik önce kaydedilir
             try:
-                sb.tanim_yaz(con, vkn, satirlar)
+                not_ = sb.tanim_yaz(con, vkn, satirlar)
                 kaydedildi = True
             except ValueError as e:
                 st.error(str(e))
                 st.stop()
-        with st.spinner("Faturalar şubelere ayrılıyor…"):
-            sonuc = sb.subelere_ayir(con, vkn)
-        _yenile(("Şube tanımlarındaki değişiklikler kaydedildi. " if kaydedildi else "") + sb.ozet(sonuc))
+        try:
+            with st.spinner("Faturalar şubelere ayrılıyor…"):
+                sonuc = sb.subelere_ayir(con, vkn)
+        except ValueError as e:
+            st.error(("Şube tanımlarındaki değişiklikler kaydedildi, ancak faturalar ayrılmadı. " if kaydedildi else "") + str(e))
+            st.stop()
+        _yenile(("Şube tanımlarındaki değişiklikler kaydedildi. " + (not_ + " " if not_ else "") if kaydedildi else "") + sb.ozet(sonuc))
     if len(liste) >= 2:
         _seri_bolumu(con, vkn, liste, k, kapali)
     _firma_bolumu(con, vkn, k, kapali)

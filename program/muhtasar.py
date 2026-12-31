@@ -767,7 +767,7 @@ def _kapali_denetle(con, muhtasar_id, ne, *yeni):
     a = f"{int(yil):04d}-{int(ay):02d}"
     if vt.ay_kapali(birimler - {None}, a):
         raise BeyannameHatasi(f"{a[5:7]}/{a[:4]} ayı kapalı: bu ayın beyannamesi {ne}, kapanmış ayın kira ve personel gideri değişirdi."
-                              + ("" if vt.hic_kapatilmamis(a) else " Önce ayı açın (Yönetici, ay kapanışından)."))
+                              + ("" if vt.hic_kapatilmamis(a, birimler - {None}) else " Önce ayı açın (Yönetici, ay kapanışından)."))
 
 
 def sil(con, muhtasar_id, commit=True):
@@ -1023,7 +1023,7 @@ def aylik_maliyet(con, birim, aylar, plan_aylik=None, donmus=None, kardes_donmus
     Beyannamesi olmayan ay, beyannamesi olan son aydan tahmin edilir: son ayın DÜZENLİ maliyeti × (plan[ay] ÷ plan[son ay])
     – plandaki Ocak / Temmuz artışları böylece yansır; plan yoksa son ay aynen. Son yüklenen aydan önceki boş aylar 'yok'.
     Elle girilen ek ödemeler (personel_ek) gerçekleşene eklenir; şubenin bütün çalışanı başka şubeye taşınmışsa da, kurumun beyannamesi yüklü ayda
-    o şubede kalır (V.1.2, AJ3) – kurum toplamı değişmez.
+    o şubede kalır (V.1.2) – kurum toplamı değişmez.
 
     Gözden geçirme 06.12.2026:
     - Bir ay yalnız KENDİ beyannamesi yüklüyse gerçekleşmiş sayılır. Sonraki beyannamede geriye dönük bildirilen tek satır (fark, ek

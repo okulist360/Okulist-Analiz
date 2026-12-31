@@ -11,13 +11,13 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('  ✗', m); 
 const metin = (s) => ($(s) ? $(s).textContent.replace(/\s+/g, ' ') : '');
 const yaz = (yol, deger) => { const el = $(`[data-path="${yol}"]`); el.value = deger; el.dispatchEvent(new w.Event('input', { bubbles: true })); return el; };
 setTimeout(() => {
-  // B7 boş çalışma
+  // boş çalışma
   ok(/Eksik veri: 4/.test(metin('#chip')) && !/TAMAM/.test(metin('#chip')), 'boş çalışma: gri “Eksik veri: 4” – ' + metin('#chip'));
   ok(!/Tüm kontroller TAMAM/.test(metin('#v-baslangic')), 'boş çalışma: Başlangıç “TAMAM” demez');
   ev(`go('sonuc')`);
   ok(!/KÂRDA|ZARARDA/.test(metin('#v-sonuc')) && /Eksik veri/.test(metin('#v-sonuc')), 'boş çalışma: Özet “KÂRDA” demez');
   ok(metin('#nav a[data-v="sonuc"] .bd') === '', 'boş çalışma: menüde “kâr” rozeti yok');
-  // B8 (örnek veri: indirimler başlangıç oranında ise)
+  // (örnek veri: indirimler başlangıç oranında ise)
   ev(`ACT.sample(); S.ui.indirimOnay = null; ['sadakat','kardesIndirim','personelIndirim','idariIndirim','finansalOran'].forEach((k) => { S.params[k] = DEFAULTS.params[k]; }); S.params.donem.forEach((d, i) => { d.indirim = DEFAULTS.params.donem[i].indirim; }); S.meta.okul = 'Deneme Okulu'; touch(); go('sonuc');`);
   ok(/başlangıç oranlarıyla hesaplanıyor ve geliri/.test(metin('#indirimNotu')), 'Özet: başlangıç indirimlerinin tutarı yazıyor');
   ev(`go('baslangic')`); ok(/İndirim oranlarını gözden geçirin/.test(metin('#v-baslangic')), 'Varsayımlar adımı indirimler gözden geçirilmeden tamam sayılmaz');

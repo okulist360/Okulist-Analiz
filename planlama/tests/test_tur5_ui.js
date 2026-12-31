@@ -1,4 +1,4 @@
-// V.1.2, 5. düzeltme turu (25.12.2026): KDV / SGK oranı boşken ve Nakit Akışı'nda geçersiz veri kapısı, hedef rakamlarının kayıtlı çalışmada
+// V.1.2 (25.12.2026): KDV / SGK oranı boşken ve Nakit Akışı'nda geçersiz veri kapısı, hedef rakamlarının kayıtlı çalışmada
 // kendiliğinden değişmemesi, öğrenci senaryosunun kısa notu, kesirli öğrenci . Veriler HAYALİDİR.
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs'), path = require('path');
@@ -14,7 +14,7 @@ const kontrol = (bas) => J('R.ozet.kontrol').filter((k) => k.ad.indexOf(bas) >= 
 const nedenler = () => J('R.gecersiz').map((x) => x.neden).join(' | ');
 const kapali = () => { ev(`['pano', 'yonetim', 'sonuc', 'nakit'].forEach((v) => go(v))`); return ['#v-pano', '#v-yonetim', '#sn-ust', '#v-nakit'].every((s) => ev(`!!$('${s} .hesapGecersiz')`)); };
 setTimeout(() => {
-  console.log('T4) geçersiz veri kapısı');
+  console.log('geçersiz veri kapısı');
   ornek(); ok(J('R.gecersiz').length === 0 && !kapali() && /KÜMÜLATİF NAKİT/.test(msg('#v-nakit')), 'doğru veride kapı açık, Nakit Akışı görünür');
   const vok0 = ev('R.ozet.vok');
   for (const [k, ad] of [['kdv', 'KDV oranı – eğitim ve etüt'], ['kdvYemek', 'KDV oranı – yemek'], ['kdvTakviye', 'KDV oranı – takviye ders'], ['sgkIsveren', 'SGK işveren payı – kadrolu']]) {
@@ -30,7 +30,7 @@ setTimeout(() => {
   ev(`go('ozet')`); ok(/HESAPLANMADI/.test(msg('#v-ozet')), 'Kontroller’deki nakit satırı da gizli');
   ornek(); ev(`ACT['csv-nakit']()`); ok(ev('window.__ind') === 1, 'doğru veride CSV iner');
 
-  console.log('T5) kayıtlı çalışmada hedef rakamları kendiliğinden değişmez');
+  console.log('kayıtlı çalışmada hedef rakamları kendiliğinden değişmez');
   for (const t of ['mebbis', 'paket', 'kademe']) {
     ornek(`S.params.fiyatKurali = '${t}'; S.params.giderYontem = 'endeks'; S.params.ogrTabanKurali = null`);
     const el = ev(`(R.senaryo.plan.sabit - R.ozet.diger + R.ozet.hedefVok) / R.senaryo.katki`), mr = ev(`(R.senaryo.plan.sabit - R.ozet.diger + R.ozet.topGider * S.params.hedefMarj) / R.senaryo.katki`);
@@ -47,13 +47,13 @@ setTimeout(() => {
     ev(`ACT['kural-geri']({ dataset: { kural: 'ogrtaban' } })`); ok(y(ev('R.senaryo.hedefOgr'), el), `${t}: “Geri al” → önceki rakam`);
   }
 
-  console.log('T9) öğrenci senaryosunun kısa notu');
+  console.log('öğrenci senaryosunun kısa notu');
   ornek('S.params.senDelta = -0.1; S.ui.deneme.ogr = -0.1'); ev(`['senaryo', 'pano', 'yonetim', 'ozet', 'sonuc'].forEach((v) => go(v))`);
   const cumle = (t) => (t.match(/[a-zçğıöşüL](\.|;)?\s*\.(\s|$)|[^\d\s]\.(?=\s|$)/g) || []).length;
   ok(['#senPlan', '#panoOgrNot', '#yonOgrNot', '#ozetOgrNot'].every((s) => /^Ücret ilanından sonra öğrenci sayısı değişirse bu rakama bakın/.test(msg(s)) && /Fiyat kararından önce/.test(msg(s)) && cumle(msg(s)) === 2), 'Senaryolar, Pano, Yönetim Özeti ve Özet: aynı iki cümle ' + msg('#senPlan'));
   ok(/^Bu deneme fiyat kararından önce içindir/.test(msg('#denemeOgrNot')) && /Ücret ilanından sonra öğrenci sayısı değişirse Senaryolar/.test(msg('#denemeOgrNot')) && !/biraz farklı/.test(html), 'Hızlı denemede karşı yön; “biraz farklı” sözü yok');
 
-  console.log('T11) kesirli öğrenci ve hızlı deneme kutusu');
+  console.log('kesirli öğrenci ve hızlı deneme kutusu');
   ornek('S.ogr[1].yeni[0] = 10.5'); ok(/kesirli sayı \(tam sayı yazın\)/.test(nedenler()) && kontrol('kesirli değer yazılmış kutu') && kapali(), 'kesirli öğrenci: yazı “gösterilmez” der, kâr gizlidir');
   ornek('S.ui.deneme.ucret = 5'); ok(nedenler() === '' && !kapali() && !kontrol('düzeltilmeden kâr') && !!kontrol('planın kârı değişmez'), 'hızlı deneme kutusunda sınır dışı oran: plan görünür, yazı da bunu söyler');
   ok(errors.length === 0, 'tarayıcı hatası yok ' + errors.slice(0, 2).join(' | '));

@@ -558,36 +558,6 @@ def hareket_iptal(con, k, hid, neden, mutabik_onay=False, urun_islemi=False, gec
 
 
 
-def onceki_acilis(con, hesap_id=None, cari_id=None):
-    alan, deger, sut = ("hesap_id", hesap_id, "hesap_tutar") if hesap_id else ("cari_id", cari_id, "cari_tutar")
-    r = con.execute(f"SELECT COALESCE(SUM({sut}), 0), COUNT(*) FROM hareketler WHERE tur = 'acilis' AND iptal = 0 AND {alan} = ?", [deger]).fetchone()
-    return int(r[0]), int(r[1])
-
-
-def acilis(con, k, sirket_id, tarih, tutar, hesap_id=None, cari_id=None, aciklama="Açılış bakiyesi", ikinci_onay=False):
-    kv.izin_iste(k, "muhasebe_yaz")
-    tutar = int(tutar)
-    if not tutar or (not hesap_id) == (not cari_id):
-        raise Hata("Açılış için bir hesap ya da bir cari ve sıfırdan farklı bir tutar gerekir.")
-    if hesap_id:
-        _hesap(con, hesap_id, sirket_id)
-    else:
-        c = con.execute("SELECT sirket_id FROM cariler WHERE id = ?", [cari_id]).fetchone()
-        if not c:
-            raise Hata("Cari bulunamadı.")
-        if c["sirket_id"] != sirket_id:
-            raise Hata("Cari bu şirkete ait değil.")
-    onceki, adet = onceki_acilis(con, hesap_id, cari_id)
-    if adet and not ikinci_onay:
-        raise Hata(f"Bu {'hesaba' if hesap_id else 'cariye'} daha önce açılış bakiyesi girilmiş ({kv.tl(onceki)} TL). Yanlışsa önce o kaydı iptal "
-                   "edin; ek bir açılış (düzeltme) girmek istiyorsanız “İkinci açılış olduğunu biliyorum” kutusunu işaretleyin.")
-    hid = _ekle(con, k, sirket_id=sirket_id, tarih=_tarih(tarih), tur="acilis", tutar=abs(tutar), hesap_id=hesap_id,
-                hesap_tutar=tutar if hesap_id else 0, cari_id=cari_id, cari_tutar=tutar if cari_id else 0, aciklama=aciklama)
-    kv.gunluk(con, k["ad"], "Açılış bakiyesi", f"{'hesap' if hesap_id else 'cari'} #{hesap_id or cari_id}" + _gunluk_izi(con, hid, False), None, kv.tl(tutar))
-    con.commit()
-    return hid
-
-
 def sozlesme_borcu_var(con, sozlesme_id):
     return bool(ks.sozlesme_ozeti(con, sozlesme_id)["toplam"])
 
@@ -820,36 +790,6 @@ def gec_yuklendi(yuklenme_zamani, kapanis_zamani, uuid=None, liste=None):
     if liste:
         return uuid not in liste["fatura"]
     return bool(yuklenme_zamani) and str(yuklenme_zamani) > str(kapanis_zamani or "")
-
-
-def odeme(con, k, cari_id, tarih, tutar, arac, hesap_id=None, aciklama=None, cek=None):
-    kv.izin_iste(k, "muhasebe_yaz")
-    c = con.execute("SELECT * FROM cariler WHERE id = ?", [cari_id]).fetchone()
-    if not c:
-        raise Hata("Cari bulunamadı.")
-    tutar = int(tutar)
-    if tutar <= 0:
-        raise Hata("Ödeme tutarı sıfırdan büyük olmalı.")
-    kv.donem_denetle(con, c["sirket_id"], _tarih(tarih), "Ödemenin tarihi")
-    evrak_id = None
-    if arac == "cek":
-        if not cek or not cek.get("vade"):
-            raise Hata("Çek için vade tarihini girin.")
-        hesap_id = _hesap_turu(con, c["sirket_id"], "verilen_cek")
-        con.execute("INSERT INTO evraklar (sirket_id, tur, yon, cari_id, no, banka, vade, tutar, durum, zaman) "
-                    "VALUES (?, 'cek', 'verilen', ?, ?, ?, ?, ?, 'verildi', ?)",
-                    [c["sirket_id"], cari_id, cek.get("no"), cek.get("banka"), _tarih(cek["vade"]), tutar, kv.simdi()])
-        evrak_id = con.execute("SELECT last_insert_rowid()").fetchone()[0]
-    elif not hesap_id:
-        raise Hata("Paranın çıktığı hesabı seçin.")
-    hs = _hesap(con, hesap_id, c["sirket_id"])
-    if arac != "cek":
-        arac_hesap_denetle(arac, hs["tur"], "odeme")
-    hid = _ekle(con, k, sirket_id=c["sirket_id"], tarih=_tarih(tarih), tur="odeme", tutar=tutar, cari_id=cari_id, cari_tutar=tutar,
-                hesap_id=hesap_id, hesap_tutar=-tutar, arac=arac, aciklama=aciklama, evrak_id=evrak_id)
-    kv.gunluk(con, k["ad"], "Ödeme", f"cari #{cari_id}" + _gunluk_izi(con, hid, False), None, f"{kv.tl(tutar)} {kv.ARACLAR.get(arac, arac)}")
-    con.commit()
-    return hid
 
 
 def cekler(con, sirket_id=None, yon=None, durum=None):

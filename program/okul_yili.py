@@ -15,7 +15,7 @@ import json
 import re
 from types import SimpleNamespace
 
-# Taslaktaki renkler (Inceleme_V116\\yeni_gorunum). Yazı / zemin çiftleri CIFTLER'de; karşıtlık okul_yili_testler.py'de ölçülür.
+# Renkler. Yazı / zemin çiftleri CIFTLER'de; karşıtlık okul_yili_testler.py'de ölçülür.
 RENK = {"kap": "#1B4B82", "kap2": "#143B69", "zemin": "#EFF3F8", "kagit": "#FFFFFF", "cizgi": "#D3DDE8", "ince": "#E6ECF3", "yazi": "#15273A",
         "soluk": "#52677D", "kirmizi": "#BF2F27", "yesil": "#1A6B51", "sari": "#F2B53A", "kenar": "#A9BACB", "acik_yazi": "#D5E2F1",
         "secili": "#E3EDF8", "uzerinde": "#F5F9FD"}

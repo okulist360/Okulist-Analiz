@@ -440,9 +440,13 @@ def belirsiz_adi(con, vkn, adlar=None):
     kelimeleri kullanılır (karışmasın)."""
     adlar = sube_adlari(con, vkn) if adlar is None else adlar
     ad = kurum_adi(con, vkn)
-    if not ad or any(g.anahtar(ad) == g.anahtar(a) for a in adlar):
+    if not ad or any(g.ad_anahtari(ad) == g.ad_anahtari(a) for a in adlar):
         ad = _vt().kisa_kurum_adi(unvan(con, vkn) or vkn)
-    return f"{BELIRSIZ_ONEK} ({ad})"
+    sade, ekli = f"{BELIRSIZ_ONEK} ({ad})", f"{BELIRSIZ_ONEK} ({ad} · {str(vkn)[-4:]})"
+    # aynı ad başka bir kurumun belirsiz faturalarında geçiyorsa iki kurum birleşmesin: vergi numarasının son dört hanesi eklenir (V.1.2.1)
+    say = lambda b, op: con.execute(f"SELECT 1 FROM faturalar WHERE birim = ? AND alici_vkn {op} ? UNION SELECT 1 FROM satis_faturalar WHERE birim = ? "      # noqa: E731
+                                    f"AND satici_vkn {op} ? LIMIT 1", [b, vkn, b, vkn]).fetchone()
+    return ekli if say(ekli, "=") or say(sade, "<>") else sade
 
 
 def kurumlar(con):
@@ -454,22 +458,12 @@ def kurumlar(con):
     return [(v, kurum_adi(con, v), unvan(con, v), alis.get(v, 0), satis.get(v, 0), sube.get(v, 0)) for v in vknler if v]
 
 
-def _baska_adlar(con, vkn, kendi):
-    """Başka kurumların / şubelerin adları (anahtar biçiminde). Kurumun kendi faturalarındaki adlar başka sayılmaz."""
-    vt = _vt()
-    kendi = set(kendi) | {r[0] for r in con.execute("SELECT DISTINCT birim FROM faturalar WHERE alici_vkn = ?", [vkn])} | \
-        {r[0] for r in con.execute("SELECT DISTINCT birim FROM satis_faturalar WHERE satici_vkn = ?", [vkn])}
-    tum = set(vt.birimler(con)) | {r[0] for r in con.execute("SELECT DISTINCT birim FROM satis_faturalar")} | \
-        {r[0] for r in con.execute("SELECT sube FROM sube_kurallari WHERE vkn <> ?", [vkn])}
-    return {g.anahtar(x) for x in tum if x and x not in kendi}
-
-
 def ad_zinciri_denetle(adlar):
     """adlar: [(eski, yeni)] – aynı kayıtta değişen şube adları. Bir şubenin yeni adı, adı aynı kayıtta değişen BAŞKA bir şubenin eski adıysa (yer
-    değiştirme, zincir) ValueError: adlar sırayla taşındığından iki şubenin faturaları ve kapalı ay rakamları geri dönüşsüz birleşirdi (V.1.2, AL7)."""
+    değiştirme, zincir) ValueError: adlar sırayla taşındığından iki şubenin faturaları ve kapalı ay rakamları geri dönüşsüz birleşirdi (V.1.2)."""
     for i, (eski, yeni) in enumerate(adlar):
         for j, (oteki, _) in enumerate(adlar):
-            if i != j and g.anahtar(yeni) == g.anahtar(oteki):
+            if i != j and g.ad_anahtari(yeni) == g.ad_anahtari(oteki):
                 raise ValueError(f"“{eski}” şubesine “{yeni}” adı verilemedi, çünkü “{oteki}” şubesinin adı da aynı kayıtta değişiyor. Adlar tek seferde yer "
                                  "değiştiremez ya da birinden öbürüne geçemez. Hiçbir değişiklik kaydedilmedi. "
                                  f"Önce yalnız “{oteki}” şubesinin adını değiştirip kaydedin (adlar yer değiştirecekse ona geçici bir ad verin); "
@@ -479,7 +473,8 @@ def ad_zinciri_denetle(adlar):
 def tanim_yaz(con, vkn, satirlar):
     """Kurumun şube tanımlarını kaydeder. satirlar: [{"eski": önceki ad ya da None, "ad", "kelimeler" (metin / liste), "yer": {il, ilce,
     mahalle, acik}}]. Listede olmayan eski şube SİLİNMEZ (silme `sube_sil` ile). Adı değişen şubenin faturaları ve bağlı bilgileri yeni
-    ada geçer; faturalar yeniden AYRILMAZ (bunun için `subelere_ayir`). Hatalı girişte ValueError (Türkçe ileti)."""
+    ada geçer (iki veri tabanında birlikte: birim_ad.degistir); faturalar yeniden AYRILMAZ (bunun için `subelere_ayir`). Hatalı girişte
+    ValueError (Türkçe ileti). Dönen: eski adda bırakılan sahipsiz kayıtların notu ('' = yok)."""
     vt = _vt()
     vkn = str(vkn or "").strip()
     if not vkn.isdigit() or len(vkn) not in (10, 11):
@@ -493,12 +488,13 @@ def tanim_yaz(con, vkn, satirlar):
             if onceki:
                 raise ValueError(f"“{onceki}” şubesinin adı boş bırakılamaz (silmek için “Şube sil”i kullanın).")
             continue
-        if any(g.anahtar(ad) == g.anahtar(x["ad"]) for x in yeni):
+        # önceki sürümden kalan benzer adlı iki şube, adları değişmiyorsa öbür şubelerin kaydını engellemez
+        if any(g.ad_anahtari(ad) == g.ad_anahtari(x["ad"]) and (ad == x["ad"] or not (onceki == ad and x["ayni"])) for x in yeni):
             raise ValueError(f"“{ad}” adı iki kez yazılmış; her şubenin adı farklı olmalı.")
-        if ad.startswith(BELIRSIZ_ONEK):
+        if g.ad_anahtari(ad).startswith(g.ad_anahtari(BELIRSIZ_ONEK)):
             raise ValueError("Şube adı “Şubesi belirsiz” ile başlayamaz.")
         yer = {k: " ".join(str((s.get("yer") or {}).get(k) or "").split()) for k in ("il", "ilce", "mahalle", "acik")}
-        yeni.append({"ad": ad, "kelimeler": kelime_listesi(s.get("kelimeler")), "yer": yer,
+        yeni.append({"ad": ad, "ayni": onceki == ad, "kelimeler": kelime_listesi(s.get("kelimeler")), "yer": yer,
                      "zayif": (eski.get(onceki) or {}).get("zayif", [])})
         if onceki and onceki != ad:
             adlar.append((onceki, ad))
@@ -506,36 +502,29 @@ def tanim_yaz(con, vkn, satirlar):
     if not yeni and not kalan:
         raise ValueError("En az bir şube adı yazın.")
     for t in yeni:
-        var = next((k["ad"] for k in kalan if g.anahtar(k["ad"]) == g.anahtar(t["ad"])), None)
+        var = None if t["ayni"] else next((k["ad"] for k in kalan if g.ad_anahtari(k["ad"]) == g.ad_anahtari(t["ad"])), None)
         if var:
             raise ValueError(f"Bu kurumun “{var}” adında bir şubesi zaten var; farklı bir ad verin.")
-    ad_zinciri_denetle(adlar)
-    baska = _baska_adlar(con, vkn, set(eski) | {belirsiz_adi(con, vkn, list(eski))})
-    for t in yeni:
-        if g.anahtar(t["ad"]) in baska:
-            raise ValueError(f"“{t['ad']}” adında başka bir kurum / şube var; farklı bir ad verin.")
-    if con.in_transaction:
-        con.commit()
-    if adlar:
-        vt.fis_kodlarini_sabitle(con)
-    con.execute("BEGIN IMMEDIATE")
-    try:
-        con.execute("DELETE FROM sube_kurallari WHERE vkn = ?", [vkn])
-        yaz = lambda v: json.dumps(v, ensure_ascii=False)
+    import birim_ad
+    yaz = lambda v: json.dumps(v, ensure_ascii=False)      # noqa: E731
+
+    def tanimlari_yaz(c):
+        c.execute("DELETE FROM sube_kurallari WHERE vkn = ?", [vkn])
         for t in kalan + yeni:
-            con.execute("INSERT INTO sube_kurallari (vkn, sube, merkez, ifade, adres, zayif, temizle, logo, yer) "
-                        "VALUES (?, ?, 0, ?, '[]', ?, '[]', '[]', ?)", [vkn, t["ad"], yaz(t["kelimeler"]), yaz(t["zayif"]), yaz(t["yer"])])
+            c.execute("INSERT INTO sube_kurallari (vkn, sube, merkez, ifade, adres, zayif, temizle, logo, yer) "
+                      "VALUES (?, ?, 0, ?, '[]', ?, '[]', '[]', ?)", [vkn, t["ad"], yaz(t["kelimeler"]), yaz(t["zayif"]), yaz(t["yer"])])
+
+    def baglari_yaz(c):
         for onceki, ad in adlar:
-            vt.birim_adini_tasi(con, onceki, ad, vkn=vkn)
-            con.execute("UPDATE sube_serileri SET sube = ? WHERE vkn = ? AND sube = ?", [ad, vkn, onceki])
-            con.execute("UPDATE sube_firmalari SET sube = ? WHERE vkn = ? AND sube = ?", [ad, vkn, onceki])
-        con.commit()
-    except BaseException:
-        con.rollback()
-        raise
-    vt.sube_birimini_tasi(adlar, vkn)
+            c.execute("UPDATE sube_serileri SET sube = ? WHERE vkn = ? AND sube = ?", [ad, vkn, onceki])
+            c.execute("UPDATE sube_firmalari SET sube = ? WHERE vkn = ? AND sube = ?", [ad, vkn, onceki])
+    adi_degisen = {ad for _, ad in adlar}
+    kalan_not = birim_ad.degistir(con, adlar, vkn, [t["ad"] for t in yeni if t["ad"] not in eski and t["ad"] not in adi_degisen], tanimlari_yaz, baglari_yaz)
     vt.gunluk(con, "Şube tanımları kaydedildi", vkn, ", ".join(eski) or None, ", ".join(t["ad"] for t in kalan + yeni))
+    for onceki, ad in adlar:                 # yedekten dönüşte şubenin o günkü adı buradan bulunur (birim_ad.subelerin_eski_adi)
+        vt.gunluk(con, birim_ad.SUBE_ADI_ISLEMI, vkn, onceki, ad)
     vt.veri_degisti(con)
+    return kalan_not
 
 
 def sube_sil(con, vkn, ad):
@@ -784,7 +773,8 @@ def subelere_ayir(con, vkn, dosyadan=True, ilerleme=None):
     Kaynak sırası: (1) dosyası bulunabilen alış faturası yeniden okunur; (2) yüklenirken saklanan kurum tarafı metin; (3) o da yoksa
     veri tabanındaki unvan ve satır açıklamaları – bunlarla şube bulunamazsa fatura bugünkü şubesinde kalır (bugünkü adı bir şubeyse),
     değilse “Şubesi belirsiz” olur. Sonda firmanın geçmişinden tamamlama yapılır. İlk ayırmada kurumun bugünkü adına bağlı bilgiler
-    (kurum bilgileri, personel, bütçe planı…) bugünkü ad bir şube adı değilse ilk şubeye geçer.
+    (kurum bilgileri, personel, bütçe planı…) bugünkü ad bir şube adı değilse ilk şubeye geçer; ikisinin aynı ayı ayrı ayrı kapatılmışsa ValueError
+    (kapalı ayın saklanan rakamı değişmez, V.1.2.1).
     Dönen: {"toplam", "degisen", "elle", "liste", "dosyadan", "metinden", "kayittan", "korunan", "belirsiz", "tamamlanan", "firma",
             "satis", "satis_degisen", "satis_belirsiz", "seri", "celiski"}."""
     vt = _vt()
@@ -795,14 +785,17 @@ def subelere_ayir(con, vkn, dosyadan=True, ilerleme=None):
         return sonuc
     adlar = [t["ad"] for t in liste]
     eski_ad = kurum_adi(con, vkn)
-    if eski_ad:          # kurumun adı sabitlenir (şubesi belirsiz faturaların adı ayırmadan sonra da aynı kalsın)
-        con.execute("INSERT OR IGNORE INTO kurum_adlari (vkn, ad) VALUES (?, ?)", [vkn, eski_ad])
-    if eski_ad and all(g.anahtar(eski_ad) != g.anahtar(a) for a in adlar) and not con.execute(
+
+    def adi_sabitle(c):          # kurumun adı sabitlenir (şubesi belirsiz faturaların adı ayırmadan sonra da aynı kalsın)
+        if eski_ad:
+            c.execute("INSERT OR IGNORE INTO kurum_adlari (vkn, ad) VALUES (?, ?)", [vkn, eski_ad])
+    if eski_ad and eski_ad not in adlar and not con.execute(
             "SELECT 1 FROM faturalar WHERE alici_vkn = ? AND birim_kaynak NOT IN ('alıcı unvanı', 'elle', ?) LIMIT 1", [vkn, vt.KAYNAK_LISTE]).fetchone():
-        vt.fis_kodlarini_sabitle(con)
-        vt.birim_adini_tasi(con, eski_ad, adlar[0], vkn=vkn)      # ilk ayırma: kurumun bugünkü adına bağlı bilgiler ilk şubeye
-        con.commit()
-        vt.sube_birimini_tasi([(eski_ad, adlar[0])], vkn)
+        import birim_ad          # ilk ayırma: kurumun bugünkü adına bağlı bilgiler ilk şubeye (yalnız yazılışı farklı aynı adlı şube varsa ona)
+        hedef = next((a for a in adlar if g.ad_anahtari(a) == g.ad_anahtari(eski_ad)), adlar[0])
+        if birim_ad.degistir(con, [(eski_ad, hedef)], vkn, once=adi_sabitle, ayirma=True) == birim_ad.YAZILAMADI:
+            raise ValueError(birim_ad.YAZILAMADI + " Faturalar henüz şubelere ayrılmadı; ad değişikliği tamamlanınca “Şubelere ayır”a yeniden basın.")
+    adi_sabitle(con)
     with vt.kapali_ay_koru(con) as kapali:
         satirlar, korunan = _ayir(con, vkn, vt, sonuc, liste, adlar, dosyadan, ilerleme)
     sonuc["kapali"] = kapali[0]

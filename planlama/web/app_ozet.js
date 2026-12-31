@@ -1,9 +1,9 @@
-// ---------------------------------------------------------------- Fiyatlar ve Özet (kararlar 12.12.2026)
+// ---------------------------------------------------------------- Fiyatlar ve Özet
 // Akış: Varsayımlar → Öğrenci → Norm Kadro → Personel → Fiyatlar → Özet. Fiyat, geçen yıl MEBBİS'e bildirilen ücretin MEB tavanından
 // gelir (fiyat kuralı 'mebbis'); kâr / zarar sonuçtur. Eski ekranlar (Fiyat Politikası, Sonuç) Ayrıntılar'da durur.
 const QA = (s, r) => Array.from((r || document).querySelectorAll(s));
 const EVET = (v, vars) => (E.blank(v) ? vars : E.N(v) === 1);
-// Adlar (karar 12.12.2026): 'mebbis' = Ücret Esaslı Kayıt Belirleme Çalışması; 'paket' / 'kademe' = Maliyet Esaslı Kayıt Belirleme Çalışması
+// Adlar: 'mebbis' = Ücret Esaslı Kayıt Belirleme Çalışması; 'paket' / 'kademe' = Maliyet Esaslı Kayıt Belirleme Çalışması
 const KIP_AD = { mebbis: 'Ücret Esaslı Kayıt Belirleme Çalışması', paket: 'Maliyet Esaslı Kayıt Belirleme Çalışması (tek paket fiyat)', kademe: 'Maliyet Esaslı Kayıt Belirleme Çalışması (kademe bazında, eski yöntem)' };
 function viewFiyat() {
   const CL = ['Eğitim', 'Etüt', 'Takviye ders', 'Yemek', 'Kitap-kırtasiye'];
@@ -169,6 +169,7 @@ function denemeHtml() {
   const not = [];
   if (x.og) not.push('Öğrenci sayısı her sınıfta aynı oranda değişir; şube açma / birleştirme Senaryolar’daki kuralla yapılır. <span id="denemeOgrNot">Bu deneme fiyat kararından önce içindir; plan baştan hesaplanır. Ücret ilanından sonra öğrenci sayısı değişirse <a class="lnk" data-go="senaryo">Senaryolar</a>’a bakın; orada ilan edilen ücretler sabit kalır.</span>');
   if (x.ma) not.push('Maaş oranı bütçe dönemindeki (Eylül–Ağustos) net maaşlara uygulanır; maaş asgari ücretin altına indirilmez.' + (x.hepsi ? '' : ` Yalnız seçili sınıflara uygulandı: ${S.params.sinif.filter((s, i) => x.tik[i]).map((s) => s.ad).join(', ') || 'hiçbiri'}.`));
+  if (x.ma && !R.ekDers.bordro && R.ekDers.atolye > 0.5) not.push(`<span id="denemeAtolye">Atölye / kulüp ek ders gideri (${F(R.ekDers.atolye, 'int')} TL) maaş oranıyla değişmez; ek ders saat ücreti Varsayımlar’dadır.</span>`);
   if (x.ma && !x.uc && !x.og && Math.abs(x.gelir - pl.gelir) < 0.5) not.push(R.motor.every((o) => !(o.D > 0) || (o.K > 0 && o.R >= o.K - 0.5)) ? '<b>Ücretler MEB tavanında olduğu için maaş değişikliği geliri değiştirmez; yalnız gider ve kâr değişir.</b>' : '<b>Bu çalışmada ücretler maaşa göre değişmediği için gelir aynı kalır; yalnız gider ve kâr değişir.</b>');
   if (x.uc > 0) not.push('Artış sırası: eğitim (MEB tavanına kadar) → etüt (geçen yıl fiyatı girilmişse, tavanına kadar) → yemek.');
   if (x.uc < 0) not.push('Azaltma sırası: yemek → etüt → eğitim.');

@@ -22,6 +22,7 @@ firmanın baskın grubu başka bir grubu gösteriyorsa o geçerlidir.
 """
 
 import re
+import unicodedata
 
 # Kural sürümü: kelime kuralları değişince artırılır. Program açılışta kayıtlı veritabanının sürümüne bakar; eskiyse
 # bütün satırları yeni kurallarla yeniden gruplar (veritabani._kurallar_degistiyse_grupla). Elle atamalar korunur.
@@ -720,6 +721,15 @@ def disk_sinir_karari(grup_sonucu, mal_adi, aciklama, tl_tutar, miktar, sinir):
 def anahtar(metin):
     """Karşılaştırma anahtarı: Türkçe karakterler sadeleşir, boşluklar toparlanır."""
     return " ".join(sadelestir(metin).split())
+
+
+def ad_anahtari(metin):
+    """Kurum / şube adını karşılaştırma anahtarı: büyük-küçük harf, Türkçe harf, boşluk, noktalama ve görünmeyen karakter farkı aynı ad sayılır
+    (“Batı-Okulu.” = “batıokulu”). İki rakamın arasındaki işaret ayırır: “Kampüs 1-2” (= “1/2”) ile “Kampüs 12” ayrı addır. Bilinen sınır: birbirine benzeyen ayrı harfler (I / l, Kiril / Yunan) ayrı kalır."""
+    s = "".join(c for c in unicodedata.normalize("NFKC", str(metin or "")) if unicodedata.category(c) != "Cf")
+    s = "".join(c for c in unicodedata.normalize("NFKD", sadelestir(s)) if unicodedata.category(c) != "Mn")
+    s = "".join("-" if unicodedata.category(c)[0] == "P" else c for c in s if unicodedata.category(c)[0] not in "ZC")
+    return re.sub(r"(?<!\d)-+|-+(?!\d)", "", re.sub(r"-+", "-", s)) or anahtar(metin)
 
 
 def _desen(kelimeler):

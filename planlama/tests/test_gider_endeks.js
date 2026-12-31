@@ -4,7 +4,7 @@
 // 3) Kontrol: ±25 puan sapma uyarısı; geçen yıl öğrenci sayısı yoksa öğrenci etkisi 0
 // 4) Dondurulmuş başvuru senaryoları (sc_*.json) yeni yöntemle: fark YALNIZ işletme gideri / kira kaynaklı mı?
 //    (kalem tutarları eski yöntemin tutarına bütçe kararıyla sabitlenince öteki bütün bölümler birebir aynı kalmalı)
-// 5) E2: beyanname neti + ek ders uyarısı
+// 5) beyanname neti + ek ders uyarısı
 const fs = require('fs'), path = require('path');
 const E = require('../web/engine.js');
 let fail = 0;
@@ -129,7 +129,7 @@ for (const n of ['normal', 'stres', 'tavan', 'uc', 'plan', 'plan2', 'plan3', 'fa
   ok(R1.pers[0].kiraAy[14] === Math.round(R1.pers[0].kiraAy[2] * E.ayKat(P0, 2027, 2028, 2)), '12 ay sonra (Mart 2028) yeniden: × ayKat(Şubat 2028)');
 }
 
-// ---------------------------------------------------------------- 5) E2: beyanname neti + ek ders
+// ---------------------------------------------------------------- 5) beyanname neti + ek ders
 console.log('5) beyanname neti + ek ders uyarısı');
 {
   const S = E.clone(D); S.meta.butceYili = 2027; S.params.saatDuzeni = 'ayri';

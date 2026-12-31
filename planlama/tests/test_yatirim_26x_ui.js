@@ -61,7 +61,7 @@ setTimeout(() => {
   ev(`S.params.vukSinir = null; S.fatura = { kurum: 'Hayali', vukSinir: { yil: 2026, sinir: 9000 }, gider: { gercekDonem: 'Eylül – Kasım', kalemler: [{ kod: '264', gercek: 2500000, gecenKalan: 900000, beklenen: 4000000 }] } }; recalc();`);
   ok(near(ev('R.ig.top.t26'), 502000) && ev('R.ig.top.y26.sinir') === 9000, 'kutu boşsa Okulist Analiz’in sınırı (10.000 > 9.000 → ÷ 5)');
 
-  console.log('C2) süre 0 ya da eksi = boş');
+  console.log('süre 0 ya da eksi = boş');
   ev(`S.params.alim264 = 1000000; S.params.plan264 = 100000; S.params.omur264 = 0; S.params.kalanKira264 = null; recalc();`);
   ok(near(ev('R.ig.top.t26'), 220000), 'süre 0: 1.000.000 ÷ 5 + 100.000 ÷ 5 = 220.000');
   ev(`S.params.omur264 = -3; S.params.kalanKira264 = 0; recalc();`);

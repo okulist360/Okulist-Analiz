@@ -31,6 +31,19 @@ KIMLIKSIZ_PLAN = ("Plan dosyasında kimlik bilgisi yok; dosya eksik ya da deği�
                   "“Planı indir” düğmesiyle yeniden indirin.")
 
 
+def ek_ders_notu(personel):
+    """Planın personel giderindeki ek ders payını söyleyen satır; plan dosyasında yoksa ''. Tutar personel giderine ayrıca eklenmez."""
+    ed = personel.get("ek_ders") or {}
+    parca = [(ad, float(ed.get(a) or 0)) for a, ad in (("atolye", "atölye / kulüp"), ("gorev", "ders dışı görev")) if float(ed.get(a) or 0) > 0.5]
+    toplam = sum(t for _, t in parca)
+    if not toplam:
+        return ""
+    yaz = lambda t: f"{t:,.0f}".replace(",", ".")          # noqa: E731
+    pay = f" (%{toplam / personel['plan_yil'] * 100:.1f})".replace(".", ",") if personel.get("plan_yil") else ""
+    return (f"Planın yıllık personel giderinin {yaz(toplam)} TL'si{pay} ek derstir: " + ", ".join(f"{ad} {yaz(t)} TL" for ad, t in parca)
+            + ". Bu tutar personel giderinin içindedir, ayrıca eklenmez.")
+
+
 # ---------------------------------------------------------------- plan dosyası
 def plan_oku(metin):
     """JSON metni → plan sözlüğü; sözleşmeye uymuyorsa PlanHatasi."""
@@ -115,6 +128,13 @@ def plan_oku(metin):
             elif not isinstance(x, (dict, str)):
                 sayi(x, f"{bolum}.{a}")
         if bolum == "personel" and b:
+            ed = b.get("ekDers")            # ek ders payı: personel tutarının içindedir, yalnız bilgi
+            if ed is not None:
+                if not isinstance(ed, dict):
+                    raise PlanHatasi("Plan dosyasının personel bölümü bozuk (ekDers).")
+                for a in ("atolye", "gorev"):
+                    sayi(ed.get(a), f"personel.ekDers.{a}")
+                    eksi(ed.get(a), f"personel.ekDers.{a}")
             for x in [b.get("tutar")] + list(b.get("aylik") or []):
                 eksi(x, "personel")
     return p
@@ -623,6 +643,7 @@ def karsilastir(con, plan_id, bugun=None, kesim=None):
             "eksik_aylar": eksik.get("aylar", []), "eksik_metin": eksik.get("metin", ""),
             "gelir": gelir, "ogrenci": {"plan": (p.get("gelir") or {}).get("ogrenci"), "gercek": ogr.get(ogr_ay) if ogr_ay else None, "ay": ogr_ay},
             "personel": {"plan_yil": float(pers.get("tutar") or 0.0), "plan_ytd": sum(pa[:n]), "plan_aylik": pa,
+                         "ek_ders": {a: float((pers.get("ekDers") or {}).get(a) or 0.0) for a in ("atolye", "gorev")},
                          "gercek_aylik": pm, "gercek_aylar": gercek_aylar, "karsilastirma_plan": p_ytd, "karsilastirma_gercek": g_ytd,
                          "donem_sonu": sum(x["tutar"] for x in pm if x["tutar"] is not None)
                          + sum(pa[i] for i, x in enumerate(pm) if x["tutar"] is None),

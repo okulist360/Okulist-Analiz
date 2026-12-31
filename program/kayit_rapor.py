@@ -123,7 +123,7 @@ def sube_birim_yaz(con, k, sube_id, birim):
                 bulunan = vt.kapali_fisler(ana, uuidler, kapanis=kapanis) or vt.butce_ayi_kapali(ana, uuidler, kapanis=kapanis) \
                     or {u: a[0] for u, a in vt.kapali_ayda_reddedilenler(ana, b).items()}
                 if bulunan:
-                    raise vt.KapaliAy(vt.kapali_ay_iletisi(min(bulunan.values()), "bütçe bağı değişikliği")
+                    raise vt.KapaliAy(vt.kapali_ay_iletisi(min(bulunan.values()), "bütçe bağı değişikliği", hic=min(bulunan.values()) not in zaman)
                                       + f" “{b}” biriminin kapalı aylarda {len(bulunan)} faturası var.")
         finally:
             ana.close()

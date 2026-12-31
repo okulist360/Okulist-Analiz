@@ -11,7 +11,11 @@ Tüm hakları Dijital Eğitim'e aittir. Kullanım koşulları: [LICENSE](LICENSE
 
 ## Kolay kurulum (önerilen)
 
-Python kurmanız gerekmez: sağdaki **Releases** bölümünden `Okulist_Kurulum_V….zip` dosyasını indirin. İndirdiğiniz zip dosyasını açmadan önce dosyaya sağ tıklayıp Özellikler'den “Engellemeyi kaldır” kutusunu işaretleyin, Tamam'a basın; sonra klasöre çıkarın. (Kutu görünmüyorsa bu adımı atlayın.) Çıkan `Okulist\Başlat.bat` dosyasına çift tıklayın. Windows ilk açılışta uyarı verirse “Ek bilgi › Yine de çalıştır” deyin.
+Python kurmanız gerekmez: sağdaki **Releases** bölümünden `Okulist_Kurulum_V….zip` dosyasını indirin.
+
+1. ZIP dosyasını açmadan önce: dosyaya sağ tıklayın › Özellikler › “Engellemeyi kaldır” › Tamam. Bu kutu her bilgisayarda çıkmaz; görünmüyorsa bu adımı atlayın.
+2. ZIP'i kısa yollu bir klasöre çıkarın (örneğin `D:\`).
+3. `Okulist\Başlat.bat` dosyasına çift tıklayın.
 
 Aynı paket şu üç düzeyi taşır; hangi bölümlerin açılacağını kuruma verilen modül anahtarı belirler:
 

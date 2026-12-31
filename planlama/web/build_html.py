@@ -85,7 +85,7 @@ for _st in (D, Sm):
 _BIRIM = {_g['ad']: _g['birim'] for _g in D['norm']['gorevler'] if _g.get('ad')}
 for _g in Sm['norm']['gorevler']:
     if _g.get('ad') in _BIRIM and _BIRIM[_g['ad']] is None: _g['birim'] = None
-for _st in (D, Sm): _st['params']['birimKurali'] = 'hesapla'; _st['params']['indirimKurali'] = 'sinirla'; _st['params']['adsizKurali'] = 'sayilmaz'; _st['params']['bursKurali'] = 'toplam'; _st['params']['ogrTabanKurali'] = 'toplam'; _st['params']['mezunOgr'] = None; _st['params']['nakitOncesi'] = 'ekle'; _st['params']['veliKurali'] = 'secim'; _st['params']['tahsilKurali'] = 'kkeg'; _st['params']['ayrilisKurali'] = 'faturasiz'
+for _st in (D, Sm): _st['params']['birimKurali'] = 'hesapla'; _st['params']['indirimKurali'] = 'sinirla'; _st['params']['adsizKurali'] = 'sayilmaz'; _st['params']['bursKurali'] = 'toplam'; _st['params']['ogrTabanKurali'] = 'toplam'; _st['params']['mezunOgr'] = None; _st['params']['nakitOncesi'] = 'ekle'; _st['params']['veliKurali'] = 'secim'; _st['params']['tahsilKurali'] = 'kkeg'; _st['params']['ayrilisKurali'] = 'faturasiz'; _st['params']['ekDersKurali'] = 'bordro'; _st['params']['ekDersMahsup'] = 'dus'
 # branş öğretmeni ölçütü 22 → 24 (karar 11.12.2026; D. Eğitimi 20 kalır); sc_normal başvurusu değişmez
 for _st in (D, Sm):
     for _g in _st['norm']['gorevler']:

@@ -142,7 +142,7 @@ const F = {
   ok(u.ev('S.fatura.ufeTufe') === null, 'bozuk ÜFE / TÜFE verisi kabul edilmez');
   ok(u.errors.length === 0, 'hata yok');
 
-  console.log('F) geçen dönemin eksik ayları (V.1.1.7, R-8)');
+  console.log('F) geçen dönemin eksik ayları (V.1.1.7)');
   const g8 = await ac(), METIN = 'Geçen dönemin 7 ayı eksik (Eylül 2025 – Mart 2026); tutar eldeki 5 ayın ortalamasıyla tamamlandı';
   g8.ev(`faturaDosyasi(${JSON.stringify(Object.assign({}, F, { gider: Object.assign({}, GIDER, { gecenEksik: { ay: 7, eldeki: 5, metin: METIN } }) }))}); go('ig');`);
   const k8 = g8.ev(`$('#eksikGecmis')`);

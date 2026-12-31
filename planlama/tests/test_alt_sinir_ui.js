@@ -1,5 +1,5 @@
-// Fiyat politikası 2 – paketin alt sınırı ve “Hedef aşılırsa yemeğe artış yapılmaz” (kararlar 09.12.2026)
-// kuralında paket, yemeği geçen yıl ilan fiyatının altına düşürmeyen en küçük tutarın altına inmez;
+// Fiyat politikası 2 – paketin alt sınırı ve “Hedef aşılırsa yemeğe artış yapılmaz” (kararlar 09.12.2026): etüdü her sınıfta kendi
+// MEB tavanından veren kuralda paket, yemeği geçen yıl ilan fiyatının altına düşürmeyen en küçük tutarın altına inmez;
 // bu sınıra varılırsa hedef kâr aşılır, fazla kâr kalır. Seçenek açıksa yemek her sınıfta geçen yıl fiyatında kalır (paket sınıftan sınıfa
 // değişebilir – “Kabul”). Elle hesaplanmış örnek: eğitim tavanı 130.000, etüt tavanı 26.000, geçen yıl yemek 50.000 → alt sınır 206.000.
 const { JSDOM, VirtualConsole } = require('jsdom');

@@ -108,11 +108,14 @@ Kurumun kestiği satış faturaları (öğrenci adına e-Arşiv) aynı Fatura y�
 girmez. Öğrencinin kimlik numarası ve adı kaydedilmez.
 
 
-WINDOWS UYARI VERİRSE
----------------------
-Kaynak kodu ZIP olarak indirdiyseniz Windows "bilinmeyen yayıncı" ya da "Akıllı Uygulama Denetimi" uyarısı
-gösterebilir. Bu durumda ZIP'i açmadan ÖNCE: ZIP dosyasına sağ tıklayın > Özellikler > en altta "Engellemeyi
-kaldır" kutusunu işaretleyin > Tamam. Sonra ZIP'i açın. git ile indirdiyseniz bu adım gerekmez.
+PROGRAM AÇILMIYORSA YA DA WINDOWS UYARI VERİRSE
+----------------------------------------------
+Program hiç açılmadıysa, bazen hiçbir ileti de çıkmaz: Windows, internetten ya da e-postayla gelen dosyayı durdurmuş
+olabilir ("bilinmeyen yayıncı" ya da "Akıllı Uygulama Denetimi" uyarısı da görünebilir). Çözümü:
+1. ZIP'ten çıkardığınız klasörü silin (program hiç açılmadıysa içinde veriniz yoktur; daha önce açıldıysa silmeyin).
+2. Kaynak kodu ZIP olarak indirdiyseniz dosyaya sağ tıklayın > Özellikler > en altta "Engellemeyi kaldır" kutusunu işaretleyip Tamam'a basın.
+3. ZIP'i yeniden bir klasöre çıkarın ve programı başlatın. git ile indirdiyseniz bu adımlar gerekmez.
+Sorun sürerse aşağıdaki Sorun olursa bölümüne bakın.
 
 
 VERİLERİNİZ NEREDE
@@ -158,7 +161,7 @@ GÜVENLİK
 PROGRAM GÜNCELLEME (yeni sürüm geldiğinde; verileriniz korunur)
 -------------------------------------------------------------
 1. Güncelleme dosyasını bilgisayara kaydedin (açmanız gerekmez). Okulist Analiz, Kayıt ve Kampüs aynı dosyayla güncellenir:
-  "Okulist_Analiz_Guncelleme_V<sürüm>.zip" (indirme adresi: https://okulist360.github.io/Okulist-Analiz/). Okulist Tam'ın dosyası
+  "Okulist_Guncelleme_V<sürüm>.zip" (indirme adresi: https://okulist360.github.io/Okulist-Analiz/). Okulist Tam'ın dosyası
   ("Okulist_Tam_Guncelleme_V<sürüm>.zip") size ayrıca iletilir.
 2. Ayarlar > Program güncelleme > dosyayı seçin > "Paketi denetle ve kuruluma hazırla". Program paketin bozulmadığını,
   yalnız program dosyası içerdiğini ve kurulu sürümden yeni olduğunu denetler.

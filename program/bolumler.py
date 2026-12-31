@@ -22,7 +22,7 @@ BOLUMLER = {
               "kayit_yedek.py", "dosya_aktar_ekran.py", "belge_okuma.py", "fis_ayir.py",
               "onnx_okuyucu.py", "hesap_plani.py", "yedek_sifre.py", "ag.py", "yardim_kayit.py", "kayit_menu.py",
               "genel_arama.py", "hatirlatma.py", "son_acilanlar.py", "toplu_belge.py", "yil_seridi.py", "ana_duzen.py",
-              "alacak_takip.py", "alacak_takip_sayfa.py", "yenileme_takip.py", "yenileme_takip_sayfa.py"),   # kullanılabilirlik turu 
+              "alacak_takip.py", "alacak_takip_sayfa.py", "yenileme_takip.py", "yenileme_takip_sayfa.py"),
     # Yalnız Okulist Tam (düzey 3) – açık depoda ve Analiz / Kayıt / Kampüs paketinde yoktur (25.12.2026)
     "gider": ("kayit_gider.py", "kayit_gider_sayfa.py", "gider_fis_tablo.py", "gider_sablon.py", "belge_kamera.py", "tutar_okuyucu.py"),
     "onmuhasebe": ("kayit_fis.py", "kayit_fis_sayfa.py", "kayit_acilis.py", "kayit_acilis_sayfa.py", "kayit_mutabakat.py", "nakit_akisi.py",

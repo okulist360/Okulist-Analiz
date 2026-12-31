@@ -83,7 +83,7 @@ const F = {
   c4.ev(`ACT['mizan-programa-don']()`);
   ok(c4.ev('S.ui.mizanKip') === 'program' && c4.J(`R.ig.rows[${idx('740.03')}].E`) === 1237874.24, 'artık dönülebilir: kip program, 740.03 faturadan');
 
-  console.log('E2) kendi kipinde mizanınızda olmayan faturasız kod görünür; düzeltilmiş satırın kodu yeni veride yoksa adıyla söylenir');
+  console.log('kendi kipinde mizanınızda olmayan faturasız kod görünür; düzeltilmiş satırın kodu yeni veride yoksa adıyla söylenir');
   const Fk3 = JSON.parse(JSON.stringify(F)); Fk3.kimlik = F.kimlik + '-f3'; Fk3.mizan.push({ kod: '760.01.001', ad: 'Reklam', c: 40000, d: 10000, e: 12000, da: 0, ea: 0 });
   const k5 = await ac(); k5.ev(`faturaDosyasi(${JSON.stringify(Fk3)});`);
   k5.ev(`ACT['mizan-clear']()`);
