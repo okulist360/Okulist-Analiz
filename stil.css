@@ -65,12 +65,12 @@ a:focus-visible { outline: 3px solid var(--sari); outline-offset: 3px; }
 .koyu-serit .giris { color: #C9D6E6; }
 .acik-serit { background: var(--gri); }
 
-.videolar { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--cizgi); max-width: 820px; }
-.videolar li { display: flex; align-items: baseline; gap: 14px; padding: 13px 4px; border-bottom: 1px solid var(--cizgi); }
-.vno { flex: 0 0 30px; font-weight: 700; color: var(--soluk); text-align: right; }
-.vad { flex: 1; font-weight: 600; }
-.vdurum { flex: 0 0 auto; font-size: 14px; color: var(--soluk); background: var(--gri); border-radius: 999px; padding: 2px 12px; }
-.vdurum.var { background: var(--sari); color: var(--koyu); font-weight: 700; }
+.vgrup { font-size: 22px; margin: 34px 0 16px; }
+.vkartlar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.vkart { display: block; height: 100%; background: #fff; border: 1px solid var(--cizgi); border-radius: 14px; overflow: hidden; text-decoration: none; }
+.vkart:hover, .vkart:focus-visible { border-color: var(--lacivert); }
+.vkart img { display: block; width: 100%; }
+.vbaslik { display: block; padding: 12px 16px 16px; font-weight: 600; line-height: 1.4; }
 
 .iletisim { font-size: 21px; margin: 14px 0 0; }
 .iletisim a { font-weight: 700; }
@@ -98,8 +98,7 @@ footer a { color: #fff; }
   .kayit-eylem .dugme { width: 100%; text-align: center; }
   .dugme.buyuk { width: 100%; text-align: center; }
   .dugme.ikincil { font-size: 15px; }
-  .videolar li { flex-wrap: wrap; gap: 4px 12px; }
-  .vdurum { margin-left: 42px; }
+  .vkartlar { grid-template-columns: 1fr; }
   .iletisim { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
